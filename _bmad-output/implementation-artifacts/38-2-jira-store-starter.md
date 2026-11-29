@@ -1,6 +1,6 @@
 # Story 38.2 — Jira store starter `config/jira-onprem-ticketing.toml`: store keys, the REST and MCP form of `setup`, `write` and `query`, the identity clause, the type and status maps
 
-Status: in-progress
+Status: done
 Blocked on: none (38.1 merged 2026-11-16: ma-bmad-extensions PR #7, ma-agents PR #175)
 Wave: 1 (Epic 38; parallel with 38.3)
 

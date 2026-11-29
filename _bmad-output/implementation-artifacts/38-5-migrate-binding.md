@@ -1,6 +1,6 @@
 # Story 38.5 — `migration-1.toml`: migration from a 3.x Atlassian binding
 
-Status: in-progress
+Status: done
 Blocked on: none (38.3 merged 2026-11-16, extension `main` `626015c`, ma-agents `main` `f828c19` — this branch starts on both)
 Wave: 2 (Epic 38; parallel with 38.4)
 

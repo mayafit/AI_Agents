@@ -1,6 +1,6 @@
 # Story 38.4 — Confluence engine: publish engine, page tree and collision check; the two Confluence members
 
-Status: in-progress
+Status: done
 Blocked on: none (38.3 merged 2026-11-16, extension `main` `626015c`, ma-agents `main` `f828c19` — this branch starts from both)
 Wave: 2 (Epic 38; parallel with 38.5)
 
