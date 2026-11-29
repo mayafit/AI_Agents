@@ -1,6 +1,6 @@
 # Story 38.6 — Epic 38 release gate: a Jira story round-trip, both Confluence destinations, bind-then-unbind leaves no trace, a user override survives, and the module installs alone
 
-Status: backlog
+Status: in-progress
 Blocked on: none (38.1–38.5 merged; extensions PRs #7–#11, ma-agents PRs #175–#179, last 2026-11-20)
 Wave: 3 (Epic 38; closes the epic)
 
@@ -89,4 +89,4 @@ Each AC states **Re-run at GA**: `yes` means 36.7 re-asserts it after `bmadRef.c
 
 ## Verification record
 
-Not started. To be filled on implementation in Story 37.6's form, with an explicit "left to the PO" section naming the live on-prem Jira round-trip and the live Confluence publish, and the three questions `references/confluence-verbs.md` asks of a live run (the Confluence version; whether `POST /rest/api/content` keeps `version.message`; whether an empty folder-page body is accepted).
+**PASS conditional on the two live items**, 2026-11-29. The record is at `epic-runs/epic-38/38-6-epic-38-gate.md`: 7 of 7 gate cases green in extensions run `46286251315` (`gates` and `offline` both pass), the Jira round-trip mutation-checked for non-vacuity, and the live on-prem Jira round-trip and live Confluence publish left to the release owner. Earlier form, kept, with an explicit "left to the PO" section naming the live on-prem Jira round-trip and the live Confluence publish, and the three questions `references/confluence-verbs.md` asks of a live run (the Confluence version; whether `POST /rest/api/content` keeps `version.message`; whether an empty folder-page body is accepted).
