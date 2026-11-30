@@ -4867,7 +4867,12 @@ function verifyBundleBeforeInstall(packageRoot = path.resolve(__dirname, '..')) 
   // Verified once per process: every install path calls this, and re-hashing a
   // 240 MB runtime on each one would be a visible pause for no extra safety.
   if (_bundleVerified !== null) return _bundleVerified;
-  const bundleDir = path.join(packageRoot, 'bundle');
+  // MA_BUNDLE_DIR points the check at another bundle, the same way Epic 36's
+  // gate uses it. It is a test and operator seam, not an install option: the
+  // default is always the bundle shipped inside this package.
+  const bundleDir = process.env.MA_BUNDLE_DIR
+    ? path.resolve(process.env.MA_BUNDLE_DIR)
+    : path.join(packageRoot, 'bundle');
   if (!fs.existsSync(path.join(bundleDir, 'manifest.json'))) return (_bundleVerified = true);
   const { requireVerifiedBundle } = require('../lib/bundle-verify');
   _bundleVerified = requireVerifiedBundle(bundleDir, {

@@ -143,14 +143,25 @@ jobs:
           echo "deterministic: both runs byte-identical"
           rm -rf /tmp/bundle-second
 
+      # Story 39.1 AC5: this writes OUTSIDE bundle/. The manifest is a bijection
+      # with the tree, so anything added to bundle/ after the build makes the
+      # bundle fail its own verification — and an `install` in a later chain
+      # test would then refuse, correctly. Epic 36's gate reads the path from
+      # MA_WHEELHOUSE_MANIFEST, so it is satisfied without touching the bundle.
+      # (A build WITHOUT --skip-runtime puts the wheelhouse inside each platform
+      # runtime and records it, which is the shipping layout.)
       - name: Build the wheelhouse manifest for the snapshot
         run: |
           set -euo pipefail
           core=$(node -p 'require("./package.json").bmadRef.core')
           uv run scripts/build-wheelhouse.py --snapshot bundle/bmad-method \
             --extra-skills bundle/ma-bmad-extensions --snapshot-commit "$core" \
-            --out bundle/runtime --require jinja2 --require pyyaml
-          sha256sum bundle/runtime/wheelhouse/wheelhouse-manifest.json
+            --out "$RUNNER_TEMP/wheelhouse-check" --require jinja2 --require pyyaml
+          sha256sum "$RUNNER_TEMP/wheelhouse-check/wheelhouse/wheelhouse-manifest.json"
+          echo "MA_WHEELHOUSE_MANIFEST=$RUNNER_TEMP/wheelhouse-check/wheelhouse/wheelhouse-manifest.json" >> "$GITHUB_ENV"
+
+      - name: The bundle is still exactly what its manifest records
+        run: node bin/cli.js bundle verify
 
       - name: Run the chain file by file (allowlist gate)
         run: |

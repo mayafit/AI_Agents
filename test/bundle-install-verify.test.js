@@ -31,7 +31,8 @@ const { spawnSync } = require('child_process');
 
 const repoRoot = path.resolve(__dirname, '..');
 const CLI = path.join(repoRoot, 'bin', 'cli.js');
-const BUNDLE = path.join(repoRoot, 'bundle');
+/** A fixture bundle of this test's own, never the package's real one. */
+const BUNDLE = fs.mkdtempSync(path.join(os.tmpdir(), 'install-verify-bundle-'));
 
 let passed = 0;
 let failed = 0;
@@ -77,7 +78,9 @@ function treeDigest(root) {
  * the CLI looks for it. Returns a function that restores the previous state.
  */
 function installBundleFixture({ tamper }) {
-  if (fs.existsSync(BUNDLE)) throw new Error(`refusing to overwrite an existing ${BUNDLE}; remove it and re-run`);
+  // Never the package's real bundle/: CI builds one, and overwriting it would
+  // break every later step. MA_BUNDLE_DIR is the seam the CLI reads.
+  fs.mkdirSync(BUNDLE, { recursive: true });
   const files = {
     'bmad-method/skills/bmad/SKILL.md': '---\nname: bmad\n---\n',
     'skills-cli/package.json': '{ "name": "skills", "version": "1.2.3" }\n',
@@ -95,14 +98,16 @@ function installBundleFixture({ tamper }) {
   }];
   fs.writeFileSync(path.join(BUNDLE, 'manifest.json'), `${JSON.stringify({ schema: 1, items }, null, 2)}\n`);
   if (tamper) tamper(BUNDLE);
-  return () => fs.rmSync(BUNDLE, { recursive: true, force: true, maxRetries: 3 });
+  return () => {
+    for (const e of fs.readdirSync(BUNDLE)) fs.rmSync(path.join(BUNDLE, e), { recursive: true, force: true, maxRetries: 3 });
+  };
 }
 
 function runInstall(cwd) {
   return spawnSync(process.execPath, [CLI, 'install', 'code-review', 'dev'], {
     cwd, encoding: 'utf8', shell: false, windowsHide: true,
     stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, CI: '1', NO_COLOR: '1' },
+    env: { ...process.env, CI: '1', NO_COLOR: '1', MA_BUNDLE_DIR: BUNDLE },
   });
 }
 
@@ -195,13 +200,18 @@ test('an intact bundle passes verification (so the mutants above fail for the ri
 
 test('a package with no bundle/ has nothing to verify and does not block the install', () => {
   assert.ok(!fs.existsSync(path.join(BUNDLE, 'manifest.json')), 'the fixture bundle was not cleaned up');
+  // and an install with no bundle present gets past the guard
+  const project = tmpDir('nobundle');
+  writeFiles(project, { 'README.md': '# a project\n' });
+  const r = runInstall(project);
+  assert.ok(!/bundle verification failed/.test(`${r.stdout}\n${r.stderr}`),
+    'an absent bundle was treated as a verification failure');
   const src = fs.readFileSync(CLI, 'utf8');
   assert.ok(/if \(!fs\.existsSync\(path\.join\(bundleDir, 'manifest\.json'\)\)\) return \(_bundleVerified = true\);/.test(src),
     'the guard has no "no bundle, nothing to verify" path');
   // Behavioural: with no bundle present, the guard must say "continue".
-  delete require.cache[require.resolve('../lib/bundle-verify')];
-  const r = require('../lib/bundle-verify').verifyBundle(tmpDir('empty'));
-  assert.ok(!r.ok && /no manifest\.json/.test(r.problems[0]),
+  const empty = require('../lib/bundle-verify').verifyBundle(tmpDir('empty'));
+  assert.ok(!empty.ok && /no manifest\.json/.test(empty.problems[0]),
     'a directory with no manifest should report that, not pass silently');
 });
 
