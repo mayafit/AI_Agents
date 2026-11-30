@@ -6,16 +6,18 @@
     "skillsCli": "1.2.3",
     "tea": "v4.0.1",
     "cis": "",
-    "extensions": ""
+    "extensions": "v4.0.0-beta.1"
   },
   "repositories": {
     "core": "https://github.com/bmad-code-org/BMAD-METHOD",
     "tea": "https://github.com/bmad-code-org/bmad-method-test-architecture-enterprise",
-    "cis": "https://github.com/bmad-code-org/bmad-module-creative-intelligence-suite"
+    "cis": "https://github.com/bmad-code-org/bmad-module-creative-intelligence-suite",
+    "extensions": "https://github.com/mayafit/ma-bmad-extensions"
   },
   "modules": [
     "bmad-method",
-    "tea"
+    "tea",
+    "ma-bmad-extensions"
   ],
   "omitted": [
     {
@@ -25,17 +27,24 @@
       "reason": "bmadRef.cis is empty: no cis tag carries a bmod record (Story 36.1 AC12)"
     }
   ],
-  "pending": [
-    {
-      "name": "ma-bmad-extensions",
-      "requestedRef": "",
-      "story": "39.1"
-    },
-    {
-      "name": "runtime",
-      "story": "39.1"
-    }
-  ],
+  "runtime": {
+    "platforms": [],
+    "artefacts": [],
+    "wheelhouse": null,
+    "limitations": [
+      {
+        "package": "tiktoken",
+        "pulledInBy": "bmad-toolsmith",
+        "scripts": [
+          "count_tokens.py",
+          "prepass.py"
+        ],
+        "limitation": "tiktoken downloads its encoding file from the network at first use. Offline that download fails unless TIKTOKEN_CACHE_DIR points at a cache seeded while online. The wheelhouse carries the tiktoken wheel, which is a different thing from the encoding data: the wheel installs offline, the encoding does not.",
+        "remedy": "Seed a cache online and set TIKTOKEN_CACHE_DIR in the activation environment.",
+        "closedBy": "not this story; recorded, not fixed"
+      }
+    ]
+  },
   "bmodMethod": {
     "path": "skills/bmod-method/bmod.toml",
     "version": "6.13.0-next"
@@ -51,9 +60,12 @@
     "dependencyCount": 1,
     "dependencies": [
       "fixture-dep@1.0.0"
+    ],
+    "resolvedFromDeclaredRanges": [
+      "fixture-dep@1.0.0"
     ]
   },
-  "size": 1108,
+  "size": 1230,
   "items": [
     {
       "name": "bmad-method",
@@ -131,6 +143,38 @@
           "path": "skills/bmod-tea/bmod.toml",
           "sha256": "ff272a8d9f2c0befa7573597c4eb0c3bee7c6c136185060a0027c65fabbc8a8c",
           "size": 38
+        }
+      ]
+    },
+    {
+      "name": "ma-bmad-extensions",
+      "path": "ma-bmad-extensions",
+      "repository": "https://github.com/mayafit/ma-bmad-extensions",
+      "requestedRef": "v4.0.0-beta.1",
+      "resolvedCommit": "3333333333333333333333333333333333333333",
+      "fileCount": 4,
+      "size": 122,
+      "treeSha256": "6838939f3eedb2b8c7bcf5010f5cd9953d7af160f6e50f0c704cf22969f36830",
+      "files": [
+        {
+          "path": "README.md",
+          "sha256": "6f200ee55c697269d589c93d5e927a310c4a20de7cb59d0fb8e40ca9ba1da025",
+          "size": 31
+        },
+        {
+          "path": "bmod-ma-atlassian/bmod.toml",
+          "sha256": "a32105c1b911ef2905c9696c97de6b09ca900585c49282c4a59b8b4d4668c149",
+          "size": 54
+        },
+        {
+          "path": "skills/ma-jira/SKILL.md",
+          "sha256": "3a1acab32b9feb1ea26247321815f5d387893f784bd5420d65976e696a1930cc",
+          "size": 22
+        },
+        {
+          "path": "tools/validate_customize.py",
+          "sha256": "45a01baef43521c4ac005ade12ed87c3510924e18120bb0fc022fd1948dfff44",
+          "size": 15
         }
       ]
     },
