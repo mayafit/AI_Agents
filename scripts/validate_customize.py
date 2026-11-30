@@ -397,14 +397,59 @@ def owner_definitions(texts: list[str]) -> set[str]:
     return names
 
 
+_FENCE_RE = re.compile(r"^(?P<indent> {0,3})(?P<fence>`{3,}|~{3,})(?P<info>.*)$")
+
+
+def fenced_lines(text: str) -> set[int]:
+    """1-based line numbers inside a fenced code block, the fence lines themselves included.
+
+    The CommonMark rules that matter here: a fence is three or more backticks or tildes indented
+    by at most three spaces; it is closed by a fence of the SAME character and at least the same
+    length with nothing after it but whitespace; an info string may follow the opening fence
+    (` ```python `) but never the closing one; a backtick fence's info string may not itself
+    contain a backtick; and a fence that is never closed runs to the end of the document.
+    """
+    inside: set[int] = set()
+    char = ""
+    length = 0
+    for number, line in enumerate(text.splitlines(), start=1):
+        match = _FENCE_RE.match(line)
+        if not char:
+            if match and not (match.group("fence")[0] == "`" and "`" in match.group("info")):
+                char, length = match.group("fence")[0], len(match.group("fence"))
+                inside.add(number)
+            continue
+        inside.add(number)
+        if match and match.group("fence")[0] == char and len(match.group("fence")) >= length:
+            if not match.group("info").strip():
+                char, length = "", 0
+    return inside
+
+
 def check_placeholders(
     file: Path, text: str, allowed: set[str], ph: Placeholders, report: Report, owner: str, toml: bool = False
 ) -> None:
     """`{diff_output}` is refused on every line; the placeholder rules apply to Markdown
-    lines and, in TOML, to value lines (comments are documentation, not values)."""
+    lines and, in TOML, to value lines (comments are documentation, not values).
+
+    A brace inside a FENCED CODE BLOCK is sample text, not a placeholder, and is exempt from the
+    placeholder rules (Story 39.6). The exemption is deliberately narrow, in two ways:
+
+    * It covers fenced blocks only. A single-backtick INLINE span is NOT exempt, because prose
+      routinely names real placeholders inline, and exempting inline code would stop the validator
+      catching a genuinely undefined one exactly where it is most likely to be written. A code
+      sample long enough to carry braces belongs in a fence. (No slot name is typed here, per the
+      rule at the top of this file; see tools/test_validate_customize.py for worked examples.)
+    * It covers the placeholder rules only. `{diff_output}` stays refused on every line, fenced or
+      not: that is a wrong-variable rule rather than a sample-text question, and a sample telling a
+      reader to use `{diff_output}` is as wrong as prose doing so.
+    """
+    exempt = fenced_lines(text)
     for number, line in enumerate(text.splitlines(), start=1):
         if FORBIDDEN_PLACEHOLDER in line:
             report.add("diff-output", file, number, "uses {diff_output}; v7 review lenses read {diff_file}")
+        if number in exempt:
+            continue
         if toml and line.lstrip().startswith("#"):
             continue
         for expression in _JINJA_RE.findall(line):

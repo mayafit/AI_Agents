@@ -20,6 +20,7 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const crypto = require('crypto');
 const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -446,6 +447,25 @@ test('upstream at the tree: render_skill.py exits 1 for bmad-prd before reading 
   const r = uvScript(upstream('bmad', 'scripts', 'render_skill.py'), ['--project-root', malformed, '--skill', upstream('bmad-prd')]);
   assert.strictEqual(r.status, 1, r.stdout + r.stderr);
   assert.match(r.stdout, /^HALT: render entry is missing: .*bmad-prd[\\/]workflow\.md\r?$/m);
+});
+
+// Story 39.6 (FR303, NFR84): the contract validator ships in TWO repositories and must not drift.
+// ma-agents holds scripts/validate_customize.py; ma-bmad-extensions holds tools/validate_customize.py.
+// Neither CI can see the other repository -- the ma-agents gates run air-gapped -- so each side pins the
+// SAME SHA-256 of the LF-normalised file. A change landed in one copy only turns that side red, and
+// updating the pin forces the author to touch both. The git index stores both at LF (.gitattributes),
+// so the normalisation here is only for a CRLF working copy on Windows.
+const VALIDATOR_SHA256 = '5f216835d518518d3aa1e2dca33bef7e814fa587d3391fbc3beca4f33702a3e7';
+
+test('the contract validator matches the ma-bmad-extensions copy (cross-repository pin)', () => {
+  const file = path.join(__dirname, '..', 'scripts', 'validate_customize.py');
+  assert.ok(fs.existsSync(file), `missing ${file}`);
+  const lf = fs.readFileSync(file).toString('utf8').replace(/\r\n/g, '\n');
+  const actual = crypto.createHash('sha256').update(Buffer.from(lf, 'utf8')).digest('hex');
+  assert.strictEqual(actual, VALIDATOR_SHA256,
+    'scripts/validate_customize.py no longer matches the cross-repository pin. If the change is ' +
+    'intended, copy it to ma-bmad-extensions tools/validate_customize.py and update VALIDATOR_SHA256 ' +
+    'here AND the same constant in that repo\'s tools/test_validate_customize.py, in the same cycle.');
 });
 
 finish();

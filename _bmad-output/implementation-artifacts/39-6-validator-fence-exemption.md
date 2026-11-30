@@ -1,6 +1,6 @@
 # Story 39.6 — Validator fence exemption: `validate_customize.py` skips fenced code blocks, and the `{{ '{' }}` escapes come back out of the standards skills
 
-Status: backlog
+Status: in-progress
 Blocked on: none (36.4 merged; 37.2 merged 2026-11-15). Needs 36.1's GO-39 line.
 Wave: 0 (Epic 39; parallel with 39.1)
 
