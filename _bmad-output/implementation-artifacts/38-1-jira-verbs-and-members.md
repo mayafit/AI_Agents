@@ -1,6 +1,6 @@
 # Story 38.1 — Verify the `jira-onprem` starter's REST and MCP verb forms against Jira Data Center 9.x; remove the `pending` marker and add the two Confluence member folders
 
-Status: in-progress
+Status: done
 Blocked on: none (Epic 37 done 2026-11-15, extension tag `v4.0.0-beta.1`; 36.1 GO-38 PASS)
 Wave: 0 (Epic 38; 38.2 and 38.3 follow in Wave 1)
 

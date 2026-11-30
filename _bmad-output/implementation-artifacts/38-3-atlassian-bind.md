@@ -1,6 +1,6 @@
 # Story 38.3 — `ma-atlassian-bind`: `bind`, `unbind` and `status` over the bind target table
 
-Status: in-progress
+Status: done
 Blocked on: none (38.1 merged 2026-11-16; 38.2 merged, extension `main` `88d8e3b`, ma-agents `main` `f8dbe2d` — this branch is rebased on both)
 Wave: 1 (Epic 38; parallel with 38.2)
 
