@@ -1,6 +1,6 @@
 # Story 39.1 — Bundle completion: `ma-bmad-extensions` at the tag, uv and Python 3.11 for both platforms, a wheelhouse derived from the PEP 723 headers, and a manifest `install` verifies first
 
-Status: backlog
+Status: done
 Blocked on: Epic 37 released (tag `v4.0.0-beta.1`, 2026-11-15) and Epic 38 released (38.6). Needs 36.1's GO-39 line (AC2, AC5, AC7, AC11, AC13).
 Wave: 0 (Epic 39; parallel with 39.6)
 
@@ -38,17 +38,17 @@ Each AC states **Re-run at GA**: `yes` means 36.7 re-asserts it after `bmadRef.c
 
 ## Tasks / Subtasks
 
-- [ ] T1 Read F29 "Bundle" and "Install sequence", FR282/FR283/FR299/FR302, Decision P5-11.6, Story 36.2's `docs/on-prem-runtime.md` and 36.3's Skills CLI plumbing, and the current `scripts/build-wheelhouse.py` and bundle builder
-- [ ] T2 `bmadRef.extensions` = `v4.0.0-beta.1`; extension clone-at-tag step with a byte check (AC1)
-- [ ] T3 Two-platform runtime acquisition with SHA-256 verification (AC2)
-- [ ] T4 PEP 723 header enumeration across snapshot + `--extra-skills`, resolve, per-platform wheelhouse (AC3)
-- [ ] T5 Skills CLI tree copy + dependency-range drift check (AC4)
-- [ ] T6 Manifest writer: bijection with the tree, omission entries, `sha256`/`source`/`version` (AC5)
-- [ ] T7 `install` manifest verification as the first step, with the unchanged-project guarantee (AC6)
-- [ ] T8 Determinism: `SOURCE_DATE_EPOCH`, stable ordering; two-run test (AC7)
-- [ ] T9 `tiktoken` note in the manifest and the runtime document (AC8)
-- [ ] T10 Tests + CI step (AC9); update the tracker rows and this file
-- [ ] T11 Commit, push `feat/39-1-bundle-completion`, self-review, PR
+- [x] T1 Read F29 "Bundle" and "Install sequence", FR282/FR283/FR299/FR302, Decision P5-11.6, Story 36.2's `docs/on-prem-runtime.md` and 36.3's Skills CLI plumbing, and the current `scripts/build-wheelhouse.py` and bundle builder
+- [x] T2 `bmadRef.extensions` = `v4.0.0-beta.1`; extension clone-at-tag step with a byte check (AC1)
+- [x] T3 Two-platform runtime acquisition with SHA-256 verification (AC2)
+- [x] T4 PEP 723 header enumeration across snapshot + `--extra-skills`, resolve, per-platform wheelhouse (AC3)
+- [x] T5 Skills CLI tree copy + dependency-range drift check (AC4)
+- [x] T6 Manifest writer: bijection with the tree, omission entries, `sha256`/`source`/`version` (AC5)
+- [x] T7 `install` manifest verification as the first step, with the unchanged-project guarantee (AC6)
+- [x] T8 Determinism: `SOURCE_DATE_EPOCH`, stable ordering; two-run test (AC7)
+- [x] T9 `tiktoken` note in the manifest and the runtime document (AC8)
+- [x] T10 Tests + CI step (AC9); update the tracker rows and this file
+- [x] T11 Commit, push `feat/39-1-bundle-completion`, self-review, PR
 
 ## Dev Notes
 
@@ -74,4 +74,33 @@ Each AC states **Re-run at GA**: `yes` means 36.7 re-asserts it after `bmadRef.c
 
 ## Verification record
 
-Not started. To be filled on implementation, in the form Story 37.6's record uses (AC-by-AC table with evidence, CI run links, and an explicit list of anything left unverified).
+**PASS — 2026-11-30.** PR [#187](https://github.com/mayafit/AI_Agents/pull/187), merged as `8b27786`. Three commits: `e45e90c` (the story), `67ca89c` (CI findings), `9350e54` (symbolic links). All nine checks green on the merge commit, including **Air-gapped v7 runtime** and **Test chain (Linux, uv)**.
+
+### AC-by-AC
+
+| AC | Verdict | Evidence |
+|---|---|---|
+| 1 `bmadRef.extensions` set, tree unchanged | PASS | `package.json` `bmadRef.extensions = v4.0.0-beta.1`. The bundled tree is **byte-identical to `git archive v4.0.0-beta.1`**, 468 files — checked by `test/bundle-extensions-at-tag.test.js` on a local git fixture and by hand against the real remote tag. `.git/` excluded; `.gitattributes` kept (the exclusion is not a dot-prefix rule). An empty `bmadRef.extensions` is a build error naming the field. |
+| 2 Runtime for both platforms | PASS | `RUNTIME_PINS` carries uv 0.13.8 and python-build-standalone CPython 3.11.18 (release 20261110) for linux-x64 and win-x64, each with URL, version and SHA-256, verified **before** extraction. CI: `runtime: linux-x64 interpreter runs and reports 3.11.18`, and the `--network none` job then activates skills through it, so uv discovers a hand-extracted interpreter under `only-managed`. The win-x64 uv pin was confirmed by downloading the artefact; the linux-x64 uv pin is byte-identical to the one Story 36.2 had already proved in CI. |
+| 3 Wheelhouse derived from PEP 723 headers | PASS | `buildWheelhouse` runs 36.2's `build-wheelhouse.py` over the trees the build just fetched, snapshot **and** `--extra-skills`, resolved with the bundle's own uv. `test/bundle-wheelhouse-derivation.test.js` proves derivation by **difference**: a new script with a new header moves the resolved set; a removed script removes its dependency; the extension tree contributes. 10 wheels per platform at `e734d3a`. |
+| 4 Skills CLI tree and drift check | PASS | `checkSkillsCliDrift` compares the bundled tree against npm's own lockfile resolution. Green on the real `skills@1.7.6` (7 dependencies). Four mutants red — dropped transitive, dropped scoped, wrong version, extra package — each naming the package. |
+| 5 Manifest a bijection with the tree | PASS | **6830 files** verified in the full bundle with the linux-x64 runtime (1868 with `--skip-runtime`). Both directions are errors; three mutants red (stray file, missing file, changed bytes). CI plants a file and requires the refusal. |
+| 6 `install` verifies the manifest first | PASS | Guard on **both** entry points, ahead of flag parsing and of any write, memoised. `test/bundle-install-verify.test.js` runs the real CLI against a tampered bundle: non-zero exit and the project tree **byte-identical** by recursive hash. |
+| 7 Deterministic build | PASS | `SOURCE_DATE_EPOCH` pins every time in the tree. Two local builds: manifests identical (`3f7608d9…`) and `diff -r` clean. CI builds twice and diffs. |
+| 8 `tiktoken` limitation recorded | PASS | `manifest.runtime.limitations` and a "Known limitations" section in `docs/on-prem-runtime.md`, naming `bmad-toolsmith` and `TIKTOKEN_CACHE_DIR`. Recorded, **not fixed** — as the story scoped it. |
+| 9 CI and tests | PASS | 7 new test files, 60 cases, added to `package.json` `scripts.test` (117 → 124). `test-linux.yml` asserts AC5, AC6 and AC7 on a real bundle. Every existing gate green. |
+
+### What the tests found that review did not
+
+1. **`fetchTag` was sparse.** It limits the checkout to `skills/` — correct for an upstream module, wrong here: at the tag that silently drops **72 of 468 files**, all of `tools/` among them. The checkout succeeds and the copy succeeds, so only a comparison against an outside authority catches it. The `git archive` test did; a self-consistency check would not have.
+2. **The AC6 guard was bypassable.** The interactive menu reaches `installWizard()` without passing through `handleInstall`, so a guard on `handleInstall` alone left that path open.
+3. **None of the seven new test files were in the chain.** AC9 was not met and `bundle-install-verify` had never run in CI, although local runs were green. Found only by reading `scripts.test`.
+4. **CI broke the bijection, and the bijection was right.** The wheelhouse step wrote into `bundle/runtime/` after the manifest, so six install tests failed because `install` correctly refused. That step now writes outside the bundle and points Epic 36's gate at it through `MA_WHEELHOUSE_MANIFEST`.
+5. **A real CPython contains symbolic links.** They are recorded by target rather than dereferenced (which would bloat the bundle and alter the installation); absolute and escaping targets are still refused, and module trees still refuse links outright.
+
+### Left unverified
+
+- **win-x64 end to end.** The win-x64 pins are verified by SHA-256 only; no Windows runner installs from the bundle. 39.5's gate covers both platforms.
+- **Symbolic-link cases on Windows.** They skip where symbolic links cannot be created (no Developer Mode) and run on Linux.
+- **`npm pack` reproducibility** is 39.4's business, not this story's (D2).
+- The **`tiktoken`** encoding fetch remains an open offline limitation, recorded rather than closed.
