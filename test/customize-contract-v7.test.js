@@ -455,7 +455,7 @@ test('upstream at the tree: render_skill.py exits 1 for bmad-prd before reading 
 // SAME SHA-256 of the LF-normalised file. A change landed in one copy only turns that side red, and
 // updating the pin forces the author to touch both. The git index stores both at LF (.gitattributes),
 // so the normalisation here is only for a CRLF working copy on Windows.
-const VALIDATOR_SHA256 = 'c0f06a82324973f49090e883281a59e67dcddd53021618a68edce830cfae04ca';
+const VALIDATOR_SHA256 = '5f216835d518518d3aa1e2dca33bef7e814fa587d3391fbc3beca4f33702a3e7';
 
 test('the contract validator matches the ma-bmad-extensions copy (cross-repository pin)', () => {
   const file = path.join(__dirname, '..', 'scripts', 'validate_customize.py');

@@ -436,9 +436,10 @@ def check_placeholders(
     placeholder rules (Story 39.6). The exemption is deliberately narrow, in two ways:
 
     * It covers fenced blocks only. A single-backtick INLINE span is NOT exempt, because prose
-      routinely names real placeholders inline (`{project-root}`, `{output_folder}`) and exempting
-      inline code would stop the validator catching a genuinely undefined one exactly where it is
-      most likely to be written. A code sample long enough to carry braces belongs in a fence.
+      routinely names real placeholders inline, and exempting inline code would stop the validator
+      catching a genuinely undefined one exactly where it is most likely to be written. A code
+      sample long enough to carry braces belongs in a fence. (No slot name is typed here, per the
+      rule at the top of this file; see tools/test_validate_customize.py for worked examples.)
     * It covers the placeholder rules only. `{diff_output}` stays refused on every line, fenced or
       not: that is a wrong-variable rule rather than a sample-text question, and a sample telling a
       reader to use `{diff_output}` is as wrong as prose doing so.
