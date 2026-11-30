@@ -1,6 +1,6 @@
 # Story 39.6 — Validator fence exemption: `validate_customize.py` skips fenced code blocks, and the `{{ '{' }}` escapes come back out of the standards skills
 
-Status: in-progress
+Status: done
 Blocked on: none (36.4 merged; 37.2 merged 2026-11-15). Needs 36.1's GO-39 line.
 Wave: 0 (Epic 39; parallel with 39.1)
 
@@ -64,4 +64,6 @@ Each AC states **Re-run at GA**: `yes` means 36.7 re-asserts it after `bmadRef.c
 
 ## Verification record
 
-Not started. To be filled on implementation, including the grep result for AC3 and the mutant table for AC4.
+**PASS**, 2026-11-30. Merged as ma-bmad-extensions PR #13 (`8c7dbad`) and ma-agents PR #185 (`7ea865f`), both repositories' CI green (`gates`, `offline`, and the ma-agents chain). AC1/AC2/AC4: `tools/test_validate_customize.py` 8 cases, 4 of 4 mutants red. AC3: no `{{ '{' }}` remains under `skills/` (25 escapes and 7 maintainer comments removed from 7 files); a case in the test asserts it. AC5: both copies pinned to SHA-256 `5f216835d518518d3aa1e2dca33bef7e814fa587d3391fbc3beca4f33702a3e7`, asserted on each side. AC6: every gate green on both repositories.
+
+One finding worth keeping: the first docstring illustrated the inline-span decision with two real slot names, and the ma-agents contract suite correctly refused it ("validator types the placeholder") — the validator's own rule is that no slot name is typed in its source. The examples moved to the test tool. The suite caught it; nothing shipped with it.
