@@ -84,22 +84,84 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-audit --no-fund --ignore-scripts
 
+      # Story 39.1: `--skip-runtime` leaves out uv, CPython and the wheelhouse
+      # (240 MB of downloads per platform). Everything this job asserts — the
+      # manifest bijection, install-time verification and determinism — is a
+      # property of the builder, not of the interpreter bytes, and the runtime
+      # acquisition has its own tests (test/bundle-runtime.test.js) plus the
+      # release owner's real build. The wheelhouse step below still runs.
       - name: Build the bundle (ma-agents bundle build)
         id: bundle
         run: |
           set -euo pipefail
-          node bin/cli.js bundle build
+          SOURCE_DATE_EPOCH=1700000000 node bin/cli.js bundle build --skip-runtime
           sum=$(sha256sum bundle/manifest.json | cut -d' ' -f1)
           echo "manifest_sha256=$sum" >> "$GITHUB_OUTPUT"
           echo "bundle/manifest.json sha256 $sum"
 
+      # Story 39.1 AC5 + AC6: the manifest is a bijection with the tree, proved
+      # on the REAL bundle by the same code path `install` runs, and then proved
+      # non-vacuous by making it fail.
+      - name: Verify the bundle manifest (AC5, AC6)
+        run: |
+          set -euo pipefail
+          node bin/cli.js bundle verify
+          echo "--- a stray file must be refused ---"
+          echo "not recorded" > bundle/STOWAWAY.txt
+          if node bin/cli.js bundle verify; then
+            echo "FAIL: verification accepted a file absent from the manifest"
+            exit 1
+          fi
+          rm bundle/STOWAWAY.txt
+          echo "--- a tampered file must be refused ---"
+          target=$(node -p 'JSON.parse(require("fs").readFileSync("bundle/manifest.json","utf8")).items[0].path + "/" + JSON.parse(require("fs").readFileSync("bundle/manifest.json","utf8")).items[0].files[0].path')
+          cp "bundle/$target" /tmp/original-item
+          printf 'tampered\n' >> "bundle/$target"
+          if node bin/cli.js bundle verify; then
+            echo "FAIL: verification accepted a tampered file"
+            exit 1
+          fi
+          cp /tmp/original-item "bundle/$target"
+          node bin/cli.js bundle verify
+          echo "bundle verification: accepts the real bundle, refuses both mutations"
+
+      # Story 39.1 AC7: the same bmadRef built twice gives the same manifest.
+      - name: Build the bundle a second time and compare (AC7)
+        run: |
+          set -euo pipefail
+          SOURCE_DATE_EPOCH=1700000000 node bin/cli.js bundle build --skip-runtime --out /tmp/bundle-second
+          a=$(sha256sum bundle/manifest.json | cut -d' ' -f1)
+          b=$(sha256sum /tmp/bundle-second/manifest.json | cut -d' ' -f1)
+          echo "run 1 $a"
+          echo "run 2 $b"
+          if [ "$a" != "$b" ]; then
+            echo "FAIL: two builds from the same bmadRef gave different manifests"
+            diff <(jq -S . bundle/manifest.json) <(jq -S . /tmp/bundle-second/manifest.json) || true
+            exit 1
+          fi
+          diff -r --brief bundle /tmp/bundle-second
+          echo "deterministic: both runs byte-identical"
+          rm -rf /tmp/bundle-second
+
+      # Story 39.1 AC5: this writes OUTSIDE bundle/. The manifest is a bijection
+      # with the tree, so anything added to bundle/ after the build makes the
+      # bundle fail its own verification — and an `install` in a later chain
+      # test would then refuse, correctly. Epic 36's gate reads the path from
+      # MA_WHEELHOUSE_MANIFEST, so it is satisfied without touching the bundle.
+      # (A build WITHOUT --skip-runtime puts the wheelhouse inside each platform
+      # runtime and records it, which is the shipping layout.)
       - name: Build the wheelhouse manifest for the snapshot
         run: |
           set -euo pipefail
           core=$(node -p 'require("./package.json").bmadRef.core')
-          uv run scripts/build-wheelhouse.py --snapshot bundle/bmad-method --snapshot-commit "$core" \
-            --out bundle/runtime --require jinja2 --require pyyaml
-          sha256sum bundle/runtime/wheelhouse/wheelhouse-manifest.json
+          uv run scripts/build-wheelhouse.py --snapshot bundle/bmad-method \
+            --extra-skills bundle/ma-bmad-extensions --snapshot-commit "$core" \
+            --out "$RUNNER_TEMP/wheelhouse-check" --require jinja2 --require pyyaml
+          sha256sum "$RUNNER_TEMP/wheelhouse-check/wheelhouse/wheelhouse-manifest.json"
+          echo "MA_WHEELHOUSE_MANIFEST=$RUNNER_TEMP/wheelhouse-check/wheelhouse/wheelhouse-manifest.json" >> "$GITHUB_ENV"
+
+      - name: The bundle is still exactly what its manifest records
+        run: node bin/cli.js bundle verify
 
       - name: Run the chain file by file (allowlist gate)
         run: |

@@ -4101,6 +4101,12 @@ async function installWizard(preselectedSkill, preselectedAgents, customPath, fo
 
   let selectedSkillIds = preselectedSkill ? [preselectedSkill] : [];
   let selectedAgentIds = preselectedAgents || [];
+  // Story 39.1 AC6: the wizard is also reached from the interactive menu, which
+  // does not pass through handleInstall, so the guard sits on BOTH entry points.
+  // One of the two is always redundant; which one depends on how the user got
+  // here, and a guard that only covers the flag-driven path is not a guard.
+  if (!verifyBundleBeforeInstall()) process.exit(1);
+
   let installScope = cliScope || 'project';
   let installPath = customPath || '';
 
@@ -4846,7 +4852,40 @@ async function installWizard(preselectedSkill, preselectedAgents, customPath, fo
 
 // --- Command handlers ---
 
+/**
+ * Story 39.1 AC6 (FR299) — verify `bundle/` against its own manifest.
+ *
+ * Returns true to continue. A package with no `bundle/` has nothing to verify
+ * (an online 3.x install), so it continues. A package WITH a bundle must have
+ * one that matches its manifest file for file, or the install stops here,
+ * before the runtime copy, before the Skills CLI copy, before any `add`, and
+ * before one byte is written to the project.
+ */
+let _bundleVerified = null;
+
+function verifyBundleBeforeInstall(packageRoot = path.resolve(__dirname, '..')) {
+  // Verified once per process: every install path calls this, and re-hashing a
+  // 240 MB runtime on each one would be a visible pause for no extra safety.
+  if (_bundleVerified !== null) return _bundleVerified;
+  // MA_BUNDLE_DIR points the check at another bundle, the same way Epic 36's
+  // gate uses it. It is a test and operator seam, not an install option: the
+  // default is always the bundle shipped inside this package.
+  const bundleDir = process.env.MA_BUNDLE_DIR
+    ? path.resolve(process.env.MA_BUNDLE_DIR)
+    : path.join(packageRoot, 'bundle');
+  if (!fs.existsSync(path.join(bundleDir, 'manifest.json'))) return (_bundleVerified = true);
+  const { requireVerifiedBundle } = require('../lib/bundle-verify');
+  _bundleVerified = requireVerifiedBundle(bundleDir, {
+    stdout: (m) => console.log(chalk.gray(`  ${m}`)),
+    stderr: (m) => console.error(chalk.red(m)),
+  }) === 0;
+  return _bundleVerified;
+}
+
 async function handleInstall(args) {
+  // AC6: the first thing install does, before the flags are even read.
+  if (!verifyBundleBeforeInstall()) process.exit(1);
+
   const { globalFlag, forceFlag, yesFlag, agentFlag, customPath, bmadModulesFlag, bmadModulesPrompt, bmadCustomSourceFlag, scope, positional } = parseFlags(args);
 
   // Task 3.2: Validate agentFlag against known agents
@@ -6157,9 +6196,18 @@ async function main() {
     case 'bundle':
       if (args[1] === 'build') {
         process.exitCode = require('../lib/bundle').runBundleBuild(args.slice(2));
+      } else if (args[1] === 'verify') {
+        // Story 39.1 AC6 — the same check `install` runs, on demand, so an
+        // operator can test a delivered bundle without starting an install.
+        const dir = args[2] ? path.resolve(args[2]) : path.join(path.resolve(__dirname, '..'), 'bundle');
+        process.exitCode = require('../lib/bundle-verify').requireVerifiedBundle(dir, {
+          stdout: (m) => console.log(chalk.gray(`  ${m}`)),
+          stderr: (m) => console.error(chalk.red(m)),
+        });
       } else {
         console.error(chalk.red(`Unknown bundle subcommand: ${args[1] || '(none)'}`));
-        console.error(chalk.gray('  Usage: npx ma-agents bundle build [--out <dir>]'));
+        console.error(chalk.gray('  Usage: npx ma-agents bundle build [--out <dir>] [--platform <p>]... [--skip-runtime]'));
+        console.error(chalk.gray('         npx ma-agents bundle verify [<dir>]'));
         process.exit(1);
       }
       break;

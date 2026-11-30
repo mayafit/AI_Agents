@@ -126,8 +126,30 @@ Each activation takes about 1–2.5 s (container on a Windows bind mount: median
 | `error: No interpreter found for Python >=3.11 in virtual environments or managed installations` / `hint: A managed Python download is available for Python >=3.11, but Python downloads are set to 'never'` (2) | uv cannot find the bundled interpreter: `UV_PYTHON_INSTALL_DIR` is not set in the activation environment (common with `UV_CONFIG_FILE` alone, since `uv.toml` cannot carry it), or `<runtime>/python` is empty. uv does not try to download. | Set `UV_PYTHON_INSTALL_DIR=<runtime>/python`; check that `<runtime>/python/cpython-3.11.*` exists. |
 | `error: Failed to parse: …uv.toml` / `unknown field 'python-install-dir'` (2) | `python-install-dir` written to `uv.toml`. | Remove the key; use `UV_PYTHON_INSTALL_DIR`. |
 | `error: Request failed after 3 retries in 8.8s` / `cause: Failed to fetch: https://pypi.org/simple/jinja2/` / `… dns error` (2, after about 9 s) | `UV_OFFLINE` / `offline = true` missing: uv also queries the index, even with every wheel in `find-links`. On a network that stalls instead of refusing, this can take longer. | Set `UV_OFFLINE=1` (or `offline = true`). |
-| `bmad-toolsmith` `count_tokens.py` returns `"method": "fallback"` | `tiktoken` is installed from the wheelhouse but downloads its `cl100k_base` encoding file at first use, which fails offline; the script falls back to `len(text) // 4`. | Known limit at `e734d3a`; token counts are estimates offline. |
+| `bmad-toolsmith` `count_tokens.py` returns `"method": "fallback"` | `tiktoken` is installed from the wheelhouse but downloads its `cl100k_base` encoding file at first use, which fails offline; the script falls back to `len(text) // 4`. | See [Known limitations](#known-limitations): seed `TIKTOKEN_CACHE_DIR`, or accept estimated counts. |
 | `setup.py --status` shows `could-not-check` for every module | The update check fetches `bmod.toml` from GitHub with a 10 s timeout per module. | Expected offline. |
+
+## Known limitations
+
+These are recorded here and in `bundle/manifest.json` (`runtime.limitations`) so that an air-gapped acceptance run reads them as known items rather than discovering them as failures.
+
+### `tiktoken` downloads its encoding at first use
+
+`tiktoken` is pulled in by the **`bmad-toolsmith`** skill (`count_tokens.py`, `prepass.py`). The wheelhouse carries the `tiktoken` **wheel**, so the package installs offline — but the wheel does not contain the BPE encoding data. On first use `tiktoken` fetches `cl100k_base` over the network, and on an air-gapped machine that fetch fails.
+
+What happens then is a degradation, not a crash: `count_tokens.py` falls back to `len(text) // 4`, so token counts become estimates and every other skill is unaffected.
+
+To get exact counts offline, seed the cache **while online** and point the activation environment at it:
+
+```bash
+# online, once
+TIKTOKEN_CACHE_DIR=/path/to/tiktoken-cache uv run --no-cache <any script that imports tiktoken>
+
+# offline, in the activation environment
+TIKTOKEN_CACHE_DIR=/path/to/tiktoken-cache
+```
+
+Shipping that cache inside the bundle is deliberately **not** done here: the encoding files are not published as a versioned, hash-addressable artefact the way uv, CPython and the wheels are, so bundling them would put something unverifiable next to things the manifest can verify. Closing this properly is its own piece of work, not part of Story 39.1.
 
 The minor-version link uv creates in `<runtime>/python` (`cpython-3.11-linux-x86_64-gnu`, a junction on Windows) points to the absolute path the runtime was built at. After the runtime is copied elsewhere the link dangles; uv still finds the versioned folder and every command above exits 0 (checked on linux-x64 with the runtime copied to a new path and the original path absent).
 

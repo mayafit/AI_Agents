@@ -183,9 +183,11 @@ jobs:
     env:
       # Same image as the offline-install job (see the comment there).
       OFFLINE_NODE_IMAGE: node:22-bookworm@sha256:e13726ca604184d7a91fcacab1fc09eefd642dc28e79ac34e85540dd93b78cfb
-      UV_VERSION: '0.13.8'
-      # SHA-256 of uv-x86_64-unknown-linux-gnu.tar.gz 0.13.8 (Story 36.1 / 36.2 record).
-      UV_SHA256: '5acfd9177cfecf0bf87578f059728215ccc884388988f55f7a65041b57387d91'
+      # Story 39.1: the uv version and its SHA-256 used to live here as well as
+      # in the builder. One of the two would eventually be updated alone, and
+      # the stale one would still look authoritative, so the pin now has a
+      # single home: RUNTIME_PINS in lib/bundle-runtime.js. This job reads what
+      # the build actually used out of bundle/manifest.json.
 
     steps:
       - name: Checkout
@@ -203,24 +205,25 @@ jobs:
       - name: Pre-pull offline container image
         run: docker pull "$OFFLINE_NODE_IMAGE"
 
-      - name: Build the bundle (ma-agents bundle build, online)
-        run: node bin/cli.js bundle build
-
-      - name: Pre-fetch the runtime (uv, Python 3.11, wheelhouse; online)
+      # Story 39.1 AC2: the runtime is acquired BY THE BUILDER now — uv and
+      # CPython 3.11 downloaded from their pinned URLs, each verified against a
+      # pinned SHA-256, and the wheelhouse derived from the PEP 723 headers of
+      # the snapshot and the extension tree. This step used to hand-roll all of
+      # that here, which meant the same uv hash lived in two places and could
+      # drift apart silently. `--platform linux-x64` is the only platform this
+      # job installs; the release build takes both.
+      - name: Build the bundle with its runtime (ma-agents bundle build, online)
         run: |
           set -euo pipefail
-          mkdir -p rt/bin
-          curl -sSfL -o uv.tar.gz \
-            "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-x86_64-unknown-linux-gnu.tar.gz"
-          echo "${UV_SHA256}  uv.tar.gz" | sha256sum -c -
-          tar -xzf uv.tar.gz -C rt/bin --strip-components=1
-          rm uv.tar.gz
+          node bin/cli.js bundle build --platform linux-x64
+          node bin/cli.js bundle verify
+
+      - name: Use the bundle's runtime as this job's runtime
+        run: |
+          set -euo pipefail
+          ln -s "$PWD/bundle/runtime/linux-x64" rt
           rt/bin/uv --version
-          UV_PYTHON_INSTALL_DIR="$PWD/rt/python" rt/bin/uv python install 3.11 --no-bin
           ls rt/python
-          core=$(node -p 'require("./package.json").bmadRef.core')
-          UV="$PWD/rt/bin/uv" rt/bin/uv run scripts/build-wheelhouse.py --snapshot bundle/bmad-method \
-            --snapshot-commit "$core" --platform linux-x64 --out rt --require jinja2 --require pyyaml
           ls rt/wheelhouse/linux-x64
 
       - name: Run the v7 runtime with no network
@@ -242,7 +245,7 @@ jobs:
             echo "| Item | Value |"
             echo "|---|---|"
             echo "| Container image | \`${OFFLINE_NODE_IMAGE}\` |"
-            echo "| uv | ${UV_VERSION} (sha256 \`${UV_SHA256}\`) |"
+            echo "| uv | $(node -p 'const m=require("./bundle/manifest.json").runtime.artefacts.find(a=>a.platform==="linux-x64"&&a.item==="uv");`${m.version} (sha256 \\`${m.sha256}\\`)`' 2>/dev/null || echo 'not recorded') |"
             echo "| Python | $(ls rt/python 2>/dev/null | tr '\n' ' ') |"
             echo "| Wheels (linux-x64) | $(ls rt/wheelhouse/linux-x64 2>/dev/null | wc -l) |"
             echo ""

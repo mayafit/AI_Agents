@@ -145,9 +145,14 @@ const FIXTURE_REF = Object.freeze({
   skillsCli: '1.2.3',
   tea: 'v4.0.1',
   cis: '',
-  extensions: '',
+  extensions: 'v4.0.0-beta.1',
 });
-const FIXTURE_RESOLVED = Object.freeze({ core: FIXTURE_REF.core, tea: '2222222222222222222222222222222222222222', skillsCli: 'sha512-fixture' });
+const FIXTURE_RESOLVED = Object.freeze({
+  core: FIXTURE_REF.core,
+  tea: '2222222222222222222222222222222222222222',
+  extensions: '3333333333333333333333333333333333333333',
+  skillsCli: 'sha512-fixture',
+});
 
 const FIXTURE_CLI_BIN = [
   "import { readFileSync } from 'node:fs';",
@@ -169,6 +174,13 @@ function fixtureFiles({ bmadFolder = 'skills' } = {}) {
     'skills-cli/bin/cli.mjs': FIXTURE_CLI_BIN,
     'skills-cli/node_modules/fixture-dep/package.json': '{ "name": "fixture-dep", "version": "1.0.0", "type": "module", "main": "index.js" }\n',
     'skills-cli/node_modules/fixture-dep/index.js': "export const dep = '';\n",
+    // Story 39.1 AC1: the extension tree is bundled WHOLE, so the fixture
+    // deliberately has files outside `skills/` — the module records and the
+    // tools the gates run. A builder that copied only `skills/` loses them.
+    'ma-bmad-extensions/bmod-ma-atlassian/bmod.toml': '[bmod]\ncode = "ma-atlassian"\nversion = "4.0.0-beta.1"\n',
+    'ma-bmad-extensions/skills/ma-jira/SKILL.md': '---\nname: ma-jira\n---\n',
+    'ma-bmad-extensions/tools/validate_customize.py': '# fixture tool\n',
+    'ma-bmad-extensions/README.md': '# ma-bmad-extensions (fixture)\n',
   };
 }
 
@@ -176,8 +188,14 @@ function buildFixture(dir, opts) {
   writeFiles(dir, fixtureFiles(opts));
   return bundle.writeManifest(dir, {
     bmadRef: FIXTURE_REF,
-    repositories: { core: bundle.UPSTREAM.core.repository, tea: bundle.UPSTREAM.tea.repository, cis: bundle.UPSTREAM.cis.repository },
+    repositories: {
+      core: bundle.UPSTREAM.core.repository,
+      tea: bundle.UPSTREAM.tea.repository,
+      cis: bundle.UPSTREAM.cis.repository,
+      extensions: bundle.UPSTREAM.extensions.repository,
+    },
     resolved: FIXTURE_RESOLVED,
+    skillsCliPackages: ['fixture-dep@1.0.0'],
   });
 }
 
@@ -235,7 +253,7 @@ test('fixture: a missing required v7 script fails verification', () => {
 });
 
 test('manifest items record source, requested and resolved ref, file count, tree hash and per-file SHA-256', () => {
-  assert.deepStrictEqual(fm.items.map((i) => i.name), ['bmad-method', 'tea', 'skills-cli']);
+  assert.deepStrictEqual(fm.items.map((i) => i.name), ['bmad-method', 'tea', 'ma-bmad-extensions', 'skills-cli']);
   const core = fm.items[0];
   assert.strictEqual(core.repository, 'https://github.com/bmad-code-org/BMAD-METHOD');
   assert.strictEqual(core.requestedRef, FIXTURE_REF.core);
@@ -251,11 +269,12 @@ test('manifest items record source, requested and resolved ref, file count, tree
     core: 'https://github.com/bmad-code-org/BMAD-METHOD',
     tea: 'https://github.com/bmad-code-org/bmad-method-test-architecture-enterprise',
     cis: 'https://github.com/bmad-code-org/bmad-module-creative-intelligence-suite',
+    extensions: 'https://github.com/mayafit/ma-bmad-extensions',
   });
 });
 
 test('an empty tag omits the module: absent from `modules` and `items`, recorded in `omitted` with a reason', () => {
-  assert.deepStrictEqual(fm.modules, ['bmad-method', 'tea']);
+  assert.deepStrictEqual(fm.modules, ['bmad-method', 'tea', 'ma-bmad-extensions']);
   assert.ok(!fm.items.some((i) => i.name === 'cis'));
   assert.strictEqual(fm.omitted.length, 1);
   assert.strictEqual(fm.omitted[0].name, 'cis');

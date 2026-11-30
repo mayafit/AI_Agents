@@ -2182,11 +2182,19 @@ test('AC7.5h [harness] the scan population includes shipped NON-MARKDOWN agent-r
   // run (this suite failed at HEAD and passed at 38ea256). Verifiable:
   //
   //     git diff --name-status --diff-filter=A 38ea256..HEAD -- docs/ lib/ scripts/ skills/ bin/
+  // Story 39.1 adds `lib/bundle-runtime.js` (the pinned offline runtime and its
+  // SHA-256 verification) and `lib/bundle-verify.js` (the manifest bijection
+  // check `install` runs first). Both are JavaScript, so neither the markdown
+  // population nor the structured population (325) moves; `all` and the
+  // UNSCANNED remainder each move by +2. Their text is builder and verifier
+  // code with no FR266 vocabulary. Verifiable:
+  //
+  //     git diff --name-status --diff-filter=A 597dbab..HEAD -- docs/ lib/ scripts/ skills/ bin/
   const all = shippedFilesWithExtensions(['']); // '' matches every filename
-  assert.strictEqual(all.length, 2042,
+  assert.strictEqual(all.length, 2044,
     `the shipped tracked population must be what the record says: found ${all.length}`);
-  assert.strictEqual(all.length - md.size - structured.length, 433,
-    'and the UNSCANNED remainder must be the 433 files item 16 enumerates');
+  assert.strictEqual(all.length - md.size - structured.length, 435,
+    'and the UNSCANNED remainder must be the 435 files item 16 enumerates');
 });
 
 test('AC7.5i [end-to-end] a TOML external_handoffs mirror directive is REPORTED, and was NOT before', () => {
