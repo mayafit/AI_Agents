@@ -1,6 +1,6 @@
 # Story 38.6 — Epic 38 release gate: a Jira story round-trip, both Confluence destinations, bind-then-unbind leaves no trace, a user override survives, and the module installs alone
 
-Status: in-progress
+Status: done
 Blocked on: none (38.1–38.5 merged; extensions PRs #7–#11, ma-agents PRs #175–#179, last 2026-11-20)
 Wave: 3 (Epic 38; closes the epic)
 
