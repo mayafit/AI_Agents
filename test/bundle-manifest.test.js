@@ -196,6 +196,73 @@ test('the tiktoken limitation is recorded in the manifest (AC8)', () => {
   assert.ok(/TIKTOKEN_CACHE_DIR/.test(t.limitation + t.remedy), 'the cache variable is not named');
 });
 
+// ─── symbolic links (a bundled CPython contains them) ────────────────────────
+
+function canSymlink() {
+  const d = tmpDir('symprobe');
+  try { fs.symlinkSync('target', path.join(d, 'link')); return true; }
+  catch { return false; } // Windows without Developer Mode / admin
+}
+
+if (!canSymlink()) {
+  console.log('  - SKIP symbolic link cases: this host does not permit creating symbolic links');
+} else {
+  test('a symbolic link is RECORDED by its target, and verifies', () => {
+    const d = tmpDir('sym');
+    fs.mkdirSync(path.join(d, 'runtime', 'linux-x64', 'bin'), { recursive: true });
+    fs.writeFileSync(path.join(d, 'runtime', 'linux-x64', 'bin', 'python3.11'), '#!/bin/sh\n');
+    fs.symlinkSync('python3.11', path.join(d, 'runtime', 'linux-x64', 'bin', 'python3'));
+    const tree = bundle.hashTree(path.join(d, 'runtime', 'linux-x64'), { symlinks: 'record' });
+    const link = tree.files.find((f) => f.path === 'bin/python3');
+    assert.ok(link, 'the symbolic link was not recorded at all');
+    assert.strictEqual(link.symlink, 'python3.11', 'the link target was not recorded');
+    assert.strictEqual(link.size, 0, 'a link was given a content size');
+  });
+
+  test('MUTANT a repointed symbolic link fails verification', () => {
+    const d = tmpDir('sym2');
+    const rt = path.join(d, 'runtime', 'linux-x64', 'bin');
+    fs.mkdirSync(rt, { recursive: true });
+    fs.writeFileSync(path.join(rt, 'python3.11'), '#!/bin/sh\n');
+    fs.writeFileSync(path.join(rt, 'python3.9'), '#!/bin/sh\n');
+    fs.symlinkSync('python3.11', path.join(rt, 'python3'));
+    const manifest = {
+      schema: 1,
+      items: [{ name: 'runtime/linux-x64', path: 'runtime/linux-x64', ...bundle.hashTree(path.join(d, 'runtime', 'linux-x64'), { symlinks: 'record' }) }],
+    };
+    fs.writeFileSync(path.join(d, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+    assert.ok(verifyBundle(d, { manifest }).ok, 'the unmutated tree did not verify');
+
+    fs.rmSync(path.join(rt, 'python3'));
+    fs.symlinkSync('python3.9', path.join(rt, 'python3'));
+    const r = verifyBundle(d, { manifest });
+    assert.ok(!r.ok, 'a repointed symbolic link passed verification');
+    assert.ok(r.problems.some((p) => p.includes('python3') && /points at/.test(p)), `wrong problem: ${r.problems.join('; ')}`);
+  });
+
+  test('an ABSOLUTE symbolic link is refused: it points outside the bundle', () => {
+    const d = tmpDir('sym3');
+    fs.mkdirSync(path.join(d, 'bin'), { recursive: true });
+    fs.symlinkSync(process.platform === 'win32' ? 'C:/Windows/System32/cmd.exe' : '/usr/bin/python3', path.join(d, 'bin', 'python3'));
+    assert.throws(() => bundle.hashTree(d, { symlinks: 'record' }), /absolute symbolic link/);
+  });
+
+  test('a symbolic link that CLIMBS OUT of the tree is refused', () => {
+    const d = tmpDir('sym4');
+    fs.mkdirSync(path.join(d, 'runtime', 'bin'), { recursive: true });
+    fs.symlinkSync('../../../../etc/passwd', path.join(d, 'runtime', 'bin', 'escape'));
+    assert.throws(() => bundle.hashTree(d, { symlinks: 'record' }), /escapes the bundle tree/);
+  });
+
+  test('a MODULE tree still refuses symbolic links outright (the default is unchanged)', () => {
+    const d = tmpDir('sym5');
+    fs.mkdirSync(path.join(d, 'skills'), { recursive: true });
+    fs.writeFileSync(path.join(d, 'skills', 'real.md'), 'x\n');
+    fs.symlinkSync('real.md', path.join(d, 'skills', 'link.md'));
+    assert.throws(() => bundle.hashTree(d), /symbolic link in bundle tree/);
+  });
+}
+
 for (const c of cleanup) { try { bundle.removeTree(c); } catch { /* best effort */ } }
 console.log(`\n${passed} passed, ${failed} failed\n`);
 process.exit(failed ? 1 : 0);
