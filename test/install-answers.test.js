@@ -187,6 +187,17 @@ test('a nested or dotted table header is refused (it is not a flat module table)
   assert.throws(() => a.parseAnswersToml('[modules."ma-ops"]\nx = "1"\n'), /not a plain \[module-code\] table header/);
 });
 
+test('a DOTTED key is accepted — setup.py reports pending keys as dotted paths', () => {
+  const parsed = a.parseAnswersToml('[ma-atlassian]\ntickets.site = "https://x"\n');
+  assert.deepStrictEqual(parsed, { 'ma-atlassian': { 'tickets.site': 'https://x' } });
+});
+
+test('a malformed dotted key is still refused', () => {
+  for (const bad of ['[ma-ops]\n.x = "1"\n', '[ma-ops]\nx. = "1"\n', '[ma-ops]\na..b = "1"\n']) {
+    assert.throws(() => a.parseAnswersToml(bad), /is not a key = value pair/, `accepted: ${bad.trim()}`);
+  }
+});
+
 test('the same key twice is an error, not last-one-wins', () => {
   assert.throws(() => a.parseAnswersToml('[ma-ops]\nx = "1"\nx = "2"\n'), /set twice/);
 });
