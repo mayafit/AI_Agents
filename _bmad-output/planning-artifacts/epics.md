@@ -5981,6 +5981,40 @@ prerequisite and is that human's call.
 
 **Out of scope:** new platform targets; module content (it lives in `ma-bmad-extensions`); a release on a preview commit; the `ma-standards` block (owned by `ma-standards-apply`).
 
+## Epic 40: Atlassian Through MCP, with Default BMAD as the Fallback (Phase 5)
+
+**Goal:** ma-agents carries **no code that talks to Jira or Confluence**. Atlassian support is skill wiring: when an Atlassian MCP server is available to the agent, the bound BMAD workflows and skills use it for ticketing and for publishing and reading pages; when none is available, they fall back to the **default BMAD behaviour** — the ticket store BMAD ships, and the local initiative store under `core.output_folder` in `_bmad-output/`. A project with no MCP behaves exactly as stock BMAD, with no Atlassian text in its way.
+
+**Why this supersedes the Epic 38 shape:** Epic 38 delivered each verb in two forms, REST and MCP, chosen by a `*_mcp_server` answer, with REST as the default. That put an HTTP client, a personal-access-token flow and ~1,200 lines of Confluence JavaScript inside ma-agents — and made the no-MCP path a second Atlassian integration rather than "no Atlassian at all". It also cannot be verified: the REST forms target Jira and Confluence **Data Center**, and no Data Center instance is reachable from this project, so Epic 38's gate recorded two live items that have no instance to run against and never will. This epic reduces that surface instead of extending it.
+
+**Scope:**
+- **Reduction, not rewrite.** The Jira store starter is already instruction text carrying an MCP form; it keeps that form and loses the REST one. What is deleted: `scripts/confluence_publish.cjs`, `scripts/confluence_page_tree.cjs` and `scripts/confluence_collision_check.cjs`; the REST halves of `references/jira-onprem-verbs.md` and `references/confluence-verbs.md`; and the fixtures that exist only to test them (`tools/jira_dc_mock.py`, `tools/confluence_dc_mock.py`, `tools/test_confluence_engine.py`, `tools/test_jira_starter.py`, `tools/test_jira_verbs.py`).
+- **No credential handling anywhere in ma-agents.** `JIRA_PERSONAL_TOKEN`, the "never print it, never write it to a file" clauses, the basic-authentication fallback and the 401/403 guidance all go with the REST forms. An MCP server holds its own credentials; that is the point of using one.
+- **No detection mechanism.** A skill is instructions to an agent, and the agent already knows which tools it has. The wiring is a conditional in the instruction text — *if Atlassian MCP tools are available, use them; otherwise follow the default BMAD flow* — not a probe, a config answer or a file scan. Nothing in the installer or in a script asks whether an MCP exists.
+- **The fallback is stock BMAD, not a second integration.** Ticketing falls back to the store BMAD configures by default; publishing and reading fall back to the local initiative store under `core.output_folder` (`_bmad-output/`). No local Confluence mirror, no queued writes, no "offline Confluence" mode.
+- **Config questions shrink.** The MCP server carries the site and the credentials, so `jira_site`, `jira_mcp_server`, `confluence_site` and `confluence_mcp_server` are no longer asked. What remains is what an MCP server cannot know: the **destinations** — `jira_project_key`, `planning_space`, `planning_root_page`, `tickets_space`, `tickets_root_page`.
+- **Bind stays idempotent and reversible.** `ma-atlassian-bind` still writes key-level overrides between its own markers, still reports a collision and leaves the file unchanged, and `unbind` still restores the tree byte for byte (FR291 unchanged).
+
+**FR Coverage:** FR289 and FR290 amended in place (the REST form removed; the fallback named as the default BMAD behaviour); FR300 amended (nine config questions reduced to five); FR291 unchanged. The PRD is the only planning document amended in place — Epic 38 and its stories stay as delivered history.
+
+**Architecture:** revises Decision P5-11.4 (overlay and bind table) and P5-11.9 (Confluence model). The revision is recorded as a new decision rather than an edit to the originals.
+
+**Stories:**
+- **40.1** Jira store, MCP form only — `jira-onprem-ticketing.toml` keeps the MCP form of `setup`, `write` and `query` and loses the REST form, the token clauses and the REST-specific failure guidance. With no Atlassian MCP available the store is not selected at all and `bmad-agent-po` uses BMAD's default ticket store; `bind` writes nothing that would make a token-less project attempt an HTTP call. The ticket type and status maps are unchanged.
+- **40.2** Retire the Confluence engine — delete the three `node` scripts, the REST verb halves and the Data Center mocks with their tests. `ma-atlassian-confluence-plan` and `ma-atlassian-confluence-record-root-page` become instruction-only skills driving the MCP tools, or are retired through `retired.toml` if the publish wiring covers their function wholly; the story decides which, with the reason recorded.
+- **40.3** Conditional bind — every override `ma-atlassian-bind` writes carries the MCP-or-default conditional, so a bound project with no MCP runs the stock BMAD flow and a bound project with one publishes and reads through the MCP tools. `unbind` still restores the tree byte for byte, a user-authored override is still a reported collision, and the 36.4 contract validator passes on every written file.
+- **40.4** Config questions and the installer's required set — nine questions become five, and the installer's `--yes` refusal (Story 39.2 AC2) is updated from `jira_site`, `jira_project_key`, `confluence_site`, `planning_space` to the remaining required destinations. `migration-2.toml` carries projects bound under the Epic 38 shape forward: the removed answers are dropped and the removed overrides cleared, idempotently.
+- **40.5** Release gate — both paths proved: with an Atlassian MCP server available, a ticket round-trip and a page publish through its tools; with none, the identical commands running the stock BMAD flow under `--network none`. A test fails on any remaining reference to the deleted scripts, to a REST endpoint or to a credential variable, so the reduction cannot quietly come back.
+
+**Gates and dependencies:**
+- Needs Epic 39 through 39.4 (the installer surface 40.4 amends is specified there), and an Atlassian MCP server available to the gate runner for 40.5's first half.
+- Wave 0: 40.1 ∥ 40.2. Wave 1: 40.3. Wave 2: 40.4. Wave 3: 40.5.
+- **Story 39.2 is in flight and is NOT re-specified by this epic.** It ships the four required answers as written; 40.4 reduces them afterwards. Changing an in-flight story's acceptance criteria to match an epic that has not started would leave the installer specified by two documents at once.
+
+**Out of scope:** Jira and Confluence Cloud versus Data Center as a distinction — the MCP server owns the endpoint, so the product no longer has an opinion; a local Confluence mirror or offline queue; writing an MCP server (ma-agents consumes one, it does not ship one); any remaining REST path kept "just in case" — an untestable code path is a liability, and this project has no instance to test one against.
+
+---
+
 ### Epics 36–39 — Cross-Epic Notes
 
 - **Sequencing:** 36.1's GO lines gate 36.3–36.5, 37.1, 37.2, Epic 38 and Epic 39; 37.1 gates 38; 36.6 PASS gates 37.3–37.6; 37 and 38 gate 39; 39.5 waits for 36.7's GO-39.5. 37.1 and 37.2 start on 36.1's GO lines even while 36.2 is open.
