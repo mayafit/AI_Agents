@@ -45,14 +45,14 @@ Each AC states **Re-run at GA**: `yes` means 36.7 re-asserts it after `bmadRef.c
 
 ## Tasks / Subtasks
 
-- [ ] T1 Read F29 "Installer" in full, FR282/283/284/298/301/302/304, Decisions P5-11.6 and P5-11.10, Story 36.2's runtime findings and 36.3's Skills CLI plumbing, and 36.5's three-writer cases
-- [ ] T2 Answer model shared by the wizard and `--yes` (AC1), with the `ma-atlassian` refusal (AC2)
-- [ ] T3 The single uv runner module and its static test (AC4) — **before** anything that spawns uv
-- [ ] T4 Runtime copy, `uv.toml`, Windows `--no-bin --no-registry` (AC3)
-- [ ] T5 Skills CLI copy and the `add` sequence, per-member `--skill` (AC5)
-- [ ] T6 Headless setup: list, filter to pending, temp file, `--module-answers`, delete, failure instructions (AC6)
-- [ ] T7 `install.json` (AC7)
-- [ ] T8 Block injection with the import rule and the skip report (AC8)
+- [x] T1 Read F29 "Installer" in full, FR282/283/284/298/301/302/304, Decisions P5-11.6 and P5-11.10, Story 36.2's runtime findings and 36.3's Skills CLI plumbing, and 36.5's three-writer cases
+- [x] T2 Answer model shared by the wizard and `--yes` (AC1), with the `ma-atlassian` refusal (AC2)
+- [x] T3 The single uv runner module and its static test (AC4) — **before** anything that spawns uv
+- [x] T4 Runtime copy, `uv.toml`, Windows `--no-bin --no-registry` (AC3)
+- [x] T5 Skills CLI copy and the `add` sequence, per-member `--skill` (AC5)
+- [x] T6 Headless setup: list, filter to pending, temp file, `--module-answers`, delete, failure instructions (AC6)
+- [x] T7 `install.json` (AC7)
+- [x] T8 Block injection with the import rule and the skip report (AC8)
 - [ ] T9 `update` (AC9) and `status` (AC10)
 - [ ] T10 Idempotence and the post-install check (AC11); CI (AC12)
 - [ ] T11 Tracker rows, this file; commit, push `feat/39-2-install-flow`, self-review, PR
@@ -84,4 +84,35 @@ Each AC states **Re-run at GA**: `yes` means 36.7 re-asserts it after `bmadRef.c
 
 ## Verification record
 
-Not started. To be filled on implementation.
+In progress; landing in slices, each its own PR.
+
+| Slice | ACs | PR | State |
+| --- | --- | --- | --- |
+| part 1 | AC1, AC2 (answer model and the `--yes` refusal), AC3 (runtime, `uv.toml`, scope paths) | #189 | merged |
+| part 2 | AC5 (module discovery, the `add` sequence), AC7 (`install.json`) | #190 | merged |
+| part 3 | AC6 (headless setup), AC8 (block injection) | this PR | — |
+| part 4 | AC9 `update`, AC10 `status`, AC11 idempotence, AC12 CI, and the wizard and CLI wiring that makes AC1 testable end to end | — | not started |
+
+AC4 was already satisfied by Story 36.3: `lib/runtime/uv.js` is the single uv
+execution site and `test/uv-transition-resilience.test.js` enforces it. Part 3's
+two `setup.py` calls go through it, which is what keeps that true.
+
+### Part 3 evidence
+
+- `test/install-headless-setup.test.js` — 22 cases. The two that carry AC6 are
+  the temporary answers file being absent after the SUCCESS path and after the
+  FAILURE path; the fake runner asserts the file exists while `setup.py` reads
+  it, so the deletion cannot be passing by never writing the file at all.
+- The answers file is built from the listing, never from the answers we hold: a
+  `--answers` entry for a question that is not pending is reported by
+  `unusedAnswers()` and never written. That is upstream's rule, read from
+  `setup.py` at `bmadRef.core` — `validate_module_answers` raises both on a key
+  that is not pending and on a pending question with no answer, which is why a
+  question's declared `default` is a mandatory last resort rather than a
+  convenience.
+- `--answers` keys may now be dotted (`tickets.site`), because `setup.py`
+  reports pending keys as dotted paths; part 1's strict parser would have made
+  such a question unanswerable headlessly.
+- `test/install-block-injection.test.js` — 17 cases, including Story 36.5's
+  three-writer coexistence in both LF and CRLF, asserted on the bytes OUTSIDE
+  the `ma-agents` block rather than on a whole-file comparison.
