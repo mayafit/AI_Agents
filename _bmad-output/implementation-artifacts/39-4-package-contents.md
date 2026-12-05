@@ -134,7 +134,19 @@ may well see them differ.
 
 CI measures the same figures on a tree where `bundle/` is **real** (the Linux
 chain builds it before the tests run) and fails the job if a built `bundle/`
-contributes zero entries — the only run in which AC1 is not vacuous.
+contributes zero entries — the only run in which AC1 is not vacuous. Measured
+there on this branch:
+
+| Item | Value |
+|---|---|
+| entries | 3651 |
+| of which `bundle/` | 1868 |
+| packed | 11,514,301 bytes (10.98 MiB) |
+
+The bundle in that run is `--skip-runtime`, so the two platform interpreters and
+the wheelhouse are not in the figure; a release build carries those as well. What
+the number establishes is the fact FR299 depends on: a git-ignored `bundle/`
+listed in `files` reaches the tarball with its contents, 1868 entries of them.
 
 ### Proved end to end, not only asserted
 
