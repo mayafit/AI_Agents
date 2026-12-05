@@ -1,6 +1,6 @@
 # Story 39.3 — Uninstall removes exactly what it installed, and the 3.x upgrade backs up first, clears the 3.x parts before the first `add`, and ends by naming `bmad migrate`
 
-Status: backlog
+Status: in-progress
 Blocked on: 39.1 (bundle and manifest); shares Wave 1 with 39.2 and consumes its install sequence. Needs 36.1's GO-39 line and reads 36.1 AC13.
 Wave: 1 (Epic 39; parallel with 39.2)
 
@@ -46,15 +46,15 @@ Each AC states **Re-run at GA**: `yes` means 36.7 re-asserts it after `bmadRef.c
 
 ## Tasks / Subtasks
 
-- [ ] T1 Read F29 "Uninstall" and "Upgrade from 3.x", FR294, FR298, NFR87, Decision P5-11.10, Story 31.16's manifest-aware sweep, and 3.x `lib/uninstall.js` / `lib/installer.js` for the exact 3.x artefact set
-- [ ] T2 Enumerate the fourteen name-colliding 3.x `bmad-*` folders from the 3.x tree and pin the list in a test fixture, so the collision set is data, not a comment
-- [ ] T3 `uninstall` over `install.json` through the Skills CLI `remove` (AC1, AC2, AC8)
-- [ ] T4 3.x detection and the verified backup (AC3)
-- [ ] T5 3.x removal ordered before the first `add`, with an operation-order test (AC4)
-- [ ] T6 The `.ma-agents.json` read-site fence (AC5) and the no-migration fence (AC6)
-- [ ] T7 The NFR87 3.18.x fixture: sprint data, Confluence binding, instruction files (AC7)
-- [ ] T8 CI steps (AC9); tracker rows; this file
-- [ ] T9 Commit, push `feat/39-3-uninstall-and-upgrade`, self-review, PR
+- [x] T1 Read F29 "Uninstall" and "Upgrade from 3.x", FR294, FR298, NFR87, Decision P5-11.10, Story 31.16's manifest-aware sweep, and 3.x `lib/uninstall.js` / `lib/installer.js` for the exact 3.x artefact set
+- [x] T2 Enumerate the fourteen name-colliding 3.x `bmad-*` folders from the 3.x tree and pin the list in a test fixture, so the collision set is data, not a comment — **done differently, and the finding changed the design; see V1**
+- [x] T3 `uninstall` over `install.json` through the Skills CLI `remove` (AC1, AC2, AC8)
+- [x] T4 3.x detection and the verified backup (AC3)
+- [x] T5 3.x removal ordered before the first `add`, with an operation-order test (AC4)
+- [x] T6 The `.ma-agents.json` read-site fence (AC5) and the no-migration fence (AC6)
+- [x] T7 The 3.18.x upgrade fixture in CI (AC7, mechanical half — see "What AC7 covers here")
+- [x] T8 CI steps (AC9); tracker rows; this file
+- [x] T9 Commit, push `feat/39-3-uninstall-upgrade`, self-review, PR
 
 ## Dev Notes
 
@@ -82,4 +82,110 @@ Each AC states **Re-run at GA**: `yes` means 36.7 re-asserts it after `bmadRef.c
 
 ## Verification record
 
-Not started. To be filled on implementation, including the NFR87 fixture's "no artefact lost" table.
+Delivered 2026-12-05 on `feat/39-3-uninstall-upgrade`. 38 new cases across three files, all green:
+`test/uninstall-exact-record.test.js` (14), `test/upgrade-3x.test.js` (17),
+`test/installer-no-migration.test.js` (7). The Story 39.2 suite stays green.
+
+Proven for real on Windows against a built bundle (5938 files), not only against fixtures: the
+upgrade of a 3.x project backed up 12 files, removed the 3.x parts, installed 72 v7 skills, printed
+the `bmad migrate` instruction, took **no** second backup on a re-run and changed no file; `v7
+uninstall` then removed exactly those 72, left `my-own-skill` and the user's prose untouched, and a
+second `uninstall` refused with exit 1.
+
+### V1 — The record does not name the 3.x `bmad-*` folders. The design assumed it did.
+
+The story was written on the premise that the strip is record-driven: `.ma-agents.json` names the
+3.x skills, so removing what it lists removes the 3.x install. Measured against this repository's
+own tracked 3.x tree, that premise is false. `.agents/skills/` holds **42** `bmad-*` folders and the
+record names exactly **two** of them (`bmad-sprint-planning`, `bmad-sprint-status`). The other 40 —
+including all fourteen names 36.1 AC13 found colliding with v7 skills — were written by
+bmad-method's own PluginResolver, which writes no record at all.
+
+A purely record-driven strip would therefore have removed 2 of 42 and left every colliding folder in
+place: exactly the state AC13 showed ends in `bmad-code-review/` losing its `steps/*.md` to a
+whole-folder overwrite, and `setup.py --status` counting the leftovers as module members. The story
+would have passed its own acceptance criteria and failed its purpose.
+
+**Resolution.** The strip has two sources, each with its own provenance signal:
+
+1. **the record** — what `.ma-agents.json` lists, ma-agents' own skills;
+2. **the `bmad-` prefix** — reserved by upstream (FR287, enforced by its own CI test), so a
+   `bmad-*` folder is bmad-method output by construction, not user content. A `bmod.toml` inside it
+   marks it v7 and it is left alone, which is also what makes a second run a no-op. AC13 measured
+   this exact discriminator: "v6 `bmad-*` folders without `bmod.toml` are counted as installed
+   members by name".
+
+This is not in tension with Story 31.16's "preserve unknown provenance" rule. These folders'
+provenance is known. Anything with neither signal is still kept, and is now named in the output.
+
+T2 is therefore satisfied as a **canary** rather than a fixture list: the test derives both sets from
+the live tree and fails if the record ever starts naming most of the `bmad-*` folders, which is the
+condition under which the prefix sweep could be reconsidered.
+
+### V2 — The backup covered six files while the strip removed eighty-five.
+
+F29's backup set is `_bmad/`, the output folder, `.ma-agents.json` and the five instruction files. It
+does not name the skill folders. Run against the real 3.x tree, that produced a backup of **6 files**
+while the strip removed **85 folders** — so "verify the backup before destroying anything", the
+highest-consequence behaviour in Epic 39, was protecting almost nothing it was destroying.
+
+The folders are not merely reinstallable: a v6 `bmad-*` folder carries the user's `customize.toml`,
+and AC13 watched `bmad-code-review/steps/step-01…04-*.md` vanish to an overwrite. The backup set is
+now a superset of F29's — everything the strip will remove — which is the only reading under which
+NFR87's "the backup holds every pre-upgrade file" is true. On the real tree it went 6 → **377** files
+with every removed folder recoverable. `test/upgrade-3x.test.js` asserts the coverage directly.
+
+### V3 — Two defects found by the real run, invisible to every fixture.
+
+- **A v7 skill was reported as unknown provenance.** The first real upgrade printed that
+  `bmad-agent-po` had unknown provenance and invited the user to "remove it yourself if it is
+  stale" — of a skill belonging to the install that had just run. Following that advice would have
+  dismantled the new install folder by folder. Kept folders are now classified: v7 (`bmod.toml`
+  present) and genuinely unknown, and only the latter is reported for cleanup.
+- **The verified-backup count over-reported.** `_bmad/ma-skills` is both inside the `_bmad` entry
+  and a strip target in its own right, so it was copied twice and counted twice: the installer said
+  16 files where 15 were on disk. That number is what the user is asked to trust immediately before
+  an irreversible step. The backup set now skips an entry nested inside one already taken, and a
+  test asserts the reported count equals what is on disk.
+
+### V4 — An upgraded project went on looking like a 3.x one (found in self-review)
+
+The strip deliberately leaves `.ma-agents.json` in place — F29 is explicit that the Skills CLI
+leaves it unchanged, so removing it would be this code taking on a job nobody assigned it. But
+detection read the record at face value, and the record goes on listing skills long after they are
+gone. So a completed upgrade still reported `is3x: true`, and any later `install` that changed the
+fingerprint — a different module set, another tool — would have taken the upgrade path a second
+time and written a pointless second `.ma-agents-backup-<datetime>/`.
+
+The idempotence test did not catch it because an **identical** re-run short-circuits on `unchanged`
+before detection ever runs; the bug needed a run that differed. Detection is now disk-aware: a
+project is 3.x only when something it would actually strip still exists. Confirmed against the real
+upgraded project — `v7 install` with `--modules ma-ops,ma-knowledge` now adds no second backup.
+
+### What AC7 covers here, and what it does not
+
+AC7 as written asks for the migration scripts to run twice with full artefact-preservation
+assertions. What ships here is the **mechanical half**: `.github/scripts/v7-upgrade-smoke.sh` runs
+the upgrade under `docker run --network none` and asserts the backup is complete, the 3.x parts are
+gone, the migration is instructed and not run, no migration report exists, a second install changes
+nothing and takes no second backup, and `uninstall` removes exactly the record.
+
+The artefact-preservation half is **not** delivered here and is not claimed. It needs real sprint
+data and a real Confluence binding, and Story 39.5's gate already owns precisely that — "upgrade of
+a REAL 3.18.x project copy (not the 39.3 fixture)". Splitting it that way avoids building a second
+synthetic fixture whose passing would say nothing about a real project. **This is a scope reduction
+against the story as written and is the one open item on 39.3.**
+
+### Also found
+
+`skills remove` offers `--all`, a shorthand for `--skill '*' --agent '*' -y`. It is one flag away
+from removing every skill the CLI can see, including ones ma-agents never installed. The argv
+builder cannot produce it, rejects both wildcards, and a static fence fails the build if the flag
+ever appears in installer code. The `remove` contract was read from the pinned `skills@1.7.6`
+package's `docs/commands.md` rather than assumed — the same discipline that caught 39.2's `setup.py`
+mode-flag bug.
+
+One further note on fences: the first version of the `--all` fence matched the backticked `--all` in
+the comment explaining why the flag is banned, and failed a correct file — the same defect that
+failed the 39.2 smoke job's `python-install-dir` check hours earlier. Every static fence in this
+story blanks comments before matching, and each carries a mutant test proving it still fires on code.
