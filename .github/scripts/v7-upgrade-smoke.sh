@@ -98,8 +98,19 @@ fi
 
 say "== what survived and what went"
 [ ! -d "$P/_bmad/ma-skills" ] || fail "_bmad/ma-skills must be removed"
-[ ! -d "$SK/bmad-code-review" ] || fail "a v6 colliding folder must be removed before the first add"
 [ ! -d "$SK/add-sprint" ] || fail "a recorded 3.x skill must be removed"
+
+# `bmad-code-review` is checked by its CONTENT, not its existence. The folder
+# is legitimately back after the run: it is a real v7 skill, reinstalled by the
+# `add` that follows the strip. What must be gone is the v6 content — which is
+# precisely what 36.1 AC13 watched a whole-folder overwrite destroy, and the
+# reason the strip has to precede the first `add` at all.
+[ ! -f "$SK/bmad-code-review/steps/step-01.md" ] \
+  || fail "the v6 content of a colliding folder survived: the strip did not precede the add"
+if [ -d "$SK/bmad-code-review" ]; then
+  [ -f "$SK/bmad-code-review/bmod.toml" ] \
+    || say "note: bmad-code-review is present without bmod.toml (not fatal; it may not ship one)"
+fi
 [ -d "$SK/my-own-skill" ] || fail "a hand-authored skill must survive: it is in no record and carries no bmad- prefix"
 [ -f "$SK/.ma-agents.json" ] || fail "the Skills CLI leaves .ma-agents.json alone, and so must we"
 grep -q 'my own prose' "$P/AGENTS.md" || fail "the user's prose must survive"
