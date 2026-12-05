@@ -130,6 +130,46 @@ Before running `npm publish`:
 - [ ] `node bin/cli.js help` — help text is up to date
 - [ ] Commit with conventional commit message
 
+## Publishing the 4.x line (Story 39.4, FR281)
+
+Never run `npm publish` by hand on this package. With no `--tag`, npm publishes
+to `latest`, which would put an unreleased 4.x installer in front of every
+`npx ma-agents` in the world. Use the script, which refuses to guess:
+
+```
+node scripts/publish-npm.js --tag beta --dry-run   # inspect first
+node scripts/publish-npm.js --tag beta             # publish 4.0.0-beta.N
+```
+
+It refuses three things, each for a different reason:
+
+| Invocation | Result | Why |
+|---|---|---|
+| no `--tag` | refused | npm would default to `latest` |
+| `--tag latest` on a `-beta.N` version | refused | FR281 reserves `latest` for a `4.0.0` that passed the Story 39.5 gate on an upstream GA tag |
+| `--tag beta` on a plain `4.0.0` | refused | a release does not belong on the pre-release tag |
+
+Before publishing anything:
+
+- [ ] `npm test` is green, including `test/package-files-allowlist.test.js`
+- [ ] `node bin/cli.js bundle build` has run, so `bundle/` is real — it is
+      git-ignored and reaches the tarball only through the `files` allowlist
+- [ ] `npm pack --dry-run --ignore-scripts --json` entry count and size compared
+      against the previous release's figures (an unexplained jump is the first
+      sign something is being included that should not be)
+- [ ] `package.json` `version` and `bmadRef.extensions` agree (NFR86), which
+      `test/package-version-line.test.js` asserts
+- [ ] the PO has decided that THIS beta publishes; `4.0.0-beta.1` is deliberately
+      unpublished
+
+What decides the tarball contents is `package.json` `files` and nothing else.
+There is no `.npmignore` — it was removed in Story 39.4 after packing with and
+without it produced the same entry set, so that one mechanism is testable. Note
+that a git-ignored path **inside** an allowed directory still ships: `files`
+overrides the ignore file in both directions. That is why `bundle/` works, and
+why the staging directory `scripts/build-plugin.js` leaks needs its own negated
+pattern.
+
 ## Commit Conventions
 
 Use [Conventional Commits](https://www.conventionalcommits.org/):
