@@ -321,13 +321,19 @@ jobs:
           test -d .ma-agents/skills-cli/node_modules
           grep -q '<!-- ma-agents:start -->' AGENTS.md
           grep -q 'UV_PYTHON_INSTALL_DIR' AGENTS.md
-          ! grep -q 'python-install-dir' .ma-agents/uv.toml
+          # A key assignment, not the substring: uv.toml carries a comment saying
+          # why `python-install-dir` is absent, and matching that comment failed
+          # a correct file.
+          ! grep -qE '^[[:space:]]*python-install-dir[[:space:]]*=' .ma-agents/uv.toml
           node "$PKG/bin/cli.js" v7 status
           node "$PKG/bin/cli.js" v7 install --yes --scope project --tools claude-code --modules ma-ops | tee second.log
           grep -q 'Already installed and unchanged' second.log
 
+      # `shell: bash` is required: windows-latest defaults to PowerShell, which
+      # cannot parse a `{ ... } >> "$GITHUB_STEP_SUMMARY"` group.
       - name: Summary
         if: always()
+        shell: bash
         run: |
           {
             echo "## v7 install smoke (${{ matrix.platform }}) — Story 39.2 AC12"
@@ -335,5 +341,5 @@ jobs:
             echo "- Platform: \`${{ matrix.platform }}\`"
             echo "- Network: ${{ matrix.os == 'ubuntu-latest' && '`docker run --network none`' || 'host (the full air-gap proof is Story 39.5)' }}"
             echo "- Module installed: \`ma-ops\` (with \`core-tools\` and \`method\`)"
-            echo "- Asserted: install.json matches the tree, the ma-agents block names UV_PYTHON_INSTALL_DIR, uv.toml does NOT carry python-install-dir, and a second install changes no file."
+            echo "- Asserted: install.json matches the tree, the ma-agents block names UV_PYTHON_INSTALL_DIR, uv.toml does NOT set python-install-dir, and a second install changes no file."
           } >> "$GITHUB_STEP_SUMMARY"

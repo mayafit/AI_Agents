@@ -53,7 +53,11 @@ say "== what it wrote"
 [ -f "$P/AGENTS.md" ] || fail "no AGENTS.md"
 grep -q '<!-- ma-agents:start -->' "$P/AGENTS.md" || fail "AGENTS.md carries no ma-agents block"
 grep -q 'UV_PYTHON_INSTALL_DIR' "$P/AGENTS.md" || fail "the block does not state UV_PYTHON_INSTALL_DIR"
-grep -q 'python-install-dir' "$P/.ma-agents/uv.toml" && fail "uv.toml must NOT carry python-install-dir (uv rejects it)"
+# A KEY assignment, not the substring: uv.toml carries a comment explaining why
+# `python-install-dir` is absent, and a plain `grep -q` matched that comment and
+# failed a correct file.
+grep -qE '^[[:space:]]*python-install-dir[[:space:]]*=' "$P/.ma-agents/uv.toml" \
+  && fail "uv.toml must NOT set python-install-dir (uv 0.13.8 rejects it as an unknown field)"
 
 say "== the skills the record claims"
 node -e '
