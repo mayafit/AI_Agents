@@ -175,11 +175,25 @@ test('the file contains only the modules table — setup.py refuses anything els
 
 // ─── the run ─────────────────────────────────────────────────────────────────
 
-test('a run with no pending questions writes no file and calls setup once', () => {
-  const { run, calls } = fakeRun([{ stdout: '[]' }]);
+test('with NO pending questions setup still runs — without an answers file', () => {
+  // `setup.py` with no mode flag is the run that builds `_bmad/`; the answers
+  // file only supplies what it needs along the way. Skipping the call because
+  // nothing was pending installed the skills and left the project unset up,
+  // which is exactly what the first real install produced: 72 skills and no
+  // `_bmad/`.
+  const { run, calls } = fakeRun([{ stdout: '[]' }, { stdout: '{}' }]);
   const r = sq.headlessSetup({ setupPy: SETUP, projectRoot: ROOT, skillPath: SKILL, modules: ['ma-ops'], run });
-  assert.strictEqual(r.ran, false);
-  assert.strictEqual(calls.length, 1);
+  assert.strictEqual(r.ran, true, 'setup must run even with nothing pending');
+  assert.strictEqual(calls.length, 2, 'the listing, then setup itself');
+  assert.deepStrictEqual(calls[1].argv, [SETUP, '--project-root', ROOT, '--skill', SKILL],
+    'no --module-answers: setup.py refuses answers for questions that are not pending');
+});
+
+test('setupArgv is the plain setup form, with the roots', () => {
+  assert.deepStrictEqual(
+    sq.setupArgv({ setupPy: SETUP, projectRoot: ROOT, skillPath: SKILL, roots: ['/p/.claude/skills'] }),
+    [SETUP, '--project-root', ROOT, '--skill', SKILL, '--root', '/p/.claude/skills']
+  );
 });
 
 test('the temporary answers file is deleted after a successful run', () => {

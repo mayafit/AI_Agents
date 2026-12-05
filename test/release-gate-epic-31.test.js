@@ -2185,18 +2185,18 @@ test('AC7.5h [harness] the scan population includes shipped NON-MARKDOWN agent-r
   // Story 39.1 added `lib/bundle-runtime.js` and `lib/bundle-verify.js` (+2).
   // Story 39.2 adds the v7 install flow's first three modules —
   // `lib/v7-install/` — scope, runtime and answers (+3), then modules,
-  // skills-cli and record (+3), then setup-questions and inject (+2). All eight
-  // are
+  // skills-cli and record (+3), then setup-questions and inject (+2), then
+  // flags, wizard and sequence (+3). All eleven are
   // JavaScript, so neither the markdown population nor the structured
   // population (325) moves; `all` and the UNSCANNED remainder move together.
   // Their text is installer code with no FR266 vocabulary. Verifiable:
   //
   //     git diff --name-status --diff-filter=A 597dbab..HEAD -- docs/ lib/ scripts/ skills/ bin/
   const all = shippedFilesWithExtensions(['']); // '' matches every filename
-  assert.strictEqual(all.length, 2052,
+  assert.strictEqual(all.length, 2055,
     `the shipped tracked population must be what the record says: found ${all.length}`);
-  assert.strictEqual(all.length - md.size - structured.length, 443,
-    'and the UNSCANNED remainder must be the 443 files item 16 enumerates');
+  assert.strictEqual(all.length - md.size - structured.length, 446,
+    'and the UNSCANNED remainder must be the 446 files item 16 enumerates');
 });
 
 test('AC7.5i [end-to-end] a TOML external_handoffs mirror directive is REPORTED, and was NOT before', () => {

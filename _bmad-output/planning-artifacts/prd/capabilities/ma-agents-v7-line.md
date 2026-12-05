@@ -153,9 +153,23 @@ floor the bundled Skills CLI declares.
 |---|---|
 | `install` | runs the wizard (or the flags) and the install sequence below |
 | `update` | re-runs the install sequence for the modules recorded in `.ma-agents/install.json` from the package's bundle (only pending config questions are asked), then prints "ask `bmad` to run `bmad migrate`" with the list of modules whose version changed; it never calls `npx skills update` or the Skills CLI `update` command, which need the network |
-| `status` | prints installer version, `bmadRef.extensions`, `bmadRef.core`, `bmadRef.skillsCli`, install scope, installed modules (from `install.json`), the output of `setup.py --status`, and `ma-atlassian-bind status` when `ma-atlassian` is installed |
+| `status` | prints installer version, `bmadRef.extensions`, `bmadRef.core`, `bmadRef.skillsCli`, install scope, installed modules (from `install.json`), the output of `setup.py --status`, and the `ma-atlassian-bind` binding status when `ma-atlassian` is installed |
 | `uninstall` | see [Uninstall](#uninstall) |
 | `bundle build` | maintainer command; assembles `bundle/` and `bundle/manifest.json` (FR299) |
+
+Until the GA cutover, `install`, `update` and `status` are reached as `ma-agents
+v7 install`, `v7 update` and `v7 status`. The same package is still the 3.x
+installer, 3.18.x is the shipping on-prem release until the gate of Story 39.5
+says otherwise, and repointing the bare commands before the replacement had
+ever run against a real project would take that release away from everyone
+depending on it. The cutover is one rename, and it belongs to Story 39.5
+together with the removal of the 3.x handlers.
+
+`ma-atlassian-bind` carries no script at `bmadRef.extensions` — it is an
+instruction-only skill, as every Epic 40 skill will be — so `status` prints the
+instruction to ask the agent for the binding status rather than claiming to have
+checked it, exactly as FR294 has the installer print the migration instruction
+rather than run a migration.
 
 ### Wizard
 

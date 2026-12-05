@@ -53,9 +53,9 @@ Each AC states **Re-run at GA**: `yes` means 36.7 re-asserts it after `bmadRef.c
 - [x] T6 Headless setup: list, filter to pending, temp file, `--module-answers`, delete, failure instructions (AC6)
 - [x] T7 `install.json` (AC7)
 - [x] T8 Block injection with the import rule and the skip report (AC8)
-- [ ] T9 `update` (AC9) and `status` (AC10)
-- [ ] T10 Idempotence and the post-install check (AC11); CI (AC12)
-- [ ] T11 Tracker rows, this file; commit, push `feat/39-2-install-flow`, self-review, PR
+- [x] T9 `update` (AC9) and `status` (AC10)
+- [x] T10 Idempotence and the post-install check (AC11); CI (AC12)
+- [x] T11 Tracker rows, this file; commit, push `feat/39-2-install-flow`, self-review, PR
 
 ## Dev Notes
 
@@ -90,8 +90,8 @@ In progress; landing in slices, each its own PR.
 | --- | --- | --- | --- |
 | part 1 | AC1, AC2 (answer model and the `--yes` refusal), AC3 (runtime, `uv.toml`, scope paths) | #189 | merged |
 | part 2 | AC5 (module discovery, the `add` sequence), AC7 (`install.json`) | #190 | merged |
-| part 3 | AC6 (headless setup), AC8 (block injection) | this PR | — |
-| part 4 | AC9 `update`, AC10 `status`, AC11 idempotence, AC12 CI, and the wizard and CLI wiring that makes AC1 testable end to end | — | not started |
+| part 3 | AC6 (headless setup), AC8 (block injection) | #192 | merged |
+| part 4 | AC1 (both producers), AC9 `update`, AC10 `status`, AC11 idempotence, AC12 CI, and the CLI wiring | this PR | — |
 
 AC4 was already satisfied by Story 36.3: `lib/runtime/uv.js` is the single uv
 execution site and `test/uv-transition-resilience.test.js` enforces it. Part 3's
@@ -116,3 +116,55 @@ two `setup.py` calls go through it, which is what keeps that true.
 - `test/install-block-injection.test.js` — 17 cases, including Story 36.5's
   three-writer coexistence in both LF and CRLF, asserted on the bytes OUTSIDE
   the `ma-agents` block rather than on a whole-file comparison.
+
+### Part 4 evidence
+
+- `test/install-flow-parity.test.js` — 11 cases, running the whole sequence
+  against a bundle fixture. AC1 is asserted as a comparison between the two
+  RESULTS: a scripted wizard run and a `--yes` run with equal answers, compared
+  tree for tree. A test that checked each path against its own expectation
+  would stay green while the two drifted, as long as both expectations were
+  updated together, which is how this class of bug survives.
+- `test/install-update-status.test.js` — 10 cases. AC9's real requirement is a
+  negative — `update` must never reach `npx skills update` — and a behavioural
+  test cannot prove a negative about code it did not reach, so that is a static
+  assertion over `lib/v7-install/`, with comments stripped first because the
+  modules explain the rule in prose.
+- `.github/workflows/offline-install.yml` gains `v7-install-smoke`, a two-
+  platform matrix. The Linux leg installs `ma-ops` under
+  `docker run --network none`; the Windows leg proves the same flow where the
+  runner has no container to take the network away in. Both assert the install
+  record against the project tree, that the block names
+  `UV_PYTHON_INSTALL_DIR`, that `uv.toml` does NOT carry `python-install-dir`,
+  and that a second install changes no file.
+
+### Part 4 decisions and findings
+
+- **The v7 commands sit under `v7` until the GA cutover.** FR298 gives the 4.x
+  package the bare `install`, `update` and `status`. This package is still the
+  3.x installer, and 3.18.x is the shipping on-prem release until Story 39.5's
+  gate says otherwise. Repointing the bare commands now would take that release
+  away from everyone depending on it, before its replacement had ever run
+  against a real project. The cutover is one rename and belongs with the
+  removal of the 3.x handlers, in 39.5. Recorded in the PRD at the Commands
+  table.
+- **`ma-atlassian-bind` carries no script** at `bmadRef.extensions` — the skill
+  is `SKILL.md`, `bmod.toml`, `customize.toml` and `workflow.md`, nothing else.
+  So AC10's bind-status line cannot be a process this installer spawns. It
+  prints the instruction to ask the agent instead, which is what FR294 already
+  does for migrations and what every Epic 40 skill will be. Also recorded in
+  the PRD.
+- **A real bug from part 2, found by AC1's test.** `runAdd` returned
+  `{ argv, stdout }` with no `skills`, so `buildInstallRecord` read a field
+  that was never set and `installedSkills` came out EMPTY. Story 39.3's
+  uninstall reads exactly that field, so an uninstall would have removed
+  nothing. Part 2's own test missed it because it built its `runs` by hand;
+  this one asserts the record against what the sequence actually did.
+- **Idempotence is a property of the sequence, not of its steps.**
+  `installRuntime` and `copySkillsCli` each remove and rewrite their tree,
+  which is right for a repair and wrong for a re-run, so the sequence decides
+  whether they run at all by comparing a fingerprint of what the install would
+  produce against the one the previous install recorded. The install record is
+  then left untouched when nothing changed — including its timestamp, the one
+  field that could not be compared — so a second install changes no file rather
+  than merely no content.
