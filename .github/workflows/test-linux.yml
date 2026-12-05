@@ -163,6 +163,44 @@ jobs:
       - name: The bundle is still exactly what its manifest records
         run: node bin/cli.js bundle verify
 
+      # Story 39.4 AC1/AC6/AC8 — the tarball measured on a tree where `bundle/`
+      # is REAL. Every other run of these tests sees a clean checkout, where
+      # bundle/ is absent and its allowlist entry is vacuous; here it is the one
+      # place that proves a git-ignored directory listed in `files` actually
+      # reaches the tarball, which is the single fact FR299 turns on. The
+      # publish refusal is run for real rather than asserted about.
+      - name: Package contents (Story 39.4)
+        id: pack
+        run: |
+          set -euo pipefail
+          # The two pack tests are NOT run here: the chain step below runs every
+          # file in `npm test`, and each `npm pack --dry-run` over a tree with a
+          # real bundle is expensive. This step adds only what the chain cannot
+          # express — the publish refusal, and the bundle-reached-the-tarball
+          # measurement that needs the built bundle.
+          echo "--- a publish with no dist-tag must refuse ---"
+          if node scripts/publish-npm.js --dry-run; then
+            echo "FAIL: publish-npm.js accepted a missing --tag"
+            exit 1
+          fi
+          echo "refused, as it must"
+          npm pack --dry-run --ignore-scripts --json > "$RUNNER_TEMP/pack.json" 2>/dev/null
+          node -e '
+            const fs = require("fs");
+            const j = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/pack.json", "utf8"))[0];
+            const bundle = j.files.filter((f) => f.path.startsWith("bundle/")).length;
+            if (bundle === 0) {
+              console.error("FAIL: bundle/ was built but did not reach the tarball (FR299)");
+              process.exit(1);
+            }
+            console.log(`entries ${j.entryCount}, of which bundle/ ${bundle}; packed ${j.size} bytes`);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT,
+              `entries=${j.entryCount}\nbundle_entries=${bundle}\npacked=${j.size}\nunpacked=${j.unpackedSize}\n`);
+          '
+
+      - name: The bundle is untouched by the pack probe
+        run: node bin/cli.js bundle verify
+
       - name: Run the chain file by file (allowlist gate)
         run: |
           node .github/scripts/run-test-chain.js \
@@ -182,6 +220,15 @@ jobs:
             echo "|---|---|"
             echo "| \`bundle/manifest.json\` sha256 | \`${{ steps.bundle.outputs.manifest_sha256 || 'n/a' }}\` |"
             echo "| bmadRef.core | \`$(node -p 'require("./package.json").bmadRef.core')\` |"
+            echo ""
+            echo "## Package (Story 39.4)"
+            echo ""
+            echo "| Item | Value |"
+            echo "|---|---|"
+            echo "| tarball entries | \`${{ steps.pack.outputs.entries || 'n/a' }}\` |"
+            echo "| of which \`bundle/\` | \`${{ steps.pack.outputs.bundle_entries || 'n/a' }}\` |"
+            echo "| packed bytes | \`${{ steps.pack.outputs.packed || 'n/a' }}\` |"
+            echo "| unpacked bytes | \`${{ steps.pack.outputs.unpacked || 'n/a' }}\` |"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload chain results and bundle manifest

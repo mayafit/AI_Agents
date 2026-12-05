@@ -2008,14 +2008,25 @@ test('AC7.5c [harness] the scan reaches shipped instruction text OUTSIDE the thr
   //     git diff --name-status --diff-filter=A 38ea256..HEAD -- docs/ lib/ scripts/ skills/ bin/
   assert.strictEqual(inSkillRoots.size, 319,
     `the OLD scope must be what it was: found ${inSkillRoots.size} skill-root .md`);
-  assert.strictEqual(outside.length, 965,
+  // ─── STORY 39.4: 965 -> 958, BY SHRINKING `files`, NOT BY DELETING ANYTHING
+  //
+  // Story 39.4 narrowed the npm `files` allowlist. Nothing was deleted from the
+  // repository: `mil498/` (7 .md, a duplicate of the SHIPPED lib/mil498-templates),
+  // `examples/`, and three developmental docs simply stopped being "shipped".
+  // This counter reads the `files` allowlist, so it moves with it — which is the
+  // point: it is a population of what REACHES A CUSTOMER, and that population
+  // got smaller. The 7 are exactly root `mil498/`: OCD, README, SDP, SRS, SSDD,
+  // SSS, STD. Verifiable in one command:
+  //
+  //     git show HEAD:package.json | node -p 'JSON.parse(require("fs").readFileSync(0,"utf8")).files'
+  assert.strictEqual(outside.length, 958,
     `the widening must actually widen: ${outside.length} tracked shipped .md now scanned that ` +
-    `the skills/-roots scope missed (expected 965, of which 730 reach the npm tarball — ` +
+    `the skills/-roots scope missed (expected 958, of which 723 reach the npm tarball — ` +
     `663 lib/bmad-cache, 26 lib/bmad-workflows, 8 lib/mil498-templates, ` +
-    `7 lib/bmad-extension/workflows, 6 lib/templates, and the root/docs/mil498 documentation; ` +
-    `the tarball split was last measured before Epic 36 added docs/on-prem-runtime.md)`
+    `7 lib/bmad-extension/workflows, 6 lib/templates, and the root/docs documentation; ` +
+    `root mil498/ left the allowlist in Story 39.4 — lib/mil498-templates is the shipped copy)`
   );
-  assert.strictEqual(shipped.length, 1284,
+  assert.strictEqual(shipped.length, 1277,
     `and the total scanned markdown population is pinned: found ${shipped.length}`);
 });
 
@@ -2192,11 +2203,16 @@ test('AC7.5h [harness] the scan population includes shipped NON-MARKDOWN agent-r
   // Their text is installer code with no FR266 vocabulary. Verifiable:
   //
   //     git diff --name-status --diff-filter=A 597dbab..HEAD -- docs/ lib/ scripts/ skills/ bin/
+  // Story 39.4 narrows the npm `files` allowlist: root `mil498/` (7 .md, a
+  // duplicate of the shipped lib/mil498-templates), `examples/`, three
+  // developmental docs, and the three build-only files under `scripts/` stop
+  // reaching a customer. Nothing was deleted; this population is "tracked AND
+  // shipped", so it follows the allowlist down: 2057 -> 2046.
   const all = shippedFilesWithExtensions(['']); // '' matches every filename
-  assert.strictEqual(all.length, 2057,
+  assert.strictEqual(all.length, 2046,
     `the shipped tracked population must be what the record says: found ${all.length}`);
-  assert.strictEqual(all.length - md.size - structured.length, 448,
-    'and the UNSCANNED remainder must be the 448 files item 16 enumerates');
+  assert.strictEqual(all.length - md.size - structured.length, 444,
+    'and the UNSCANNED remainder must be the 444 files item 16 enumerates');
 });
 
 test('AC7.5i [end-to-end] a TOML external_handoffs mirror directive is REPORTED, and was NOT before', () => {
