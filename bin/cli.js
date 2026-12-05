@@ -4929,6 +4929,28 @@ async function handleV7(args) {
         sequence.runStatus({ version: VERSION, bmadRef: PKG.bmadRef || null, print: (m) => console.log(m) });
         return 0;
       }
+      case 'uninstall': {
+        // Story 39.3 AC1/AC2. The only input is `install.json`: with no
+        // record this refuses rather than guessing from the project tree,
+        // because a skill it did not install is a skill it must not delete.
+        const { runUninstall, NothingInstalled } = require('../lib/v7-install/uninstall');
+        const { answers } = parseInstallFlags(rest);
+        try {
+          const r = runUninstall({ scope: answers.scope, log, ops: [] });
+          console.log(chalk.green(`\n  Removed ${r.skills.length} skill(s).`));
+          if (r.failed.length) {
+            console.warn(chalk.yellow(`  ${r.failed.length} removal(s) reported a problem; see the output above.`));
+          }
+          if (r.blocks.cleared.length) log(`block removed from: ${r.blocks.cleared.join(', ')}`);
+          return 0;
+        } catch (err) {
+          if (err instanceof NothingInstalled) {
+            console.error(chalk.yellow(`  ${err.message}`));
+            return 1;
+          }
+          throw err;
+        }
+      }
       default:
         console.error(chalk.red(`Unknown v7 subcommand: ${sub || '(none)'}`));
         console.error(chalk.gray('  Usage: npx ma-agents v7 install [--yes] [--scope project|global] [--tools a,b]'));
@@ -4936,6 +4958,7 @@ async function handleV7(args) {
         console.error(chalk.gray('                                 [--bundle <dir>] [--no-inject]'));
         console.error(chalk.gray('         npx ma-agents v7 update [--bundle <dir>]'));
         console.error(chalk.gray('         npx ma-agents v7 status'));
+        console.error(chalk.gray('         npx ma-agents v7 uninstall [--scope project|global]'));
         return 1;
     }
   } catch (error) {

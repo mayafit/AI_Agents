@@ -303,6 +303,19 @@ jobs:
             "$OFFLINE_NODE_IMAGE" \
             bash /workspace/.github/scripts/v7-install-smoke.sh
 
+      # Story 39.3 AC7/AC9 — the mechanical half of NFR87. Re-uses the bundle
+      # built above, so the upgrade proof costs one container run and not a
+      # second build.
+      - name: Upgrade a 3.x project with no network (Linux)
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            --network none \
+            -v "$PWD:/workspace:ro" \
+            "$OFFLINE_NODE_IMAGE" \
+            bash /workspace/.github/scripts/v7-upgrade-smoke.sh
+
       # No container here to take the network away, so this leg proves the flow
       # rather than the air gap: the install still reaches for nothing, because
       # every input is in the bundle it just verified.

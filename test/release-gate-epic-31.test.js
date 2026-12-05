@@ -2193,10 +2193,10 @@ test('AC7.5h [harness] the scan population includes shipped NON-MARKDOWN agent-r
   //
   //     git diff --name-status --diff-filter=A 597dbab..HEAD -- docs/ lib/ scripts/ skills/ bin/
   const all = shippedFilesWithExtensions(['']); // '' matches every filename
-  assert.strictEqual(all.length, 2055,
+  assert.strictEqual(all.length, 2057,
     `the shipped tracked population must be what the record says: found ${all.length}`);
-  assert.strictEqual(all.length - md.size - structured.length, 446,
-    'and the UNSCANNED remainder must be the 446 files item 16 enumerates');
+  assert.strictEqual(all.length - md.size - structured.length, 448,
+    'and the UNSCANNED remainder must be the 448 files item 16 enumerates');
 });
 
 test('AC7.5i [end-to-end] a TOML external_handoffs mirror directive is REPORTED, and was NOT before', () => {
