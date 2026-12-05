@@ -251,3 +251,95 @@ jobs:
             echo ""
             echo "Egress-block strategy: Docker \`--network none\`; every activation runs under \`env -i\` with the P5-11.6 environment."
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # Story 39.2 AC12 (FR298, NFR84) — the v7 install flow run as a user runs it.
+  # Everything before this job tested the sequence against fixtures; this is the
+  # first place the real bundle, the real Skills CLI and the real runtime meet a
+  # real project. The Linux leg runs with NO network at all; the Windows leg
+  # proves the same flow on the other shipped platform, where this runner has no
+  # container to take the network away in. The full air-gap proof is 39.5's.
+  v7-install-smoke:
+    name: v7 install smoke (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux-x64
+          - os: windows-latest
+            platform: win-x64
+
+    env:
+      OFFLINE_NODE_IMAGE: node:22-bookworm@sha256:e13726ca604184d7a91fcacab1fc09eefd642dc28e79ac34e85540dd93b78cfb
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js (>= 22.20)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install deps (online, host)
+        run: npm ci --no-audit --no-fund --ignore-scripts
+
+      - name: Build the bundle for this platform (online)
+        run: |
+          node bin/cli.js bundle build --platform ${{ matrix.platform }}
+          node bin/cli.js bundle verify
+
+      - name: Install with no network (Linux)
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          set -euo pipefail
+          docker pull "$OFFLINE_NODE_IMAGE"
+          docker run --rm \
+            --network none \
+            -v "$PWD:/workspace:ro" \
+            "$OFFLINE_NODE_IMAGE" \
+            bash /workspace/.github/scripts/v7-install-smoke.sh
+
+      # No container here to take the network away, so this leg proves the flow
+      # rather than the air gap: the install still reaches for nothing, because
+      # every input is in the bundle it just verified.
+      - name: Install into a scratch project (Windows)
+        if: matrix.os == 'windows-latest'
+        shell: bash
+        run: |
+          set -euo pipefail
+          PKG="$PWD"
+          mkdir -p "$RUNNER_TEMP/project"
+          cd "$RUNNER_TEMP/project"
+          node "$PKG/bin/cli.js" v7 install --yes --scope project --tools claude-code --modules ma-ops
+          test -f .ma-agents/install.json
+          test -f .ma-agents/uv.toml
+          test -f .ma-agents/runtime/bin/uv.exe
+          test -d .ma-agents/skills-cli/node_modules
+          grep -q '<!-- ma-agents:start -->' AGENTS.md
+          grep -q 'UV_PYTHON_INSTALL_DIR' AGENTS.md
+          # A key assignment, not the substring: uv.toml carries a comment saying
+          # why `python-install-dir` is absent, and matching that comment failed
+          # a correct file.
+          ! grep -qE '^[[:space:]]*python-install-dir[[:space:]]*=' .ma-agents/uv.toml
+          node "$PKG/bin/cli.js" v7 status
+          node "$PKG/bin/cli.js" v7 install --yes --scope project --tools claude-code --modules ma-ops | tee second.log
+          grep -q 'Already installed and unchanged' second.log
+
+      # `shell: bash` is required: windows-latest defaults to PowerShell, which
+      # cannot parse a `{ ... } >> "$GITHUB_STEP_SUMMARY"` group.
+      - name: Summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## v7 install smoke (${{ matrix.platform }}) — Story 39.2 AC12"
+            echo ""
+            echo "- Platform: \`${{ matrix.platform }}\`"
+            echo "- Network: ${{ matrix.os == 'ubuntu-latest' && '`docker run --network none`' || 'host (the full air-gap proof is Story 39.5)' }}"
+            echo "- Module installed: \`ma-ops\` (with \`core-tools\` and \`method\`)"
+            echo "- Asserted: install.json matches the tree, the ma-agents block names UV_PYTHON_INSTALL_DIR, uv.toml does NOT set python-install-dir, and a second install changes no file."
+          } >> "$GITHUB_STEP_SUMMARY"

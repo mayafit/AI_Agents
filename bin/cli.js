@@ -4882,6 +4882,89 @@ function verifyBundleBeforeInstall(packageRoot = path.resolve(__dirname, '..')) 
   return _bundleVerified;
 }
 
+/**
+ * The v7 install flow (Story 39.2, FR298).
+ *
+ * WHY A `v7` NAMESPACE RATHER THAN THE BARE COMMANDS. FR298 gives the 4.x
+ * package `install`, `update`, `status`, `uninstall` and `bundle build`. This
+ * package is still the 3.x installer as well: 3.18.x is the shipping on-prem
+ * release until the GA gate (Story 39.5) says otherwise, and repointing bare
+ * `install` now would take that release away from everyone who depends on it
+ * before its replacement has ever been run against a real project. So the v7
+ * commands live under `v7` until the cutover, which is Story 39.5's to make:
+ * `v7 install` then becomes `install`, one rename, with the 3.x handlers
+ * removed in the same change.
+ *
+ * `uninstall` is deliberately absent here — it is Story 39.3's, and an
+ * `install` whose `uninstall` does not yet exist is better than an `uninstall`
+ * that removes the wrong things.
+ */
+async function handleV7(args) {
+  const sub = args[0];
+  const rest = args.slice(1);
+  const packageRoot = path.resolve(__dirname, '..');
+  const { parseInstallFlags } = require('../lib/v7-install/flags');
+  const sequence = require('../lib/v7-install/sequence');
+  const log = (m) => console.log(m === '' ? '' : chalk.gray(`  ${m}`));
+  const warn = (m) => console.warn(chalk.yellow(`  ! ${m}`));
+
+  try {
+    switch (sub) {
+      case 'install': {
+        const { answers, yes } = parseInstallFlags(rest);
+        const final = yes ? answers : await v7Wizard(answers, packageRoot, log);
+        const result = sequence.runInstall({
+          answers: final, packageRoot, version: VERSION, yes, log, warn,
+        });
+        console.log(chalk.green(result.changed ? '\n  Installed.' : '\n  Already installed and unchanged; nothing was written.'));
+        if (result.check && result.check.python) log(`python ${result.check.python}`);
+        return 0;
+      }
+      case 'update': {
+        const { bundleDir } = parseInstallFlags(rest);
+        sequence.runUpdate({ packageRoot, version: VERSION, bundleDir, log, warn });
+        return 0;
+      }
+      case 'status': {
+        sequence.runStatus({ version: VERSION, bmadRef: PKG.bmadRef || null, print: (m) => console.log(m) });
+        return 0;
+      }
+      default:
+        console.error(chalk.red(`Unknown v7 subcommand: ${sub || '(none)'}`));
+        console.error(chalk.gray('  Usage: npx ma-agents v7 install [--yes] [--scope project|global] [--tools a,b]'));
+        console.error(chalk.gray('                                 [--modules a,b] [--answers <toml>] [--source <p>]...'));
+        console.error(chalk.gray('                                 [--bundle <dir>] [--no-inject]'));
+        console.error(chalk.gray('         npx ma-agents v7 update [--bundle <dir>]'));
+        console.error(chalk.gray('         npx ma-agents v7 status'));
+        return 1;
+    }
+  } catch (error) {
+    console.error(chalk.red(`  ${error.message}`));
+    return 1;
+  }
+}
+
+/** Question 1-6, with anything the flags already answered carried in. */
+async function v7Wizard(preset, packageRoot, log) {
+  const { runWizard } = require('../lib/v7-install/wizard');
+  const { discoverModules } = require('../lib/v7-install/modules');
+  const bundleDir = preset.bundleDir || path.join(packageRoot, 'bundle');
+  const manifestFile = path.join(bundleDir, 'manifest.json');
+  const manifest = fs.existsSync(manifestFile) ? JSON.parse(fs.readFileSync(manifestFile, 'utf8')) : null;
+  const { modules } = discoverModules(bundleDir);
+  const { answers } = await runWizard({
+    preset,
+    manifest,
+    modules,
+    log,
+    ask: async (q) => {
+      const r = await prompts({ ...q, name: 'value' }, { onCancel: () => process.exit(1) });
+      return r.value;
+    },
+  });
+  return answers;
+}
+
 async function handleInstall(args) {
   // AC6: the first thing install does, before the flags are even read.
   if (!verifyBundleBeforeInstall()) process.exit(1);
@@ -6210,6 +6293,11 @@ async function main() {
         console.error(chalk.gray('         npx ma-agents bundle verify [<dir>]'));
         process.exit(1);
       }
+      break;
+    // Story 39.2 (FR298) — the v7 install flow. See handleV7 for why these sit
+    // under `v7` until Story 39.5's cutover renames them to the bare commands.
+    case 'v7':
+      process.exitCode = await handleV7(args.slice(1));
       break;
     case 'help':
     case '--help':
