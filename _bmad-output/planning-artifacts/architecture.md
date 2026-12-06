@@ -33,8 +33,8 @@ _This document builds collaboratively through step-by-step discovery. Sections a
 > inside an H2 titled *"P5-1 Addendum: .agents/skills Cross-Tool Standard Assessment (Story
 > 24.11)"*. An agent looking for architectural decisions found the Phase 2 set and stopped.
 
-**Totals:** 25 numbered decisions (P2-1 … P5-11) plus 4 unnumbered Phase 1 decisions.
-**Next free decision ID: P5-12.**
+**Totals:** 26 numbered decisions (P2-1 … P5-12) plus 4 unnumbered Phase 1 decisions.
+**Next free decision ID: P5-13.**
 
 ---
 
@@ -42,7 +42,8 @@ _This document builds collaboratively through step-by-step discovery. Sections a
 
 | ID | Decision | Requirements | Notes | File |
 |---|---|---|---|---|
-| P5-11 | ma-agents 4.x: BMAD v7 modules, Atlassian overlay, thin offline installer | FR280–FR305, NFR84, NFR86, NFR87 | 2026-11-07 · **F29** (ma-agents 4.x) · target BMAD v7 at `bmadRef.core`; GA gate before the on-prem release | [bmad-integration-and-bundling](architecture/decisions/bmad-integration-and-bundling.md) |
+| P5-12 | Atlassian through MCP, with default BMAD as the fallback | FR289, FR290, FR300 (as amended); FR291 unchanged | 2026-12-06 · **Epic 40** · revises P5-11.4 and P5-11.9 · no Atlassian client in the product; the conditional is instruction text; five config questions | [bmad-integration-and-bundling](architecture/decisions/bmad-integration-and-bundling.md) |
+| P5-11 | ma-agents 4.x: BMAD v7 modules, Atlassian overlay, thin offline installer | FR280–FR305, NFR84, NFR86, NFR87 | 2026-11-07 · **F29** (ma-agents 4.x) · target BMAD v7 at `bmadRef.core`; GA gate before the on-prem release · .4 and .9 revised 2026-12-06 by P5-12 | [bmad-integration-and-bundling](architecture/decisions/bmad-integration-and-bundling.md) |
 | P5-10 | withdrawn | — | — | [archive-superseded-2026-11-07](architecture/decisions/archive-superseded-2026-11-07.md) |
 | P5-9 | Federated knowledge stores, binding authority & global install scope | FR248–FR265, FR267, NFR76–NFR83 | 2026-08-02 · supersedes FR111/FR117 · retires FR266 · **F26** | [project-knowledge-and-repository-layout](architecture/decisions/project-knowledge-and-repository-layout.md) |
 | P5-8 | BMAD v6.10.0 — bundle filter, custom marketplace source, Demerzel deprecation | FR235–FR247, NFR70–NFR75 | 2026-07-09 · **current version** · retains the P5-5 reader | [bmad-platform-currency](architecture/decisions/bmad-platform-currency.md) |
