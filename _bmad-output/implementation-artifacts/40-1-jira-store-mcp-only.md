@@ -2,10 +2,10 @@
 
 Status: backlog
 Blocked on: Epic 39 through 39.4 — **all merged** (#187, #189-#193, #194, #195), so the dependency is satisfied.
-Also needs: the architecture revision (see Context, "A planning gap this story cannot close itself").
+Also needs: the architecture revision — **written 2026-12-06 as Decision P5-12**, so this prerequisite is satisfied.
 Wave: 0 (Epic 40; parallel with 40.2)
 
-**FR:** FR289 (the Jira ticket-store starter reached **only** through an Atlassian MCP server available to the agent; ma-agents contains no code and no instruction text that calls Jira directly and holds no credential; with no MCP server the store is not selected and `bmad-agent-po` uses the ticket store BMAD configures by default; `[verbs]` `setup`, `write`, `query` in their MCP form, `write` covering create, transition, assign and link). **Decisions:** P5-11.4 (Atlassian overlay — the Jira paragraph), revised by Epic 40.
+**FR:** FR289 (the Jira ticket-store starter reached **only** through an Atlassian MCP server available to the agent; ma-agents contains no code and no instruction text that calls Jira directly and holds no credential; with no MCP server the store is not selected and `bmad-agent-po` uses the ticket store BMAD configures by default; `[verbs]` `setup`, `write`, `query` in their MCP form, `write` covering create, transition, assign and link). **Decisions:** **P5-12** (Atlassian through MCP, with default BMAD as the fallback, 2026-12-06), which revises P5-11.4 (Atlassian overlay — the Jira paragraph). P5-12.1, P5-12.3 and P5-12.4 are this story's.
 
 ## Story
 
@@ -27,7 +27,7 @@ This story deletes one of the two forms. What goes with it is the larger half: t
 
 **The `mcp_server` key itself is the interesting question.** Today it is the switch between the two forms, and `bind` fills it from the `jira_mcp_server` answer. With one form left there is nothing to switch, and FR300 (already amended in the PRD) removes `jira_mcp_server` from the config questions entirely — the MCP server available to the agent carries the site and the credentials. So `site` and `mcp_server` both lose their source. AC3 decides their fate explicitly rather than leaving two keys that `bind` can no longer fill.
 
-**A planning gap this story cannot close itself.** The PRD **is** already amended: FR289, FR290 and FR300 in `prd/capabilities/ma-agents-v7-line.md` carry the Epic 40 shape (five config questions, MCP-only, default BMAD fallback). The **architecture is not**. `architecture/decisions/bmad-integration-and-bundling.md` still states P5-11.9's **nine** config questions with `jira_site`, `jira_mcp_server`, `confluence_site` and `confluence_mcp_server`, still describes each verb as having "a REST form and an MCP form… otherwise the REST form with the credentials already present in the user's environment", and line 182 still reads "the nine questions of P5-11.9". The epic calls for a revision "recorded as a new decision rather than an edit to the originals". That revision is **not this story's to write** — a story does not author architecture — but it must exist before this story's implementer can cite a current decision. Raise it before starting; do not quietly implement against a superseded decision, and do not edit P5-11.4 or P5-11.9 in place.
+**The planning gap this story named is now closed.** When this file was written the PRD was amended (FR289, FR290, FR300 in `prd/capabilities/ma-agents-v7-line.md`) but the architecture was not: it still stated P5-11.9's nine config questions and described each verb as having "a REST form and an MCP form". **Decision P5-12 (2026-12-06)** supplies the revision the epic asked for, as a new decision rather than an edit to the originals. Cite P5-12; P5-11.4 and P5-11.9 carry one-line pointers to it and are otherwise unchanged. Still do not edit them in place — a later correction is a new decision, not a rewrite of a shipped one.
 
 ## Acceptance Criteria
 
@@ -45,7 +45,7 @@ Each AC states **Re-run at the 40.5 gate**: `yes` means Story 40.5 re-asserts it
 
 ## Tasks / Subtasks
 
-- [ ] T1 Confirm the architecture revision exists as a **new** decision (see Context). If it does not, stop and raise it — do not edit P5-11.4 or P5-11.9 in place, and do not implement against a superseded decision
+- [ ] T1 Read Decision **P5-12**, which is the current decision for this work (P5-12.1, P5-12.3, P5-12.4). Do not edit P5-11.4 or P5-11.9 in place
 - [ ] T2 Read FR289 and FR300 as amended, `config/jira-onprem-ticketing.toml`, `references/jira-onprem-verbs.md`, and `[store]` / `[store.answers]` in `references/bind-targets.toml`
 - [ ] T3 Rewrite the starter: one MCP form per verb; `access` rewritten as the MCP requirement plus the default-BMAD fallback; credentials and failure guidance gone (AC1, AC2, AC4)
 - [ ] T4 Decide and apply the fate of `site` and `mcp_server`, and align `[store.answers]` (AC3)

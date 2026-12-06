@@ -4,7 +4,7 @@ Status: backlog
 Blocked on: 40.4, **and an Atlassian MCP server available to the gate runner** for the first half of AC1.
 Wave: 3 (Epic 40; closes the epic)
 
-**FR:** FR289, FR290, FR300. **NFR:** NFR84 (the gates run against the pinned tree). **Decisions:** P5-11.4 and P5-11.9 as revised by Epic 40.
+**FR:** FR289, FR290, FR300. **NFR:** NFR84 (the gates run against the pinned tree). **Decisions:** **P5-12** (Atlassian through MCP, 2026-12-06), which revises P5-11.4 and P5-11.9. P5-12.9 is this story: the two halves against one command list, the four return fences in both repositories, and a FAIL or a named waiver in place of a skip.
 
 ## Story
 

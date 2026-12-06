@@ -4,7 +4,7 @@ Status: backlog
 Blocked on: 40.1, 40.2
 Wave: 1 (Epic 40)
 
-**FR:** FR290 (every override is conditional on an Atlassian MCP server being available to the agent: with one, the skill publishes and reads through its tools; with none, the skill follows the default BMAD behaviour and uses the local initiative store under `core.output_folder`), FR291 (bind is idempotent and reversible; `unbind` restores the tree byte for byte; a user-authored value is a reported collision, never an overwrite). **Decisions:** P5-11.4 (Atlassian overlay), revised by Epic 40.
+**FR:** FR290 (every override is conditional on an Atlassian MCP server being available to the agent: with one, the skill publishes and reads through its tools; with none, the skill follows the default BMAD behaviour and uses the local initiative store under `core.output_folder`), FR291 (bind is idempotent and reversible; `unbind` restores the tree byte for byte; a user-authored value is a reported collision, never an overwrite). **Decisions:** **P5-12** (Atlassian through MCP, 2026-12-06), which revises P5-11.4 (Atlassian overlay). P5-12.2 (the conditional is instruction text; both branches complete instructions), P5-12.3 (the fallback is stock BMAD) and P5-12.7 (the mechanism and the table's membership unchanged; only the text moves) are this story's.
 
 ## Story
 
@@ -53,7 +53,7 @@ Each AC states **Re-run at the 40.5 gate**: `yes` means Story 40.5 re-asserts it
 
 ## Tasks / Subtasks
 
-- [ ] T1 Read FR290 and FR291 as amended, the revised architecture decision, `references/bind-targets.toml` in full, and `scripts/bind.py`'s text resolution
+- [ ] T1 Read FR290 and FR291 as amended, Decision **P5-12** (P5-12.2, P5-12.3, P5-12.7), `references/bind-targets.toml` in full, and `scripts/bind.py`'s text resolution
 - [ ] T2 Rewrite `[vars]`: `confluence_access` becomes the MCP-or-stock-BMAD conditional; `publish_command` and `publish_engine` lose the script (or are confirmed, if 40.2 did it)
 - [ ] T3 Rewrite the seven `[text]` entries so each names both branches (AC1, AC2)
 - [ ] T4 The slot-resolution test: every slot, both branches, no `.cjs`, counted (AC1, AC3)
