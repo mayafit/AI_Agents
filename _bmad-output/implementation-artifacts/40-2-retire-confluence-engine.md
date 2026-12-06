@@ -2,10 +2,10 @@
 
 Status: backlog
 Blocked on: Epic 39 through 39.4 — **all merged** (#187, #189-#193, #194, #195), so the dependency is satisfied.
-Also needs: the architecture revision (see Story 40.1, "A planning gap this story cannot close itself"); P5-11.9 still describes the scripts this story deletes.
+Also needs: the architecture revision — **written 2026-12-06 as Decision P5-12**, so this prerequisite is satisfied. P5-12.5 records the page layout that `confluence_page_tree.cjs` held, so deleting the script no longer loses it.
 Wave: 0 (Epic 40; parallel with 40.1)
 
-**FR:** FR290 (Confluence publish and read through an Atlassian MCP server's tools; with none, the skill follows the default BMAD behaviour and uses the local initiative store under `core.output_folder`; **ma-agents ships no Confluence client of its own**). **Decisions:** P5-11.9 (Confluence model), revised by Epic 40.
+**FR:** FR290 (Confluence publish and read through an Atlassian MCP server's tools; with none, the skill follows the default BMAD behaviour and uses the local initiative store under `core.output_folder`; **ma-agents ships no Confluence client of its own**). **Decisions:** **P5-12** (Atlassian through MCP, 2026-12-06), which revises P5-11.9 (Confluence model). P5-12.1 and P5-12.5 are this story's; P5-12.5 carries the page layout and the idempotence consequence.
 
 ## Story
 
@@ -64,7 +64,7 @@ Each AC states **Re-run at the 40.5 gate**: `yes` means Story 40.5 re-asserts it
 
 ## Tasks / Subtasks
 
-- [ ] T1 Confirm the architecture revision exists as a new decision; P5-11.9 still names the scripts being deleted
+- [ ] T1 Read Decision **P5-12** (P5-12.1, P5-12.5), the current decision for this work, and compare its recorded page layout against the script before deleting it
 - [ ] T2 Agree with 40.1's implementer who owns `test_jira_starter.py` and `test_jira_verbs.py` (AC2), and decide the AC7 route — land with 40.3, or rewrite `[vars]` here
 - [ ] T3 Extract the page-tree specification from `confluence_page_tree.cjs` **before** deleting it; this is the only written copy of those rules outside the code (AC5)
 - [ ] T4 Delete the three scripts and their `[skill] scripts` declarations (AC1)

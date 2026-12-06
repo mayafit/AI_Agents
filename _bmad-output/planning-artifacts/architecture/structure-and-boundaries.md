@@ -181,12 +181,14 @@ ma-bmad-extensions/                         — public GitHub repository github:
 │   │
 │   │   ── ma-atlassian members ──
 │   ├── ma-atlassian-bind/                  — bind / unbind / status
-│   │   ├── bmod.toml                       — [skill] scripts = the four scripts below
-│   │   ├── config/jira-onprem-ticketing.toml   — Sofia store starter (Jira Server/Data Center)
-│   │   ├── references/bind-targets.toml    — the P5-11.4 target table
-│   │   └── scripts/                        — publish engine, page tree, override generator, collision check, migrate_binding.js (JavaScript)
-│   ├── ma-atlassian-confluence-plan/
-│   └── ma-atlassian-confluence-record-root-page/
+│   │   ├── bmod.toml                       — [skill] scripts
+│   │   ├── config/jira-onprem-ticketing.toml   — Sofia store starter, MCP form only (P5-12.4)
+│   │   ├── references/bind-targets.toml    — the P5-11.4 target table; every slot's text carries the MCP-or-default conditional (P5-12.2)
+│   │   └── scripts/                        — bind.py (bind / unbind / status, Python) and migrate_binding.js (local migration, no
+│   │                                         network call). P5-12.1 deletes the Confluence publish engine, page tree and collision
+│   │                                         check; the page layout they held becomes instruction text (P5-12.5)
+│   ├── ma-atlassian-confluence-plan/       — instruction-only, or retired through retired.toml (P5-12.5)
+│   └── ma-atlassian-confluence-record-root-page/   — instruction-only, or retired through retired.toml (P5-12.5)
 └── test/                                   — module assignment (--complete with the package map's pending marker); no owned bmad-* name (FR287); validate_manifests.py; contract validator (FR303); the sweep; per module: npx skills add <local> and
                                               <repo>#<tag> into a v7 project with method, setup.py --module-answers, setup.py --status, offline activation
 ```
@@ -224,7 +226,7 @@ ma-agents/                                  — npm package, semver 4.x, engines
 | `bmod-ma-ops` | its agents and workflows; `migration-1.toml` and `migrate_v6_backlog.py` | sprint or tracking files outside its migration; story status (set through `bmad-agent-po` board requests and `bmad-build`'s plan file) |
 | `bmod-ma-standards` | its skills; the `ma-standards` marker block (`ma-standards-apply`) | the `ma-agents` block; other modules' files |
 | `bmod-ma-knowledge` | `ma-knowledge-atlas` and its output folder (`atlas_output`) | the initiative store (read only) |
-| `bmod-ma-atlassian` | its bracketed keys in `_bmad/custom/<skill>.toml` and `ticketing-store-config.toml`; Confluence pages under the two root pages; `migration-1.toml` and `migrate_binding.js` | upstream skill files; user-authored keys; any line outside its markers |
+| `bmod-ma-atlassian` | its bracketed keys in `_bmad/custom/<skill>.toml` and `ticketing-store-config.toml`; Confluence pages under the two root pages; `migration-1.toml`, `migration-2.toml` (P5-12.8) and `migrate_binding.js` | upstream skill files; user-authored keys; any line outside its markers; **any endpoint, HTTP call or credential — P5-12.1** |
 | Upstream BMAD (`bmad`, Sofia, `bmad-build`) | `_bmad/config.toml`, setup, migrations (`bmad migrate`), the initiative store, plan files | — |
 
 **Data flow**
@@ -233,7 +235,7 @@ ma-agents/                                  — npm package, semver 4.x, engines
 |---|---|
 | Install | `ma-agents install` → verify `manifest.json` → copy runtime, write `.ma-agents/uv.toml` → copy Skills CLI → `node <skills-cli> add <bundle>/bmad-method --skill <each record and member>` → the same per module source → `setup.py --list-config-questions` → pending answers as `[modules."<code>"]` → `setup.py --module-answers` → `_bmad/config.toml`, `_bmad/custom/config.user.toml` → `install.json` → `ma-agents` block → `ma-agents status` |
 | Bind | `ma-atlassian-bind bind` → `resolve_config.py` (`modules.ma-atlassian.*`) → bind-target table × installed skills → bracketed keys in `_bmad/custom/<skill>.toml` + `ticketing-store-config.toml` → report (bound, collision, not installed, missing slot, missing answer) |
-| Publish | upstream skill finishes (`external_handoffs` / `on_complete`) or Sofia changes the board or store (`board_after` / `store_after`) → `node _bmad/ma-atlassian/scripts/<engine>` → Confluence page under the planning or tickets root page |
+| Publish | upstream skill finishes (`external_handoffs` / `on_complete`) or Sofia changes the board or store (`board_after` / `store_after`) → the bound text's conditional (P5-12.2): **with Atlassian MCP tools** → the agent calls them → Confluence page under the planning or tickets root page, laid out per P5-12.5; **with none** → the local initiative store under `core.output_folder`, and the skill says once that nothing was published |
 | Migrate | `ma-agents install` on a 3.x project → `.ma-agents-backup-<datetime>/` → uninstall 3.x parts (3.x `bmad-*` skill folders and `_bmad/ma-skills/` included) → install 4.x → prints "ask `bmad` to run `bmad migrate`" → `method` migration → `bmod-ma-ops/migration-1.toml` (`migrate_v6_backlog.py`) → `bmod-ma-atlassian/migration-1.toml` (`migrate_binding.js`) → reports under `{output_folder}/migration-v6-v7/` |
 
 **Requirements to structure**
@@ -251,10 +253,10 @@ ma-agents/                                  — npm package, semver 4.x, engines
 | FR303 | extension repository | `test/` contract validator over every owned `customize.toml` and bind output |
 | FR304 | installer | `lib/runtime/uv.js`, `test/` execution guard |
 | FR305 | `bmod-ma-knowledge` | `ma-knowledge-atlas/`, CI fixture initiative |
-| FR290, FR291 | `bmod-ma-atlassian` | `ma-atlassian-bind/references/bind-targets.toml`, `scripts/` |
+| FR290, FR291 | `bmod-ma-atlassian` | `ma-atlassian-bind/references/bind-targets.toml` (`[text]` / `[vars]`, both branches per slot — P5-12.2) |
 | FR292 | `bmod-ma-ops` | `ma-ops-dev-epic/` |
 | FR293, FR300 | `bmod-ma-atlassian` | `bmod.toml` config questions, `ma-atlassian-confluence-*` |
-| FR294 | `bmod-ma-ops`, `bmod-ma-atlassian` | `migration-1.toml`, `migrate_v6_backlog.py`, `migrate_binding.js` |
+| FR294 | `bmod-ma-ops`, `bmod-ma-atlassian` | `migration-1.toml`, `migration-2.toml` (P5-12.8), `migrate_v6_backlog.py`, `migrate_binding.js` |
 | FR296 | `bmod-ma-ops` | `migration-1.toml`; no sprint-file skill in the repository |
 | FR297, FR298 | installer | `bin/cli.js` (`--source`, wizard, flags) |
 | FR299 | installer | `lib/bundle.js`, `bundle/manifest.json` |

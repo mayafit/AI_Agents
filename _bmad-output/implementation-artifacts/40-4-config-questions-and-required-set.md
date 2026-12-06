@@ -4,7 +4,7 @@ Status: backlog
 Blocked on: 40.3
 Wave: 2 (Epic 40)
 
-**FR:** FR300 (`ma-atlassian` asks five config questions — `jira_project_key`, `planning_space`, `planning_root_page`, `tickets_space`, `tickets_root_page` — every one with default `""`, all team-scoped; `jira_project_key` and `planning_space` require a non-empty answer; an empty `tickets_space` means `planning_space`; the questions name only what an MCP server cannot know, the destinations; sites, MCP server names and credentials are not asked; no answer holds a credential), FR298 (the installer surface). **Decisions:** P5-11.9 (Confluence model), revised by Epic 40. **Touches:** Story 39.2 AC2 (the installer's `--yes` refusal).
+**FR:** FR300 (`ma-atlassian` asks five config questions — `jira_project_key`, `planning_space`, `planning_root_page`, `tickets_space`, `tickets_root_page` — every one with default `""`, all team-scoped; `jira_project_key` and `planning_space` require a non-empty answer; an empty `tickets_space` means `planning_space`; the questions name only what an MCP server cannot know, the destinations; sites, MCP server names and credentials are not asked; no answer holds a credential), FR298 (the installer surface). **Decisions:** **P5-12** (Atlassian through MCP, 2026-12-06), which revises P5-11.9 (Confluence model) and P5-11.10's required set. P5-12.6 (the five questions, the two-member required set) and P5-12.8 (`migration-2.toml`, and `migration-1.toml` repaired) are this story's. **Touches:** Story 39.2 AC2 (the installer's `--yes` refusal).
 
 ## Story
 
@@ -60,7 +60,7 @@ Each AC states **Re-run at the 40.5 gate**: `yes` means Story 40.5 re-asserts it
 
 ## Tasks / Subtasks
 
-- [ ] T1 Read FR300 as amended, the revised architecture decision, `bmod-ma-atlassian/bmod.toml`, `migration-1.toml`, `lib/v7-install/answers.js` and the 39.2 tests that pin the required set
+- [ ] T1 Read FR300 as amended, Decision **P5-12** (P5-12.6, P5-12.8), `bmod-ma-atlassian/bmod.toml`, `migration-1.toml`, `lib/v7-install/answers.js` and the 39.2 tests that pin the required set
 - [ ] T2 Reduce the question set to five (AC1, AC2)
 - [ ] T3 Reduce `MA_ATLASSIAN_REQUIRED` and update the 39.2 tests (AC3)
 - [ ] T4 The no-removed-answer fence across both repositories, with its exemptions justified (AC4)

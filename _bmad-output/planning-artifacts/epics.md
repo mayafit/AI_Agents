@@ -5997,7 +5997,7 @@ prerequisite and is that human's call.
 
 **FR Coverage:** FR289 and FR290 amended in place (the REST form removed; the fallback named as the default BMAD behaviour); FR300 amended (nine config questions reduced to five); FR291 unchanged. The PRD is the only planning document amended in place — Epic 38 and its stories stay as delivered history.
 
-**Architecture:** revises Decision P5-11.4 (overlay and bind table) and P5-11.9 (Confluence model). The revision is recorded as a new decision rather than an edit to the originals.
+**Architecture:** revises Decision P5-11.4 (overlay and bind table) and P5-11.9 (Confluence model). The revision is recorded as a new decision rather than an edit to the originals — **written 2026-12-06 as Decision P5-12, "Atlassian through MCP, with default BMAD as the fallback"**. P5-11.4 and P5-11.9 keep their text and carry one-line pointers to it.
 
 **Stories:**
 - **40.1** Jira store, MCP form only — `jira-onprem-ticketing.toml` keeps the MCP form of `setup`, `write` and `query` and loses the REST form, the token clauses and the REST-specific failure guidance. With no Atlassian MCP available the store is not selected at all and `bmad-agent-po` uses BMAD's default ticket store; `bind` writes nothing that would make a token-less project attempt an HTTP call. The ticket type and status maps are unchanged.
