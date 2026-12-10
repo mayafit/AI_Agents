@@ -1,6 +1,6 @@
 # Story 40.1 — Jira store, MCP form only: the starter keeps `setup`, `write` and `query` in their MCP form and loses the REST form, the token clauses and the REST failure guidance
 
-Status: backlog
+Status: done
 Blocked on: Epic 39 through 39.4 — **all merged** (#187, #189-#193, #194, #195), so the dependency is satisfied.
 Also needs: the architecture revision — **written 2026-12-06 as Decision P5-12**, so this prerequisite is satisfied.
 Wave: 0 (Epic 40; parallel with 40.2)
@@ -45,15 +45,15 @@ Each AC states **Re-run at the 40.5 gate**: `yes` means Story 40.5 re-asserts it
 
 ## Tasks / Subtasks
 
-- [ ] T1 Read Decision **P5-12**, which is the current decision for this work (P5-12.1, P5-12.3, P5-12.4). Do not edit P5-11.4 or P5-11.9 in place
-- [ ] T2 Read FR289 and FR300 as amended, `config/jira-onprem-ticketing.toml`, `references/jira-onprem-verbs.md`, and `[store]` / `[store.answers]` in `references/bind-targets.toml`
-- [ ] T3 Rewrite the starter: one MCP form per verb; `access` rewritten as the MCP requirement plus the default-BMAD fallback; credentials and failure guidance gone (AC1, AC2, AC4)
-- [ ] T4 Decide and apply the fate of `site` and `mcp_server`, and align `[store.answers]` (AC3)
-- [ ] T5 Rewrite `references/jira-onprem-verbs.md` to the MCP record alone, with a remedy that is not "use REST" (AC7)
-- [ ] T6 Assert the maps are unchanged (AC6); the fences for AC1/AC2 over the shipped file (AC1, AC2)
-- [ ] T7 The `bind` fixture test for AC5
-- [ ] T8 Settle `test_jira_starter.py` / `test_jira_verbs.py` with 40.2 so CI is green at this merge (AC9)
-- [ ] T9 Tracker row; this file; commit, push `feat/40-1-jira-store-mcp-only`, self-review, PR
+- [x] T1 Read Decision **P5-12**, which is the current decision for this work (P5-12.1, P5-12.3, P5-12.4). Do not edit P5-11.4 or P5-11.9 in place
+- [x] T2 Read FR289 and FR300 as amended, `config/jira-onprem-ticketing.toml`, `references/jira-onprem-verbs.md`, and `[store]` / `[store.answers]` in `references/bind-targets.toml`
+- [x] T3 Rewrite the starter: one MCP form per verb; `access` rewritten as the MCP requirement plus the default-BMAD fallback; credentials and failure guidance gone (AC1, AC2, AC4)
+- [x] T4 Decide and apply the fate of `site` and `mcp_server`, and align `[store.answers]` (AC3)
+- [x] T5 Rewrite `references/jira-onprem-verbs.md` to the MCP record alone, with a remedy that is not "use REST" (AC7)
+- [x] T6 Assert the maps are unchanged (AC6); the fences for AC1/AC2 over the shipped file (AC1, AC2)
+- [x] T7 The `bind` fixture test for AC5
+- [x] T8 Settle `test_jira_starter.py` / `test_jira_verbs.py` with 40.2 so CI is green at this merge (AC9)
+- [x] T9 Tracker row; this file; commit, push `feat/40-1-jira-store-mcp-only`, self-review, PR
 
 ## Dev Notes
 
@@ -83,4 +83,59 @@ Each fence carries a mutant: re-insert one REST line, one credential clause and 
 
 ## Verification record
 
-Not started.
+**Delivered** in `mayafit/ma-bmad-extensions` PR #14, merged 2026-12-10 as `478b9c4`. Branch `feat/40-1-jira-store-mcp-only`. CI passed: `gates` and `offline`, two runs each.
+
+### What changed
+
+| File | Change |
+|---|---|
+| `config/jira-onprem-ticketing.toml` | One MCP form per verb. Removed: the REST forms, every credential clause, the basic-authentication fallback, the HTTP failure guidance, and the `site` and `mcp_server` keys. `[tickets] access` states the MCP requirement and the default-BMAD fallback as two complete instructions. |
+| `references/jira-onprem-verbs.md` | Rewritten as the MCP-only record (304 to 88 lines). It keeps the six toolsets and the thirteen-tool table. For a missing tool, the remedy is to enable the toolset on the server, not REST. |
+| `references/bind-targets.toml` | `[store.answers]` is only `"tickets.key" = "jira_project_key"`. |
+| `scripts/bind.py` | New opt-in `--jira-store` flag; the store file is written only with it. `status` reports a missing store file as a normal state. `unbind` removes the store keys with or without the flag. |
+| `workflow.md` | Two bind branches. The agent passes `--jira-store` only when it has Atlassian MCP tools. |
+
+### Per AC
+
+1. **AC1 PASS.** The REST rule of `test_jira_starter.py` covers the starter and `test_jira_verbs.py` covers the record. Each finding names the line. A mutant that re-inserts a REST call turns each test red, and so does a REST call hidden in an HTML comment.
+2. **AC2 PASS.** The credential rule is reported separately from the REST rule. Its mutant (a `JIRA_PERSONAL_TOKEN` clause) fails on the credential rule alone.
+3. **AC3 PASS.** Both keys are removed from the starter, and both rows are removed from `[store.answers]`. `test_jira_starter.py` checks that the two agree. Its mutant `m9` re-adds `site` and goes red.
+4. **AC4 PASS.**
+   - The `access` text holds the conditional, and the test asserts its shape, not a quoted sentence.
+   - "Not selected" is concrete: without `--jira-store`, `bind` writes no `ticketing-store-config.toml`. The flag is opt-in, and the agent decides it from the tools it has. There is no probe and no config answer (P5-12.2).
+5. **AC5 PASS, with a named exemption.**
+   - `test_bind.py` case `no-jira-store` runs `bind.py` without the flag on a fixture project. It greps every file under `_bmad/custom/` for a Jira URL, a `rest/api/` path and a credential variable name.
+   - One bound text, `jira_maps`, still names `{jira_site}`. It is exempt by name, and only in the skill files whose slot carries it; a hit anywhere else fails. Story 40.3 rewrites that text and must drop the exemption.
+   - Three more exemptions (the publish texts, which named the Confluence engine's token) were removed by Story 40.2.
+6. **AC6 PASS against `8c7dbad`.** `test_jira_starter.py` asserts that `[tickets.types]` and `[tickets.status]` equal the `8c7dbad` content, and a changed-map mutant goes red.
+   - **Open for the PO:** BMAD v7.2.0 adds a `program` key to its upstream starters (see `epic-runs/epic-36/36-7-ga-regate.md`). Whether AC6's "untouched" survives the re-pin is not decided here.
+7. **AC7 PASS.** The record greps clean under both rules. The six toolsets and the guidance for a missing tool survive, with HTML comments blanked first. No sentence offers REST or clearing `mcp_server` as a remedy.
+8. **AC8 PASS.** `validate_customize.py --render` reports 0 findings over 73 member files, and CI is green.
+9. **AC9 PASS; ownership.**
+   - This story **rewrote** `test_jira_starter.py` and `test_jira_verbs.py` to assert the MCP-only shape. It did not delete them, and it owns them.
+   - Story 40.2 deleted `tools/jira_dc_mock.py` once nothing imported it.
+   - CI was green at this story's merge.
+
+### Test results (local, BMAD pin `e734d3a`)
+
+| Test | Result |
+|---|---|
+| test_bind `--mutants` | 15 passed; 14 of 14 mutants red |
+| test_jira_starter `--mutants` | OK |
+| test_jira_verbs `--mutants` | OK |
+| test_migrate_binding `--mutants` | 10 passed; 11 of 11 mutants red |
+| test_confluence_engine `--mutants` | 14 passed; 19 of 19 mutants red (since deleted by 40.2) |
+| test_gate_checks | 9 passed, 1 skipped (case-folding file system) |
+| validate_customize `--render` | 0 findings |
+| test_validate_customize `--mutants` | 8 passed; 4 of 4 mutants red |
+| check_assignment `--complete` | OK |
+| lint_uv_guidance | OK |
+
+### Not done here, and owned elsewhere
+
+- `jira_site` is still in `bind.py`'s required answers. Story 40.4 owns the reduction of the required set to two (P5-12.6).
+- The `jira_maps` bound text and the per-slot conditional belong to Story 40.3.
+
+### Process note
+
+The implementing subagent stopped mid-way and left a debugging line in `test_bind.py` (`exempt_texts = {}  # PROBE`) that turned the exemptions off. The case failed on exactly the four exempted texts. The line was removed before the commit, and no other change came from the stall.
