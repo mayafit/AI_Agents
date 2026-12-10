@@ -1,6 +1,6 @@
 # Story 40.2 — Retire the Confluence engine: delete the three `node` scripts, the REST verb halves and the Data Center mocks, and decide what becomes of the two Confluence skills
 
-Status: backlog
+Status: done
 Blocked on: Epic 39 through 39.4 — **all merged** (#187, #189-#193, #194, #195), so the dependency is satisfied.
 Also needs: the architecture revision — **written 2026-12-06 as Decision P5-12**, so this prerequisite is satisfied. P5-12.5 records the page layout that `confluence_page_tree.cjs` held, so deleting the script no longer loses it.
 Wave: 0 (Epic 40; parallel with 40.1)
@@ -64,16 +64,16 @@ Each AC states **Re-run at the 40.5 gate**: `yes` means Story 40.5 re-asserts it
 
 ## Tasks / Subtasks
 
-- [ ] T1 Read Decision **P5-12** (P5-12.1, P5-12.5), the current decision for this work, and compare its recorded page layout against the script before deleting it
-- [ ] T2 Agree with 40.1's implementer who owns `test_jira_starter.py` and `test_jira_verbs.py` (AC2), and decide the AC7 route — land with 40.3, or rewrite `[vars]` here
-- [ ] T3 Extract the page-tree specification from `confluence_page_tree.cjs` **before** deleting it; this is the only written copy of those rules outside the code (AC5)
-- [ ] T4 Delete the three scripts and their `[skill] scripts` declarations (AC1)
-- [ ] T5 Delete the mocks and their tests (AC2)
-- [ ] T6 Reduce `references/confluence-verbs.md` to the MCP record (AC3)
-- [ ] T7 The module-wide credential and endpoint fence, with mutants (AC4)
-- [ ] T8 The idempotence statement where a user will read it (AC6)
-- [ ] T9 Decide the two Confluence skills; apply `retired.toml` or rewrite them as instruction-only (AC8)
-- [ ] T10 Tracker row; this file; commit, push `feat/40-2-retire-confluence-engine`, self-review, PR
+- [x] T1 Read Decision **P5-12** (P5-12.1, P5-12.5), the current decision for this work, and compare its recorded page layout against the script before deleting it
+- [x] T2 Agree with 40.1's implementer who owns `test_jira_starter.py` and `test_jira_verbs.py` (AC2), and decide the AC7 route — land with 40.3, or rewrite `[vars]` here
+- [x] T3 Extract the page-tree specification from `confluence_page_tree.cjs` **before** deleting it; this is the only written copy of those rules outside the code (AC5)
+- [x] T4 Delete the three scripts and their `[skill] scripts` declarations (AC1)
+- [x] T5 Delete the mocks and their tests (AC2)
+- [x] T6 Reduce `references/confluence-verbs.md` to the MCP record (AC3)
+- [x] T7 The module-wide credential and endpoint fence, with mutants (AC4)
+- [x] T8 The idempotence statement where a user will read it (AC6)
+- [x] T9 Decide the two Confluence skills; apply `retired.toml` or rewrite them as instruction-only (AC8)
+- [x] T10 Tracker row; this file; commit, push `feat/40-2-retire-confluence-engine`, self-review, PR
 
 ## Dev Notes
 
@@ -104,4 +104,100 @@ The fences must read the shipped files, not a model of them, and must blank comm
 
 ## Verification record
 
-Not started. Must record: the AC7 route taken; who owned each shared test file; the AC8 decision for each of the two skills with its reason; and, for AC5, each plan rule with where it now lives.
+**Delivered** in `mayafit/ma-bmad-extensions` PR #15, merged 2026-12-10 as `07d8d96`, after #14. The branch was built on 40.1 and rebased onto `main` once #14 had merged. The rebased tree was byte-identical to the tree the local results below ran on. CI passed: `gates` and `offline`, two runs each.
+
+On the way, #15 was closed by mistake: its head branch was deleted before the PR had merged. The branch was re-pushed at the same commit and the PR reopened, with no content change.
+
+### AC7: the route taken
+
+**Route (b).** This story rewrote `[vars]` in `references/bind-targets.toml`:
+- `publish_command` is removed.
+- `publish_engine` is now an MCP-only instruction. It tells the agent to publish through the Atlassian MCP server's Confluence tools (`confluence_get_page`, `confluence_search`, `confluence_create_page`, `confluence_update_page`), following the page rules of `ma-atlassian-confluence-plan`.
+- Each of the three publish texts now says what to do when no Atlassian MCP tools are available or Confluence cannot be reached.
+
+Story 40.3 keeps the per-slot conditional. At this merge, no file references a deleted script, and the `references` check below is green.
+
+### AC2: who owned which file
+
+| File | Owner | Fate |
+|---|---|---|
+| `tools/test_jira_starter.py`, `tools/test_jira_verbs.py` | 40.1 | rewritten to assert the MCP-only shape; kept |
+| `tools/jira_dc_mock.py` | 40.2 | deleted once 40.1 had removed its last importer |
+| `tools/confluence_dc_mock.py`, `tools/test_confluence_engine.py` | 40.2 | deleted |
+
+The coverage of the deleted tests moved to `tools/test_atlassian_reduction.py`, described below. `tools/test_epic_38_gate.py` was reduced to the three cases that did not exercise the engine: `unbind-no-trace`, `override-survives` and `installs-alone`.
+
+### AC8: the two Confluence skills
+
+**Both are kept as instruction-only skills. `retired.toml` and the `bmod.toml` skills list are unchanged.**
+
+- **`ma-atlassian-confluence-plan`**
+  - Why it stays: it is now the only place the page rules are written as instructions (AC5). `publish_engine` points the agent to it.
+  - Retiring it would leave the rules with no home except the `[vars]` string, which no user reads.
+  - Its workflow states:
+    - the page rules
+    - the four collision kinds
+    - the `foreign` check through `confluence_search` when MCP is available, and a statement that the check could not run when it is not (D4: the agent makes the search and stops, where a script used to)
+- **`ma-atlassian-confluence-record-root-page`**
+  - Why it stays: the `planning_root_page` and `tickets_root_page` answers it records survive FR300, and no publish wiring covers that function.
+  - Its workflow looks the page up with `confluence_get_page`, with both branches complete.
+
+### AC5: each page rule and where it now lives
+
+Every rule is stated in `skills/ma-atlassian-confluence-plan/workflow.md`. The publish rules are also in the `publish_engine` text that bind writes. Each row is asserted by a phrase in `PLAN_RULES` / `ENGINE_RULES` of `test_atlassian_reduction.py`.
+
+| Rule (from `confluence_page_tree.cjs`) | Plan workflow | `publish_engine` |
+|---|---|---|
+| one page per Markdown file, nested as the store's folders | yes | yes |
+| a folder page carries no body | yes | yes |
+| a file named after its folder is that folder's page | yes | yes |
+| `tickets/` folders are not pages | yes | yes |
+| a page inside a planning run carries the run's name (`ux-checkout - DESIGN`) | yes | yes |
+| hidden paths left out | yes | "left out" |
+| non-Markdown files left out | yes | "left out" |
+| files neither a ticket nor a planning document left out | yes | "left out" |
+| the ticket-tree folders (`initiative-*`, `epic-*`, `tickets`, `backlog`) | yes | — |
+| parent pages before their children | yes | yes |
+| collisions: same page, in destination, cross destination, foreign | yes | publish nothing when one exists; the foreign check outside the root page |
+
+No rule was dropped. The storage-body converter went with the engine (D3): the MCP server converts Markdown itself, and the verb record says so.
+
+### AC6: the idempotence regression
+
+The statement is shipped in three places:
+- `references/confluence-verbs.md`, section "Re-publishing updates every page": "A re-publish updates every document page it finds. The MCP form has no recorded hash to compare …"
+- the plan workflow: "rewrites every document page"
+- `publish_engine`, which bind writes into the publish slots, so the user meets it at the publish step: "updates every document page"
+
+The source sentence it derives from is Story 38.4's text in the same file: "the MCP form always updates a found document page (it has no recorded hash to compare)".
+
+### Per AC
+
+1. **AC1 PASS.** The three scripts are deleted, and `bmod.toml` lists only `scripts/bind.py` and `scripts/migrate_binding.js`. The `references` check of `test_atlassian_reduction.py` reads every file in the repository as raw text, comments included, and the only exemption is the test itself. A mutant that re-inserts a reference in `bind-targets.toml` goes red.
+2. **AC2 PASS.** See the ownership table above.
+3. **AC3 PASS.** `confluence-verbs.md` is the MCP-only record. Removed: the REST block, `curl`, the token, the Bearer header, the failure-shape paragraph and the storage-body section.
+4. **AC4 PASS.** The `client` check scans `skills/bmod-ma-atlassian/` and `skills/ma-atlassian-*/` for `rest/api/`, `CONFLUENCE_PERSONAL_TOKEN`, `JIRA_PERSONAL_TOKEN`, `Authorization: Bearer` and `curl`. Its mutants re-insert each token.
+5. **AC5 PASS.** See the rule table above.
+6. **AC6 PASS.** See the three quotes above.
+7. **AC7 PASS by route (b).**
+8. **AC8 PASS.** Both skills are kept, so the delete offer from `bmad setup` does not apply.
+9. **AC9 PASS.**
+   - `validate_customize --render` reports 0 findings.
+   - `validate_manifests` reports 73 skills and 4 module records valid.
+   - `install_test.py` and the reduced Epic 38 gate ran green in CI.
+
+**The comment trap (Testing, last paragraph).** The two presence checks, page rules and re-publish, read `publish_engine` as a parsed TOML value and the Markdown with HTML comments blanked. The `comment-only` mutant removes the re-publish statement from the `publish_engine` value and leaves it only in a TOML comment. It goes red, so the fence cannot pass on a comment the way the 39.2 and 39.3 fences did. That is the only comment-only mutant: the page-rule check reads the same parsed value and blanked Markdown but has no comment-only mutant of its own. The two absence checks read raw text, where a comment can only make them stricter.
+
+### Test results (local, on the branch, BMAD pin `e734d3a`)
+
+| Test | Result |
+|---|---|
+| test_atlassian_reduction `--mutants` | OK, 14 mutants red |
+| test_bind `--mutants` | 15 passed; 14 of 14 mutants red. The AC5 grep of 40.1 now exempts only `jira_maps` (Story 40.3's) |
+| test_jira_verbs `--mutants`, test_jira_starter `--mutants` | OK |
+| test_migrate_binding `--mutants` | 10 passed; 11 of 11 mutants red |
+| test_gate_checks | 9 passed, 1 skipped |
+| validate_customize `--render` | 0 findings |
+| test_validate_customize `--mutants` | 8 passed; 4 of 4 mutants red |
+| validate_manifests | valid |
+| check_assignment `--complete`, lint_uv_guidance | OK |
