@@ -10,7 +10,7 @@
  * Prerequisites (missing → the test FAILS with a prerequisite message; it never skips):
  *   - uv on PATH;
  *   - the pinned BMAD v7 tree: $BMAD_V7_TREE, else bundle/bmad-method/ (Story 36.3).
- *     Until 36.3 lands, point BMAD_V7_TREE at a checkout of bmadRef.core (e734d3a).
+ *     Without a bundle, point BMAD_V7_TREE at a checkout of bmadRef.core.
  * render_skill.py declares jinja2: uv resolves it from the index online, or from the
  * wheelhouse (UV_FIND_LINKS / UV_OFFLINE) offline.
  */
@@ -93,8 +93,25 @@ function copyTree(from, name) {
   return to;
 }
 
-function upstream(...parts) {
-  return path.join(TREE, 'skills', ...parts);
+/**
+ * A path inside an upstream skill, the skill found where the tree holds it:
+ * `skills/<skill>/` (the e734d3a pin) or `skills/<module>/<skill>/` (the GA
+ * layout, Story 36.7 AC3). When the skill is in neither place the flat path is
+ * returned, so a check on it fails on a missing file rather than here.
+ */
+function upstream(skill, ...rest) {
+  const flat = path.join(TREE, 'skills', skill);
+  const skillsDir = path.join(TREE, 'skills');
+  const grouped = fs.existsSync(skillsDir)
+    ? fs.readdirSync(skillsDir, { withFileTypes: true })
+      .filter((e) => e.isDirectory())
+      .map((e) => path.join(skillsDir, e.name, skill))
+      .filter((d) => fs.existsSync(path.join(d, 'SKILL.md')))
+    : [];
+  // A flat copy is one more candidate: a leftover flat folder beside the grouped one is ambiguous, not a winner.
+  const all = fs.existsSync(path.join(flat, 'SKILL.md')) ? [flat, ...grouped] : grouped;
+  if (all.length > 1) throw new Error(`${skill} is in more than one place under skills/: ${all.join(', ')}`);
+  return path.join(all[0] || flat, ...rest);
 }
 
 console.log('\nStory 36.4: customize.toml contract validator (BMAD v7)\n');
@@ -103,13 +120,19 @@ console.log('\nStory 36.4: customize.toml contract validator (BMAD v7)\n');
 console.log('Prerequisites (fail, never skip)');
 const uvProbe = spawnSync(UV, ['--version'], { encoding: 'utf8' });
 const uvOk = !uvProbe.error && uvProbe.status === 0;
-const treeOk = fs.existsSync(upstream('bmad', 'scripts', 'resolve_customization.py'));
+let treeProblem = null;
+try {
+  if (!fs.existsSync(upstream('bmad', 'scripts', 'resolve_customization.py'))) treeProblem = 'resolve_customization.py missing';
+} catch (err) {
+  treeProblem = err.message;
+}
+const treeOk = !treeProblem;
 test('uv is on PATH', () => {
   assert.ok(uvOk, `prerequisite: uv not found on PATH (${uvProbe.error ? uvProbe.error.code : uvProbe.stderr}); install uv 0.13+`);
 });
 test('the pinned BMAD v7 tree is present', () => {
   assert.ok(treeOk,
-    `prerequisite: no BMAD v7 tree at ${TREE} (skills/bmad/scripts/resolve_customization.py missing); ` +
+    `prerequisite: no usable BMAD v7 tree at ${TREE} (skills/[<module>/]bmad/scripts/: ${treeProblem}); ` +
     'set BMAD_V7_TREE to a checkout of bmadRef.core, or build bundle/bmad-method/ (Story 36.3)');
 });
 if (!uvOk || !treeOk) finish();
@@ -247,26 +270,63 @@ test('the validator types no slot name as a literal', () => {
 
 // ───────────────────────────────────────────────────────────────────────── AC5
 console.log('\nAC5: the bind target table holds at the pinned tree');
-// Expected values: Story 36.1 AC10 key matrix (FR290 / P5-11.4). The classifier reads the
-// tree; this table only checks it.
+// Expected values: the bind target table of Decision P5-13.2 (FR290), measured at BMAD v7.2.0
+// by Story 36.7: nine slots on six skills. The classifier reads the tree; this table only
+// checks it. (At e734d3a the table was P5-11.4's sixteen slots on eleven skills, Story 36.1
+// AC10; the seven slots upstream removed are asserted retired below, not dropped silently.)
 const BIND_TABLE = [
-  ...['bmad-prd', 'bmad-architecture', 'bmad-facilitate'].flatMap((s) => [
-    [s, 'workflow', 'external_sources'],
-    [s, 'workflow', 'external_handoffs'],
-  ]),
-  ...['bmad-ux', 'bmad-product-brief', 'bmad-prfaq'].map((s) => [s, 'workflow', 'on_complete']),
+  ['bmad-facilitate', 'workflow', 'external_sources'],
+  ['bmad-facilitate', 'workflow', 'external_handoffs'],
   ...['bmad-build', 'bmad-build-auto', 'bmad-code-review', 'bmad-retrospective'].map((s) => [s, 'workflow', 'activation_steps_prepend']),
   ['bmad-agent-po', 'agent', 'persistent_facts'],
   ['bmad-agent-po', 'workflow', 'board_after'],
   ['bmad-agent-po', 'workflow', 'store_after'],
+];
+// The P5-11.4 slots whose skills upstream removed between e734d3a and v7.2.0
+// (`skills/method/bmod-method/retired.toml` `removed`; Story 36.7 AC4 bind table rows 1-4, 7-9).
+const REMOVED_AT_GA = [
+  ...['bmad-prd', 'bmad-architecture'].flatMap((s) => [
+    [s, 'workflow', 'external_sources'],
+    [s, 'workflow', 'external_handoffs'],
+  ]),
+  ...['bmad-ux', 'bmad-product-brief', 'bmad-prfaq'].map((s) => [s, 'workflow', 'on_complete']),
 ];
 const bindRows = validate(['--custom-dir', path.join(PROJECTS, 'bind-rows', '_bmad', 'custom')]);
 
 test('every bind-rows fixture parses, brackets its keys and resolves (validator exit 0)', () => {
   assert.ok(bindRows.json, bindRows.stdout + bindRows.stderr);
   assert.strictEqual(bindRows.status, 0, findingsText(bindRows.json));
-  assert.strictEqual(bindRows.json.overrides.length, 11);
+  assert.strictEqual(bindRows.json.overrides.length, 6);
 });
+
+// P5-13.2: bmad-facilitate `on_complete` is deliberately unbound (finalize runs
+// external_handoffs at step 8 and on_complete at step 9, so binding both would publish twice).
+test('bmad-facilitate on_complete is defined at the tree but not owned by the bind fixtures (P5-13.2)', () => {
+  assert.strictEqual(classify('bmad-facilitate', 'workflow', 'on_complete'), 'defined');
+  const o = bindRows.json.overrides.find((x) => x.skill === 'bmad-facilitate');
+  assert.ok(o, 'the bind-rows fixture must hold a bmad-facilitate override');
+  assert.ok(!o.owned.some((e) => e.key === 'on_complete'), 'the bind output must not own bmad-facilitate on_complete');
+});
+
+const removedRows = validate(['--custom-dir', path.join(PROJECTS, 'bind-rows-removed-at-ga', '_bmad', 'custom')]);
+test('the P5-11.4 bind output for the five removed skills fails the validator (exit 1), every file named', () => {
+  assert.ok(removedRows.json, removedRows.stdout + removedRows.stderr);
+  assert.strictEqual(removedRows.status, 1, findingsText(removedRows.json));
+  // Every finding is a retirement, and each file carries one target-retired finding plus one
+  // slot-retired finding per P5-11.4 slot it set — so the exit is for the removal, not a parse error.
+  const got = removedRows.json.findings
+    .map((f) => `${path.basename(String(f.file))} ${f.code} ${f.key || '-'}`).sort();
+  const want = [];
+  for (const [skill, , key] of REMOVED_AT_GA) want.push(`${skill}.toml slot-retired ${key}`);
+  for (const skill of new Set(REMOVED_AT_GA.map(([s]) => s))) want.push(`${skill}.toml target-retired -`);
+  assert.deepStrictEqual(got, want.sort(), findingsText(removedRows.json));
+});
+
+for (const [skill, table, key] of REMOVED_AT_GA) {
+  test(`${skill} [${table}] ${key}: retired at the tree (removed upstream; dropped by P5-13.2)`, () => {
+    assert.strictEqual(classify(skill, table, key), 'retired');
+  });
+}
 
 test('the fixtures own exactly the rows of the bind target table', () => {
   const owned = bindRows.json.overrides.flatMap((o) => o.owned.map((e) => `${o.skill} ${e.table}.${e.key}`)).sort();
@@ -427,26 +487,28 @@ test('m6 guard: the undeclared-key fixture fails only through the undeclared-key
   assert.deepStrictEqual(codes(r.json), ['undeclared-key']);
 });
 
-const malformed = copyTree(path.join(PROJECTS, 'neg-malformed-prd'), 'neg-malformed-prd');
-test('a malformed _bmad/custom/bmad-prd.toml fails the validator with file and line', () => {
-  const r = project('neg-malformed-prd');
+// The skill with no workflow.md is bmad-facilitate: at v7.2.0 it is the only bind target
+// without one (Story 36.7 AC4; at e734d3a this case used bmad-prd, which upstream removed).
+const malformed = copyTree(path.join(PROJECTS, 'neg-malformed-facilitate'), 'neg-malformed-facilitate');
+test('a malformed _bmad/custom/bmad-facilitate.toml fails the validator with file and line', () => {
+  const r = project('neg-malformed-facilitate');
   assert.strictEqual(r.status, 1);
   const hit = r.json.findings.find((f) => f.code === 'parse');
-  assert.deepStrictEqual([path.basename(hit.file), hit.line], ['bmad-prd.toml', 3]);
+  assert.deepStrictEqual([path.basename(hit.file), hit.line], ['bmad-facilitate.toml', 3]);
 });
 
-test('upstream at the tree: resolve_customization.py exits 1 on the malformed bmad-prd.toml', () => {
+test('upstream at the tree: resolve_customization.py exits 1 on the malformed bmad-facilitate.toml', () => {
   const r = uvScript(upstream('bmad', 'scripts', 'resolve_customization.py'),
-    ['--skill', upstream('bmad-prd'), '--project-root', malformed, '--key', 'workflow.external_sources']);
+    ['--skill', upstream('bmad-facilitate'), '--project-root', malformed, '--key', 'workflow.external_sources']);
   assert.strictEqual(r.status, 1, r.stdout + r.stderr);
   assert.strictEqual(r.stdout, '');
-  assert.match(r.stderr, /^error: failed to parse .*bmad-prd\.toml: .*\(at line 3, column \d+\)\r?$/m);
+  assert.match(r.stderr, /^error: failed to parse .*bmad-facilitate\.toml: .*\(at line 3, column \d+\)\r?$/m);
 });
 
-test('upstream at the tree: render_skill.py exits 1 for bmad-prd before reading the override (no workflow.md)', () => {
-  const r = uvScript(upstream('bmad', 'scripts', 'render_skill.py'), ['--project-root', malformed, '--skill', upstream('bmad-prd')]);
+test('upstream at the tree: render_skill.py exits 1 for bmad-facilitate before reading the override (no workflow.md)', () => {
+  const r = uvScript(upstream('bmad', 'scripts', 'render_skill.py'), ['--project-root', malformed, '--skill', upstream('bmad-facilitate')]);
   assert.strictEqual(r.status, 1, r.stdout + r.stderr);
-  assert.match(r.stdout, /^HALT: render entry is missing: .*bmad-prd[\\/]workflow\.md\r?$/m);
+  assert.match(r.stdout, /^HALT: render entry is missing: .*bmad-facilitate[\\/]workflow\.md\r?$/m);
 });
 
 // Story 39.6 (FR303, NFR84): the contract validator ships in TWO repositories and must not drift.

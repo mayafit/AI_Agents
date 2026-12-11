@@ -100,18 +100,61 @@ function recomputeTree(root) {
   return { files, treeSha256: sha256(files.map((f) => `${f.sha256}  ${f.path}\n`).join('')) };
 }
 
+const BMAD_SCRIPTS = ['render_skill', 'resolve_config', 'resolve_customization', 'setup', 'validate_manifests', 'migrate_v6'];
+
+// The flat (pin) layout's paths. The golden fixture tree uses this layout.
 const REQUIRED_SCRIPTS = [
-  ...['render_skill', 'resolve_config', 'resolve_customization', 'setup', 'validate_manifests', 'migrate_v6']
-    .map((s) => `skills/bmad/scripts/${s}.py`),
+  ...BMAD_SCRIPTS.map((s) => `skills/bmad/scripts/${s}.py`),
   'skills/bmad-agent-po/scripts/tickets.py',
 ];
 
+/**
+ * The required v7 scripts, located the way upstream locates them in the
+ * snapshot the manifest describes (Story 36.7 AC3: read from the snapshot,
+ * never a layout literal). The `bmad` scripts sit in the folder that holds
+ * `bmad/SKILL.md` (`manifest.bmadSkill`). `tickets.py` sits where the method
+ * module declares it: the `bmod-method` record's own `scripts/` when its
+ * `[bmod] scripts` lists it (GA, `skills/method/bmod-method/scripts/`), else
+ * the `bmad-agent-po` member beside the record (the pin). Every path is still
+ * required to exist; only where to look is read.
+ */
+function requiredScriptsFor(dir, manifest) {
+  // A manifest from before 36.7 records neither field; the flat literal is then the layout.
+  if (!manifest.bmadSkill && !manifest.bmodMethod) return REQUIRED_SCRIPTS;
+  // Read from the manifest under test, so pin its shape: a wrong pointer must not
+  // move the check somewhere self-consistent.
+  if (!/^bmad-method\/skills\/(?:[^/]+\/)?bmad\/SKILL\.md$/.test(manifest.bmadSkill || '')) {
+    throw new Error(`manifest.bmadSkill is not bmad-method/skills/[<module>/]bmad/SKILL.md: ${manifest.bmadSkill}`);
+  }
+  const recordRel = manifest.bmodMethod && manifest.bmodMethod.path;
+  if (!/^skills\/(?:[^/]+\/)?bmod-method\/bmod\.toml$/.test(recordRel || '')) {
+    throw new Error(`manifest.bmodMethod.path is not skills/[<module>/]bmod-method/bmod.toml: ${recordRel}`);
+  }
+  const bmadDir = path.posix.dirname(manifest.bmadSkill.replace(/^bmad-method\//, ''));
+  const recordDir = path.posix.dirname(recordRel);
+  const recordFile = path.join(dir, 'bmad-method', ...recordRel.split('/'));
+  if (!fs.existsSync(recordFile)) throw new Error(`the method record the manifest names is missing: ${recordFile}`);
+  const text = fs.readFileSync(recordFile, 'utf8');
+  const bmod = /^\[bmod\][ \t]*\r?\n([\s\S]*?)(?=^\[|(?![\s\S]))/m.exec(text);
+  const declared = bmod && /^[ \t]*scripts\s*=\s*\[([^\]]*)\]/m.exec(bmod[1]);
+  const recordScripts = declared
+    ? [...declared[1].matchAll(/"([^"]+)"|'([^']+)'/g)].map((m) => (m[1] || m[2]).replace(/^\.\//, ''))
+    : [];
+  const tickets = recordScripts.includes('scripts/tickets.py')
+    ? `${recordDir}/scripts/tickets.py`
+    : `${path.posix.dirname(recordDir)}/bmad-agent-po/scripts/tickets.py`;
+  return [...BMAD_SCRIPTS.map((s) => `${bmadDir}/scripts/${s}.py`), tickets];
+}
+
 /** Problems with a bundle folder against the expected core commit; empty when it verifies. */
-function verifyBundle(dir, expectedCore, { requiredScripts = REQUIRED_SCRIPTS } = {}) {
+function verifyBundle(dir, expectedCore, { requiredScripts } = {}) {
   const problems = [];
   const manifestPath = path.join(dir, 'manifest.json');
   if (!fs.existsSync(manifestPath)) return [`no manifest.json in ${dir}`];
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  if (!requiredScripts) {
+    try { requiredScripts = requiredScriptsFor(dir, manifest); } catch (err) { return [err.message]; }
+  }
   const core = (manifest.items || []).find((i) => i.name === 'bmad-method');
   if (manifest.bmadRef.core !== expectedCore) problems.push(`manifest bmadRef.core ${manifest.bmadRef.core} != ${expectedCore}`);
   if (!core || core.resolvedCommit !== expectedCore) problems.push(`bmad-method resolvedCommit ${core && core.resolvedCommit} != ${expectedCore}`);
@@ -250,6 +293,33 @@ test('fixture: a missing required v7 script fails verification', () => {
   fs.copyFileSync(path.join(fixtureDir, 'manifest.json'), path.join(d, 'manifest.json'));
   fs.rmSync(path.join(d, 'bmad-method', 'skills', 'bmad-agent-po', 'scripts', 'tickets.py'));
   assert.ok(verifyBundle(d, FIXTURE_REF.core).includes('missing bmad-method/skills/bmad-agent-po/scripts/tickets.py'));
+});
+
+test('grouped (GA) layout: required scripts are located from the manifest and the method record, not a literal', () => {
+  const d = tmpDir('grouped');
+  writeFiles(d, {
+    'bmad-method/skills/method/bmod-method/bmod.toml':
+      '[bmod]\ncode = "method"\nversion = "7.2.0"\nscripts = ["scripts/tickets.py", "scripts/spec_lint.py"]\n',
+  });
+  const manifest = {
+    bmadSkill: 'bmad-method/skills/core-tools/bmad/SKILL.md',
+    bmodMethod: { path: 'skills/method/bmod-method/bmod.toml', version: '7.2.0' },
+  };
+  assert.deepStrictEqual(requiredScriptsFor(d, manifest), [
+    ...BMAD_SCRIPTS.map((s) => `skills/core-tools/bmad/scripts/${s}.py`),
+    'skills/method/bmod-method/scripts/tickets.py',
+  ]);
+  // A record that does not declare tickets.py: it is looked for on the
+  // bmad-agent-po member beside the record (the pin's layout), still required.
+  writeFiles(d, { 'bmad-method/skills/method/bmod-method/bmod.toml': '[bmod]\ncode = "method"\nversion = "7.2.0"\n' });
+  assert.strictEqual(requiredScriptsFor(d, manifest).at(-1), 'skills/method/bmad-agent-po/scripts/tickets.py');
+  // Single-quoted and indented TOML spellings are read too.
+  writeFiles(d, { 'bmad-method/skills/method/bmod-method/bmod.toml': "[bmod]\n  scripts = ['./scripts/tickets.py']\n" });
+  assert.strictEqual(requiredScriptsFor(d, manifest).at(-1), 'skills/method/bmod-method/scripts/tickets.py');
+  // The pointers come from the manifest under test, so a wrong one fails rather than moving the check.
+  assert.throws(() => requiredScriptsFor(d, { ...manifest, bmadSkill: 'bmad-method/skills/method/bmad-build/SKILL.md' }), /bmadSkill/);
+  assert.throws(() => requiredScriptsFor(d, { ...manifest, bmodMethod: undefined }), /bmodMethod/);
+  assert.throws(() => requiredScriptsFor(d, { ...manifest, bmodMethod: { path: 'skills/x/bmod-method/bmod.toml' } }), /missing/);
 });
 
 test('manifest items record source, requested and resolved ref, file count, tree hash and per-file SHA-256', () => {

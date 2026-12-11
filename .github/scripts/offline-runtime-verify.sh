@@ -69,8 +69,29 @@ mkdir -p "$P" && cd "$P" && git init -q
 run "skills add (bundled Skills CLI, local bundle source)" 0 "" \
   env -i "${BASE[@]}" DISABLE_TELEMETRY=1 DO_NOT_TRACK=1 bash -c \
   "cd $P && node $WS/bundle/skills-cli/bin/cli.mjs add $WS/bundle/bmad-method --skill bmad --skill bmod-core-tools --skill bmod-method --skill bmad-build --skill bmad-agent-po -y --agent claude-code --copy </dev/null"
+# Story 36.7: at BMAD v7.2.0 the core modules declare config questions of their own
+# (core-tools.design_system, method.repo_topology), and setup.py refuses to create while a
+# question is pending without an answer. So the recipe is the installer's (Story 39.2
+# setup-questions.js): list the pending questions, answer each with its declared default,
+# then pass the answers file. The listing is parsed and the file rendered by the installer's
+# own functions, so CI proves the recipe the installer runs rather than a copy of it; a
+# listing that is not a list of questions with string defaults fails the step.
+SETUP="uv run --no-cache .claude/skills/bmad/scripts/setup.py --project-root $P --skill $P/.claude/skills/bmad --root $P/.claude/skills"
+QDIR=$(mktemp -d)   # outside the project, fresh per run: no stale answers file can be reused
+list_questions() { activate "$SETUP --list-config-questions" >"$QDIR/listing.out"; }
+run "setup.py --list-config-questions" 0 "" list_questions
+run "answers file from the declared defaults (installer's parser and renderer)" 0 "pending question" \
+  node -e '
+    const fs = require("fs");
+    const sq = require(process.argv[1]);
+    const pending = sq.parseQuestionListing(fs.readFileSync(process.argv[2], "utf8"));
+    if (pending.length) fs.writeFileSync(process.argv[3], sq.renderAnswersToml(sq.resolveAnswers(pending, {})));
+    console.log(`${pending.length} pending question(s): ${pending.map((q) => q.module + "." + q.key).join(", ") || "none"}`);
+  ' "$WS/lib/v7-install/setup-questions.js" "$QDIR/listing.out" "$QDIR/module-answers.toml"
+ANSWERS=""
+[ -s "$QDIR/module-answers.toml" ] && ANSWERS="--module-answers $QDIR/module-answers.toml"
 run "setup.py (create)" 0 '"status": "created"' \
-  activate "uv run --no-cache .claude/skills/bmad/scripts/setup.py --project-root $P --skill $P/.claude/skills/bmad --root $P/.claude/skills"
+  activate "$SETUP $ANSWERS"
 
 # Ticket tree fixture (Story 36.2 AC4 shape): one initiative, epic epic-proof, two stories.
 I="$P/_bmad-output/initiative-offline"
