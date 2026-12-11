@@ -87,8 +87,20 @@ function u8(s) {
 // ---------------------------------------------------------------------------
 
 function upstreamTemplatePath() {
-  if (process.env.BMAD_V7_TREE) return path.join(process.env.BMAD_V7_TREE, UPSTREAM_REL);
-  return COMMITTED_TEMPLATE;
+  if (!process.env.BMAD_V7_TREE) return COMMITTED_TEMPLATE;
+  const flat = path.join(process.env.BMAD_V7_TREE, UPSTREAM_REL);
+  // The GA layout groups skills by module: skills/<module>/bmad-project-context/ (Story 36.7 AC3).
+  // A flat copy is one more candidate, so a leftover flat file beside a grouped one is ambiguous.
+  const skillsDir = path.join(process.env.BMAD_V7_TREE, 'skills');
+  const grouped = fs.existsSync(skillsDir)
+    ? fs.readdirSync(skillsDir, { withFileTypes: true })
+      .filter((e) => e.isDirectory())
+      .map((e) => path.join(skillsDir, e.name, ...UPSTREAM_REL.split(path.sep).slice(1)))
+      .filter((f) => fs.existsSync(f))
+    : [];
+  const all = fs.existsSync(flat) ? [flat, ...grouped] : grouped;
+  if (all.length > 1) throw new Error(`more than one bmad-project-context template: ${all.join(', ')}`);
+  return all[0] || flat; // a missing file fails loadUpstream loudly, never falls back
 }
 
 function loadUpstream(file) {

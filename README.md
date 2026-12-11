@@ -363,9 +363,9 @@ The file is version-controlled as part of `_bmad-output/` project knowledge. Com
 
 ## 4.x line (BMAD v7) — not yet released
 
-ma-agents 4.x targets BMAD v7 at BMAD-METHOD commit
-`e734d3ac3c0f4ea31cc2c2bbbe79e86e54f2cae6` (`package.json` `bmadRef.core`), a preview-alpha
-upstream commit. Until it is qualified on an upstream GA tag, the 3.x line
+ma-agents 4.x targets BMAD v7 at BMAD-METHOD `v7.2.0`, commit
+`c978bf8542c3f13f734dc70356266d40514c3a94` (`package.json` `bmadRef.core`), the
+upstream GA tag. Until Story 39.5 qualifies the 4.x line on it, the 3.x line
 described in this README is the supported on-prem release; 4.x packages are
 pre-releases on npm dist-tag `next`. 4.x needs Node.js ≥ 22.20.0 and, for the
 v7 skills, uv + Python 3.11 + a wheelhouse ([docs/on-prem-runtime.md](docs/on-prem-runtime.md)).
@@ -377,27 +377,39 @@ is not part of the npm package.
 
 - **cis is not bundled.** No tag of `bmad-module-creative-intelligence-suite`
   carries a v7 module record, so `bmadRef.cis` is empty and the bundle records
-  cis as omitted; tea is bundled at `v4.0.1` (Story 36.1, FALLBACK).
-- **v7 project-context adoption removes the ma-agents blocks from `CLAUDE.md`.**
-  When `bmad-project-context` adopts a project, its default proposal deletes the
-  `ma-agents` and `ma-standards` blocks from `CLAUDE.md` as duplicates of the
-  `AGENTS.md` copies and reduces `CLAUDE.md` to `@AGENTS.md`; the next ma-agents
-  install or update writes them back, and the next refresh flags them again. The
-  `AGENTS.md` blocks survive byte-identical (Story 36.5 AC9; fix planned in 37.2
-  and 39.2).
-- **Update checks for `core-tools` and `method` report `could-not-check`.**
-  Upstream `main` moved its module records after the pinned commit, so
-  `setup.py --status` cannot read them online until `bmadRef.core` moves; offline
-  every module reports `could-not-check`, which does not fail the command (Story
-  36.1 AC7).
+  cis as omitted; tea is bundled at `v4.10.3` (Story 36.1 AC12, FALLBACK;
+  re-picked at the GA tag by Story 36.7).
+- **The extension modules are still on the preview pin.** `bmadRef.extensions`
+  (`ma-bmad-extensions` `v4.0.0-beta.1`) declares `bmad` `6.13.0` from the flat
+  `skills/` source of `e734d3a`; at `v7.2.0` `bmad` sits in `skills/core-tools`
+  and `bmad-agent-po` and `bmad-build` in `skills/method`. Story 40.6 re-pins it.
+- **v7 project-context adoption removes the ma-agents blocks.** When
+  `bmad-project-context` adopts a project, its default proposal deletes the
+  `ma-agents` and `ma-standards` blocks from `CLAUDE.md` as duplicates and
+  reduces `CLAUDE.md` to `@AGENTS.md` (Story 36.5 AC9). At BMAD `v7.2.0` it also
+  removed both marker pairs from `AGENTS.md` in both recorded runs: the
+  `ma-agents` lines were deleted as stale, and the `ma-standards` rules were
+  moved into the skill's own `<!-- bmad:context -->` block (Story 36.7). The
+  next ma-agents install or update writes the blocks back, and the next refresh
+  flags them again. 37.2 and 39.2 are done, so the fix needs a new story (Story 36.7 verdict).
+- **Online, the update check reports a newer upstream.** Upstream `main` is at
+  BMAD `7.2.1`, so online `setup.py --status` reports `core-tools` and `method`
+  as `newer-available` with `"current": false` and `"next": "npx skills update"`.
+  That command needs network access and moves the skills off the bundled pin;
+  on an on-prem install, do not run it until ma-agents re-pins. Offline every
+  module reports
+  `could-not-check` with `"current": true`, which does not fail the command
+  (Story 36.1 AC7, re-run in Story 36.7).
 - **Offline token counting falls back.** `bmad-toolsmith` `count_tokens.py`
   reports `"method": "fallback"` offline, because `tiktoken` downloads its
   encoding at first use (Story 36.2).
-- **A malformed customization is dropped silently on six upstream skills.**
-  `bmad-prd`, `bmad-architecture`, `bmad-facilitate`, `bmad-ux`,
-  `bmad-product-brief` and `bmad-prfaq` have no `workflow.md`, so a
-  `_bmad/custom/<skill>.toml` that does not parse, or names an undeclared key,
-  is not halted on; the skill falls back to its defaults (Story 36.4).
+- **A malformed customization is not halted on for `bmad-facilitate`.** It has
+  no `workflow.md`, so `render_skill.py` does not guard it: a
+  `_bmad/custom/bmad-facilitate.toml` that does not parse, or names an
+  undeclared key, is not halted on (Story 36.4). Since BMAD v7.2.0 it runs
+  every planning document; upstream removed the other five bind targets that
+  had no `workflow.md`. `resolve_customization.py --check` reports such a file
+  (Story 36.7, Decision P5-13.4).
 - **Not verified: Windows with the network adapter disabled.** The Windows
   offline runs used `UV_OFFLINE=1` and a black-hole proxy instead (Story 36.2).
 - **Not verified: global install scope.** Only the project-scope `uv.toml`
@@ -408,14 +420,16 @@ is not part of the npm package.
 - **Not implemented: a full-clone fallback for `bundle build`.** When a proxy
   refuses a fetch by commit, the build fails with git's error (Story 36.3).
 - **The Skills CLI's dependency versions follow the registry on the build
-  day.** Its ranges (`tar ^7.5.20`, `yaml ^2.8.3`) are resolved at build time,
+  day.** Its ranges (`tar ^7.5.22`, `yaml ^2.9.1`, `nostics ^1.4.0` at
+  `skills@1.10.1`) are resolved at build time,
   so a later build can pick newer patches and change `bundle/manifest.json`; the
   manifest records the exact set (Story 36.3).
 - **Not verified offline: the contract validator's `--render` path.** It
   downloads `jinja2` through uv when online (Story 36.4).
-- **Not verified in a human-driven session: the adoption run.** Story 36.5's two
-  runs were fresh agent sessions executing the pinned skill with scripted user
-  turns; Story 36.7 repeats it at GA in a real session.
+- **Not verified in a human-driven session: the adoption run.** The runs in
+  Stories 36.5 and 36.7 were fresh agent sessions executing the skill with
+  scripted user turns; a human-driven session has not been run and no story
+  owns it yet.
 - **Marker lines inside a fenced code block count as markers.** A
   `<!-- ma-agents:start -->` line quoted in a code fence in your own prose is
   matched by exact line equality (Story 36.5).

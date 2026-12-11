@@ -150,8 +150,14 @@ test('the bmad-method tree on disk hashes to the manifest (recomputed here)', ()
 });
 
 test('the bundled bmad-project-context template is the one 36.5 pinned (independent fetch agrees)', () => {
-  const rel = ['skills', 'bmad-project-context', 'references', 'template.md'];
-  const bundled = fs.readFileSync(path.join(BUNDLE, 'bmad-method', ...rel));
+  // Located in the snapshot, not by a layout literal (Story 36.7 AC3): the pin
+  // holds it at skills/bmad-project-context/, the GA tree at
+  // skills/method/bmad-project-context/. Exactly one copy must exist.
+  const suffix = 'bmad-project-context/references/template.md';
+  const where = /^skills\/(?:[^/]+\/)?bmad-project-context\/references\/template\.md$/;
+  const hits = walkFiles(path.join(BUNDLE, 'bmad-method')).filter((r) => where.test(r));
+  assert.strictEqual(hits.length, 1, `expected exactly one ${suffix} under bmad-method/skills/ (flat or one module folder deep), found: ${hits.join(', ') || 'none'}`);
+  const bundled = fs.readFileSync(path.join(BUNDLE, 'bmad-method', ...hits[0].split('/')));
   // The fixture's blob as git stores it (the working-tree copy may carry CRLF
   // from core.autocrlf; the bundle holds the committed upstream bytes).
   const fixtureRel = 'test/fixtures/instruction-file-coexistence/bmad-project-context-template.md';

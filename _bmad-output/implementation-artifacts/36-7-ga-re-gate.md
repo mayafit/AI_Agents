@@ -1,7 +1,7 @@
 # Story 36.7 — GA Re-Gate: re-run the v7 gate on the BMAD v7 GA tag
 
-Status: backlog
-Blocked on: v7 GA (BMAD v7 GA tag published upstream — external), 36-6
+Status: review
+Blocked on: none (GA `v7.2.0` published; 36-6 done). Verdict STOP 2026-12-11, routed to the PO.
 Wave: 3 (after GA and after 36.6 PASS; its GO is the precondition for Story 39.5 — FR281)
 
 **FR:** FR281 (GA qualification gate), FR280 (target moved deliberately to the GA commit; verdict per commit), FR282 (offline runtime re-proved), FR290 (bind target table re-read at GA), FR302 (`bmadRef` updated; `required_skills` source tied to `bmadRef.core`). **NFR:** NFR2, NFR50, NFR57, NFR58; NFR87 (36.1 AC9's 3.x upgrade run repeated on the GA tag). **Decisions:** P5-11.5 (target commit and GA gate), P5-11.6 (offline Python runtime).
@@ -34,12 +34,12 @@ Expected upstream changes between `e734d3a` and GA, visible on upstream `main` (
 
 ## Tasks / Subtasks
 
-- [ ] T1 Identify GA tag + commit (AC1); delta report (AC2)
-- [ ] T2 `bmadRef` update + `bundle build`; snapshot and gate tests green (AC3)
-- [ ] T3 Re-run 36.1 AC2–AC14 on GA; re-read the bind table (AC4)
-- [ ] T4 Re-run 36.2 build + offline proof (AC5)
-- [ ] T5 Re-run 36.4 / 36.5 tests and the two adopt runs (AC6)
-- [ ] T6 Verdict file with GO-39.5 / STOP (AC7); hand-off
+- [x] T1 Identify GA tag + commit (AC1); delta report (AC2) — PR #198
+- [x] T2 `bmadRef` update + `bundle build`; snapshot and gate tests green (AC3)
+- [ ] T3 Re-run 36.1 AC2–AC14 on GA; re-read the bind table (AC4) — done except AC8's agent activations and AC9 (b), which were not re-run (recorded); needs a PO waiver or a follow-up
+- [x] T4 Re-run 36.2 build + offline proof (AC5)
+- [x] T5 Re-run 36.4 / 36.5 tests and the two adopt runs (AC6)
+- [x] T6 Verdict file with GO-39.5 / STOP (AC7); hand-off
 
 ## Dev Notes
 
@@ -58,4 +58,71 @@ Re-runs of `test/bundle-snapshot.test.js`, `test/release-gate-epic-36.test.js`, 
 
 ## Verification record
 
-GA tag + commit: … ; delta summary: … ; 36.1 re-run (same/changed/broken per AC): … ; 36.2 re-run: … ; 36.4/36.5: … ; verdict (GO-39.5 / STOP): … ; unverified: …
+Full record: `epic-runs/epic-36/36-7-ga-regate.md`.
+
+- **GA tag + commit:** `v7.2.0` = `c978bf8542c3f13f734dc70356266d40514c3a94` (P5-13.1). `v7.2.1` (`5b9138e6`) followed on 2026-12-07 and was not re-targeted.
+- **Delta summary:**
+  - Grouped layout `skills/<module>/<skill>/`.
+  - Five planning skills removed, so 7 of 16 P5-11.4 slots have no target; P5-13.2 gives nine slots on six skills.
+  - Two new setup questions.
+  - New `resolve_customization.py --check`.
+  - `required_skills` sources split into `…/core-tools` and `…/method`.
+- **AC3:**
+  - `bmadRef`: core `c978bf85…`, skillsCli `1.10.1`, tea `v4.10.3`, cis `""` (FALLBACK), extensions unchanged (40.6).
+  - Bundle built: host `--skip-runtime`, win-x64 and linux-x64.
+  - `bundle-snapshot` 19/19, `release-gate-epic-36` 17/17. Tests now read paths from the manifest; nothing was loosened.
+- **36.1 re-run:**
+  - AC2 same (0 `connect()` offline).
+  - AC3 same; AC4 same.
+  - AC5 **changed** (two new pending questions; works with `--module-answers`).
+  - AC6 same.
+  - AC7 **changed** online (`newer-available 7.2.1`); offline same.
+  - AC8 same (script side).
+  - AC9 (a) same; (b) not run.
+  - AC10 same plus `--check`.
+  - AC11 same.
+  - AC12 same (tea re-picked).
+  - AC13 same; AC14 same.
+- **36.2 re-run:**
+  - Wheelhouse set identical.
+  - The CI script `offline-runtime-verify.sh` failed (10) at GA on the new setup questions. Fixed to answer them from their declared defaults, then **PASS** under `--network none`.
+  - Windows host: five scripts exit 0, controls fail as required. Activation 3.0–3.5 s, against 1.0 s at the pin.
+  - v7 install smoke PASS on linux (offline) and Windows; 39.3's 3.x upgrade smoke PASS (36.1 AC9 (b) not re-run, so NFR87 as 36.1 phrased it is not re-proved).
+- **36.4 / 36.5:**
+  - `customize-contract-v7` was 10 red at GA (removed bind targets); recorded and re-asserted per P5-13, now 64/64.
+  - `instruction-file-coexistence` 46/46.
+  - Adopt runs ×2 (Claude Code, Opus 5.5 `claude-opus-5-5`, agent sessions): **`AGENTS.md` and `CLAUDE.md` FAIL in both**. Both marker pairs were removed from `AGENTS.md` (36.5: kept).
+- **Verdict:** **STOP**, routed to the PO for a re-plan, for the PO to confirm. Not about the platform: the AC4 STOP rule is not met, and the offline proofs pass. 39.5 cannot start until:
+  1. Extensions are re-pinned on GA (40.6).
+  2. The P5-13.2 bind ships (40.3).
+  3. The `required_skills` version (L3) is decided.
+  4. The adoption mitigation for both files is delivered. It needs a new story; 37.2 and 39.2 are done.
+  5. The `7.2.1` update message is decided (PO).
+  A control adopt run with the pin's skill also removed the blocks, so the GA skill text is not the cause.
+- **Unverified:**
+  - 36.1 AC8 agent activations and AC9 (b).
+  - The linux warm-cache control.
+  - Windows with the adapter disabled.
+  - A human adopt session.
+  - `v7.2.1`.
+
+## Dev Agent Record
+
+- Agent: Claude Code, Opus 5.5 (`claude-opus-5-5`), 2026-12-11, worktree `AI_Agents-36-7`, branch `feat/36-7-ga-regate`.
+- File list:
+  - `package.json`
+  - `README.md`
+  - `CHANGELOG.md`
+  - `docs/on-prem-runtime.md`
+  - `.github/scripts/offline-runtime-verify.sh`
+  - `lib/v7-install/skills-cli.js` (comment)
+  - `test/bundle-snapshot.test.js`
+  - `test/release-gate-epic-36.test.js`
+  - `test/customize-contract-v7.test.js`
+  - `test/instruction-file-coexistence.test.js`
+  - `test/fixtures/customize-v7/projects/bind-rows-removed-at-ga/**` (moved from `bind-rows/`)
+  - `test/fixtures/customize-v7/projects/neg-malformed-facilitate/**` (moved from `neg-malformed-prd/`)
+  - `_bmad-output/implementation-artifacts/epic-runs/epic-36/36-7-ga-regate.md`
+  - this file
+  - `sprint-status.yaml` (row `36-7-ga-re-gate`)
+- Change log: 2026-12-06 AC1, AC2 and the bind table (PR #198). 2026-12-11 AC3 to AC7, status review.

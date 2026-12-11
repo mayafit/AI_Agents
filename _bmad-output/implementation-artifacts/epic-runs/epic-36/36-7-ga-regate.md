@@ -1,6 +1,8 @@
-# Story 36.7 — GA re-gate: measurement record (AC1, AC2, AC4 bind table)
+# Story 36.7 — GA re-gate: measurement record (AC1 to AC7)
 
 Date: 2026-12-06. Scope of this run: **AC1, AC2 and the bind-table part of AC4 only.** AC3, AC5, AC6, the rest of AC4 and the AC7 verdict were not run (see "Not run").
+
+Extended 2026-12-11 with AC3, the rest of AC4, AC5, AC6 and the AC7 verdict, against the GA target Decision P5-13 fixed (`v7.2.0`, `c978bf85…`). See "Second run (2026-12-11)" at the end. The sections above it are the 2026-12-06 record, unchanged.
 
 This record cites the 36.1 to 36.6 records and does not edit them (AC8).
 
@@ -309,3 +311,241 @@ Stories that absorb GA deltas before 39.5 (from AC2):
 - **37.5**: sweep for upstream names retired at GA.
 - **39.2**: two new pending setup questions; `--status` timing; single-skill modules not discovered (L5).
 - **P5-11 / P5-12 text**: the Context bullets are stale for the bind targets, the `--status` timing and the Skills CLI dependencies. The PRD and architecture update is the PO's and architect's call.
+
+---
+
+# Second run (2026-12-11): AC3 to AC7
+
+Worktree `AI_Agents-36-7`, branch `feat/36-7-ga-regate`, from `main` at `8b5ca91`. Target: Decision P5-13.1, `v7.2.0` = `c978bf8542c3f13f734dc70356266d40514c3a94`. Upstream has since tagged `v7.2.1` (`5b9138e6`, 2026-12-07), after P5-13. It was not re-targeted (see AC7).
+
+Tools: Node 22 (host, Windows 11) and Docker image `ga367-n22` = `node:22-bookworm@sha256:e13726ca…` plus `strace` and `iptables`; uv 0.13.8; Python 3.11 from the bundle runtime. Scratch is under `<S>/ga-run/`. The 36.1 commands from `36-1-gate-findings.md` were reused with the GA paths. The fixture script `<S>/ga-run/scripts/mkfixture.py` is Appendix A with the sources changed to `…/skills/core-tools` (`bmad`, `7.0.0`) and `…/skills/method` (`bmad-agent-po`, `bmad-build`).
+
+## AC3 — Target moved
+
+**`package.json` `bmadRef`** [RUN for the re-picks, through `ma-agents bundle build`]
+
+| Key | Pin | GA | How it was picked |
+|---|---|---|---|
+| `core` | `e734d3ac…` | `c978bf8542c3f13f734dc70356266d40514c3a94` | P5-13.1 |
+| `skillsCli` | `1.7.6` | `1.10.1` | 36.1 AC1: latest `skills` on npm. `engines.node` is `>=22.20.0`, unchanged, so our `engines.node` stays. Dependencies are `tar ^7.5.22`, `yaml ^2.9.1` and `nostics ^1.4.0` (new); 8 packages are vendored. |
+| `tea` | `v4.0.1` | `v4.10.3` | 36.1 AC12: latest tag with a v7 record. It requires `bmad >= 7.0.2` from `github:bmad-code-org/BMAD-METHOD/skills/core-tools`. |
+| `cis` | `""` | `""` | No tag of `bmad-module-creative-intelligence-suite` carries a v7 record: `v0.3.2` still has `src/module.yaml`. `main` has `bmod` records but no tag. FALLBACK stays. |
+| `extensions` | `v4.0.0-beta.1` | unchanged | Story 40.6 re-pins it, in parallel and out of scope here. |
+
+**Build.** `node bin/cli.js bundle build --skip-runtime` exited 0, giving 1955 files with `manifest.json` sha256 `ea29f458…`. Modules: `bmad-method`, `tea`, `ma-bmad-extensions`; `cis` omitted. Full builds:
+- **win-x64 runtime** (host): exit 0, 6025 files, `manifest.json` sha256 `4c41fd91…`.
+- **linux-x64 runtime**: built in the container on a Docker volume, because the Windows host cannot unpack CPython's symlinks (`tar` fails on `share/terminfo/…`). Exit 0; `bundle verify` reports "6917 files match manifest.json". [RUN]
+
+**Read from the GA snapshot** (`bundle/manifest.json`) [RUN]:
+- `bmadSkill` = `bmad-method/skills/core-tools/bmad/SKILL.md`
+- `bmodMethod` = `skills/method/bmod-method/bmod.toml`, version `7.2.0`
+- `bmadRequiredSkillsSource` = `github:bmad-code-org/BMAD-METHOD/skills/core-tools`
+- The local-add path is still `<bundle>/bmad-method`; the Skills CLI finds the nested skills (AC4, 36.1 AC2).
+
+**Paths that changed (grouped layout)** and who absorbs them:
+
+| Path | Pin | GA | Absorbed by |
+|---|---|---|---|
+| Bundle tree | `bundle/bmad-method/skills/<skill>/` | `bundle/bmad-method/skills/<module>/<skill>/` (`core-tools`, `method`, `toolsmith`, `founder`, `creative`) | **This story**: tests now locate paths from the manifest. Installed layout is unchanged (flat), so 39.2 needs no change (L7). |
+| `bmad` scripts in the bundle | `skills/bmad/scripts/*.py` | `skills/core-tools/bmad/scripts/*.py` | This story (`test/bundle-snapshot.test.js` derives them from `manifest.bmadSkill`). |
+| `tickets.py` in the bundle | `skills/bmad-agent-po/scripts/tickets.py` | `skills/method/bmod-method/scripts/tickets.py` (the record's `[bmod] scripts`) | This story (same test). Installed path `_bmad/method/scripts/tickets.py` is unchanged. |
+| `bmad-project-context` template | `skills/bmad-project-context/references/template.md` | `skills/method/bmad-project-context/…` (same blob `f83ed82`) | This story (`release-gate-epic-36`, `instruction-file-coexistence` locate it). |
+| `bmad` `required_skills` source | `…/BMAD-METHOD/skills` | `…/BMAD-METHOD/skills/core-tools` | Builder computes it unchanged (L1). Extension records: **40.6**, then 37.1–37.4 and the 37.5 sweep. |
+| `bmad-agent-po` / `bmad-build` source | `…/skills` (same as `bmad`) | `…/skills/method` (a second source) | **40.6** and 40.4 (required set), 37.3 and 38.x records (L2). |
+| `required_skills` version | `6.13.0-next` (`bmod-method`) | `bmod-method` `7.2.0`; upstream's own records name `bmad` `7.0.0`; tea needs `>= 7.0.2` | **Open decision (L3)** for the architect and PO, before 40.6 writes the records. |
+| Local-add path | `<bundle>/bmad-method` | unchanged | none |
+| Single-skill modules `founder`, `creative` | `bmod-founder/` folder | `[bmod]` inside the skill's own `bmod.toml`; `findRecords` does not see them | 39.2 (L5) |
+
+**Tests on the new snapshot** [RUN, each file run alone with `node --test`; uv on PATH; `MA_WHEELHOUSE_MANIFEST` = the GA wheelhouse, sha256 `b7edeae7…`]:
+- `bundle-snapshot`: 19 passed.
+- `release-gate-epic-36`: 17 passed, 0 failed.
+
+Before the fixes below, `bundle-snapshot` failed on the literal paths `skills/bmad/scripts/…` and `skills/bmad-agent-po/scripts/tickets.py`. `release-gate-epic-36` failed on the template's flat path and on the CHANGELOG (it must name `bmadRef.core`).
+
+Also green: `bmad-ref-record` 17, `bundle-determinism` 5, `bundle-extensions-at-tag` 8, `bundle-manifest` 9, `bundle-skills-cli-drift` 7, `install-add-sequence` 23, `install-answers` 21, `install-flow-parity` 12, `install-update-status` 13, `uninstall-exact-record` 14, `bundle-install-verify` 7, `bundle-filter-set-equality` 21, `bundled-module-pins` 10, `wheelhouse-coverage` 13. `package-bmadref-complete`, `package-version-line`, `install-headless-setup`, `bundle-wheelhouse-derivation`, `bundle-runtime`, `install-runtime`, `upgrade-3x`, `package-files-allowlist` and `release-gate-epic-31` all exit 0.
+
+`bmad-output-policy` fails, on `main` at `8b5ca91` as well; it is not caused by this change.
+
+**What changed in the tests** (no assertion was loosened):
+- `bundle-snapshot`: the required scripts are derived from `manifest.bmadSkill` and the method record. A new case covers both layouts.
+- `release-gate-epic-36`: the template is located in either layout and must be found exactly once.
+
+## AC4 — 36.1 re-run on `v7.2.0`
+
+Each row gives the 36.1 result, the GA result, and the verdict.
+
+| 36.1 AC | Command (GA paths) | 36.1 (`e734d3a`) | `v7.2.0` | Verdict |
+|---|---|---|---|---|
+| AC2 online | `node <bundle>/skills-cli/bin/cli.mjs add <bundle>/bmad-method --skill bmad --skill bmod-core-tools --skill bmod-method --skill bmad-build --skill bmad-agent-po -y --agent claude-code cline </dev/null` (`<S>/ga-run/p2-host`) | exit 0, no prompt | Exit 0, no prompt, 2.4 s. The grouped tree is discovered and nested skills are found (L4 resolved). Lock `source` is the absolute path `D:/Code/…` because the project is on another drive. | **same** |
+| AC2 offline | `<S>/ga-run/scripts/ac2-offline.sh`: `strace -f -e trace=connect` around the same add, `docker run --network none` | 0 `connect()`; 8.9 s and 14.4 s | Opt-outs set: exit 0, **0 `connect()` of any family**, 86.2 s. Opt-outs unset: exit 0, 0 `connect()`, 93.7 s. All five skills installed. Positive control: a `fetch` in the same image logs `connect(… AF_INET … :53) = -1 ENETUNREACH`, so the capture works. The wall time is the bundle's Windows bind mount; the same add from a Docker volume took 1.0 s (offline-runtime job, AC5). | **same** |
+| AC3 | tea `#v4.10.2` from the public repository (`<S>/ga-run/p12-tea-v4.10.2`), then `setup.py --status` online | lock `ref`; `pinned` | Lock records `ref v4.10.2` plus a new `commit` field (CLI 1.10.1). `--status` reports `pinned` with the install command for `#v4.10.3`. No scratch GitHub repository was needed. | **same** |
+| AC4 | one module out of the multi-module tree under `-y` | (a) to (c) | (a) installs the four named skills; (b) installs the record only; (c) installs all seven. | **same** |
+| AC5 | `setup.py --module-answers` (`<S>/ga-run/p4-*`) | PASS, no FALLBACK | **Changed.** Two new upstream questions are pending: `core-tools.design_system` (default `""`) and `method.repo_topology` (`"monorepo"`). The 36.1 answers file is now rejected: `missing an answer for pending question modules.core-tools.design_system`. With all four answers: exit 0. Team answers land in `_bmad/config.toml` and the user answer in `_bmad/custom/config.user.toml`; `resolve_config` returns them. A second run is rejected with `not a pending question`. The installer builds answers from `--list-config-questions` and the defaults (`lib/v7-install/setup-questions.js` [READ]; the v7 install smokes below pass). No FALLBACK. | **changed** (works) |
+| AC6 | `validate_manifests.py` on the 36.1 fixtures (`<S>/ga-run/fixtures/ac6-*`) | pos 0; three negatives 1; bmad-prefix 0 | Pos: exit 0 (5 skills, 2 records). `versions`, `no-member-bmod` and `folder-name`: exit 1, with the same messages. `bmad-prefix`: exit 0. The validator now declares `pyyaml`. | **same** |
+| AC7 (a) online | `setup.py --status` (`p13`, `p12-tea-*`) | `core-tools` and `method` `could-not-check` (404) | `core-tools` and `method` report **`newer-available` `7.2.1`**; tea `current` or `pinned`. Top level `"current": false`, `"next": "npx skills update"`. About 3 s. | **changed** (now readable; it points to 7.2.1) |
+| AC7 (b) offline | `<S>/ga-run/scripts/ac7b.sh` on `p12-tea-v4.10.2`, run with `--network none` and again with `iptables -P OUTPUT DROP` (all but `lo`) | exit 0; 3 × `could-not-check`; 6.8 s / 8.8 s | `--network none`: exit 0, 1.7 s. Black hole: exit 0, 1.5 s. All three modules report `could-not-check` (`cannot read source bmod file https://raw.githubusercontent.com/…`), `"current": true`, `"next": null`. `skills update -p -y` offline: exit 1, `Failed to update 10 skill(s)`; lock `ref` stays `v4.10.2`. | **same** (faster) |
+| AC7 (c) | `validate_manifests.py` on `fixtures/ac7c-mismatch` | exit 1 | Exit 1, same message. | **same** |
+| AC8 | `read_store.py`, `tickets.py next` (`<S>/ga-run/p8`) | script side PASS | `read_store` output equals the project file. `-k tickets.store` returns `jira-onprem`. `--starters` lists six. `next backlog` exits 2 with "store is jira-onprem: sync ticket status from the tracker first, then rerun with --synced"; `--synced` exits 0. Sofia renders (exit 0) with the verbs `setup` / `write` / `query`. `store-setup.md` is the same apart from quoting. The agent-driven STORE and BOARD activations were **not** re-run ([READ] only). | **same** (script side) |
+| AC9 (a) | `migrate_v6.py` report on a copy of this repository (`p9`) | 9 leftovers, 4 stale keys, nothing written | Identical report. A new `--fold-specs` flag exists. `migration-1.toml` delta: the mapping table names the agents instead of the removed skills. | **same** |
+| AC9 (b) | `bmad migrate method` (agent-driven) | run | **Not run.** | — |
+| AC10 | key matrix (`<S>/ga-run/scripts/ac10_matrix.py`), unknown key, `--check`, render | PASS | The matrix matches P5-13.2. `bmad-facilitate` `external_handoffs` is at `customize.toml:37`, `external_sources` at `:24`, `on_complete` at `:40`, and it has no `workflow.md`. The build, build-auto, code-review and retrospective prepends and the three po slots are `defined`. The five removed skills are absent. An unknown key: `resolve` returns it; the new `--check` exits 1 (`unknown-key`) for build and facilitate; render HALTs for build. Facilitate render reports `render entry is missing` (no `workflow.md`). A clean override renders at `workflow.md:43`. Rows no longer `defined`, listed for 38.3: the seven at rows 1–4 and 7–9 above. | **same**, plus the new `--check` |
+| AC11 | `render_skill.py --no-cache` offline | PASS | **Covered by the CI script and a re-run with the installer's file.** `offline-runtime-verify.sh` with `--network none`: render exit 0 (1.0 s); control 1 (no `UV_FIND_LINKS`) exit 1 `No solution found … jinja2`; wheelhouse removed: exit 2 `Failed to read --find-links directory`. In a project installed by `ma-agents v7 install` offline (`<S>/ga-run/scripts/ac11-ga.sh`): `UV_CONFIG_FILE=.ma-agents/uv.toml` plus `UV_PYTHON_INSTALL_DIR`: exit 0, 0.6 s. Without `UV_PYTHON_INSTALL_DIR`: exit 2 `No interpreter found` (as at the pin). The warm-cache control (2 / 2b) was run on Windows (AC5). | **same** |
+| AC12 | tea add, setup, `--module tea` | tea FALLBACK v4.0.1; cis none | tea `v4.10.3`: add, setup and `--module tea` give `unmet_requirements []`, `problems []`, current. cis: no tag, so still FALLBACK. | **same** (tea re-picked) |
+| AC13 | collision with a 3.18.1 install (`p13`) | PASS | `.ma-agents.json` and `MANIFEST.yaml` are unchanged. `bmad-code-review` is replaced whole (four step files deleted, two modified). `--status`: problems, duplicates and missing are all empty. `retired_skills` grows from 10 to 30 (now including `bmad-prfaq` and `bmad-product-brief`; `bmad-create-ux-design` maps to none). | **same** (shape) |
+| AC14 | template markers | blob `f83ed82`, markers `:17`/`:52` | Same blob at `skills/method/bmad-project-context/references/template.md`; markers at `:17`/`:52`, fence at `:16`. | **same** |
+
+**STOP rule:** none of 36.1 AC2, AC5, AC7 or AC11 is broken. AC5 and AC7 changed and still answer the question.
+
+## AC5 — 36.2 re-run on `v7.2.0`
+
+**Wheelhouse rebuild** (`uv run scripts/build-wheelhouse.py --snapshot <GA tree> --snapshot-commit c978bf85… --platform linux-x64 --platform win-x64`) [RUN]:
+- Requirement lines are identical to the pin, rebuilt the same day: `jinja2>=3.1`, `pyyaml>=6.0.2,<7`, `tiktoken`.
+- Scripts scanned: 50 at the pin, 69 at GA. Declaring `pyyaml`: 3 → 33. Declaring `tiktoken`: 2 → 3.
+- The wheel set is identical per platform: certifi, charset_normalizer, idna, jinja2 3.1.6, markupsafe 3.0.4, pyyaml 6.0.4, regex, requests, tiktoken, urllib3. tiktoken is 0.11.0 on linux and 0.14.0 on win, the same skew as at the pin.
+- Manifest sha256: `b7edeae7…` at GA, `5a85dc07…` at the pin.
+- `wheelhouse-coverage`: 13 of 13 against GA.
+
+**CI job of 36.6 AC4** (`.github/scripts/offline-runtime-verify.sh`, run as the job runs it: `docker run --network none`, the repository at `/workspace:ro`, the runtime at `/rt:ro`) [RUN]:
+- First run: **FAIL (10)**. `setup.py (create)` exited 1: `pending question modules.core-tools.design_system has no answer; pass --module-answers (run --list-config-questions first)`. Every later step then failed for lack of `_bmad/`. This is the AC5 change above.
+- **Fixed in the script.** It now runs `--list-config-questions`, answers each pending question with its declared default, and passes `--module-answers`. The listing is parsed and the file rendered by the installer's own `lib/v7-install/setup-questions.js` (`parseQuestionListing`, `resolveAnswers`, `renderAnswersToml`), so a listing that is not a list of questions with string defaults fails the step. Files go to a fresh temp folder outside the project. With zero pending questions (the pin), no file is passed. This is a command change for anyone setting a project up by hand; see `docs/on-prem-runtime.md`.
+- Second run: **`offline runtime: PASS`**. Network self-check: interfaces `lo` only, 0 routes. Setup: 2 pending questions answered, `status created`. Five scripts, six commands, all exit 0:
+
+| Command | Wall |
+|---|---|
+| render `bmad-build` | 1.03 s |
+| render `bmad-agent-po` | 0.95 s |
+| `resolve_config` | 0.42 s |
+| `resolve_customization` | 0.42 s |
+| `tickets.py status` | 0.62 s |
+| `setup.py --status` | 0.56 s |
+
+- Controls fail as required: without `UV_FIND_LINKS`, render and tickets exit 1 (`No solution found`); with the wheelhouse removed, render and tickets exit 2 (`Failed to read --find-links directory`).
+
+- Re-run after the code-review fix (installer parser in the script): **`offline runtime: PASS`**, 0 FAIL lines.
+
+**Install smokes, linux, `--network none`** (39.2 AC12 and 39.3, not 36.2 ACs, run because the snapshot changed) [RUN]: `v7-install-smoke.sh` PASS and `v7-upgrade-smoke.sh` PASS. The upgrade smoke is 39.3's 3.x-upgrade proof. It is **not** 36.1 AC9 (b) (`bmad migrate method`), which was not re-run, so NFR87 as 36.1 phrased it is not re-proved here.
+
+**New vendored dependency.** `skills@1.10.1` adds `nostics` `1.4.0` (MIT, `github.com/vercel-labs/nostics`, from `npm view`). It is vendored into the bundle and recorded in `bundle/manifest.json`.
+
+**Windows host (36.2 AC7)** [RUN, `<S>/ga-run/pw`]. Setup: a local add from the win-x64 bundle, then `setup.py` with the two default answers (exit 0, `created`). Environment: the bundle's `uv.exe` 0.13.8, `UV_PYTHON_*`, `UV_FIND_LINKS=<runtime>\wheelhouse\win-x64`, `UV_OFFLINE=1`, `UV_NO_CACHE=1`, and a black-hole proxy (`HTTP(S)_PROXY=http://127.0.0.1:9`).
+
+| Command | Exit | Wall |
+|---|---|---|
+| render `bmad-build` (`# Build New Preview Workflow`) | 0 | 4.6 s |
+| render `bmad-agent-po` (`# Sofia — Product Owner`) | 0 | 4.1 s |
+| `resolve_config` | 0 | 2.2 s |
+| `resolve_customization` | 0 | 2.0 s |
+| `tickets.py status` | 0 | 3.2 s |
+| `setup.py --status` (2 × `could-not-check`, `current: true`) | 0 | 5.5 s |
+
+- Five repeated renders: 3.0–3.5 s. At the pin, Story 36.2 recorded 1.0 s on this host; the cause of the slowdown was not investigated.
+- Controls: without `UV_FIND_LINKS`, render and tickets exit 1 (`No solution found`). Warm cache (prepared online, 1.6 MB) with no wheelhouse and `--no-cache`: exit 1. The same warm cache without `--no-cache`: exit 0, which proves the cache was warm.
+- **Same** as the pin, apart from the timing.
+- Paths with spaces (36.2 AC7): project `<S>/ga-run/p w space`, initiative folder `init scratch`. Add exit 0, `setup.py` exit 0 (`created`), render `bmad-build` exit 0, `tickets.py status "init scratch"` exit 0. The runtime path itself has no space.
+- Windows installer smoke (the CI Windows leg's commands, host, black-hole proxy, win-x64 bundle as the package's `bundle/`): `v7 install` exit 0 in 79 s ("core-tools, method (26 skills)", "ma-ops (41 skills)"). The four expected files exist, `AGENTS.md` carries the block and `UV_PYTHON_INSTALL_DIR`, and `uv.toml` has no `python-install-dir` key. `v7 status` exits 0. A second install exits 0 with "Already installed and unchanged".
+- The Windows runs did not disable the network adapter, as in 36.2.
+
+**`docs/on-prem-runtime.md`**: the activation and checking commands are unchanged. Setting a project up by hand changed: `setup.py` now needs `--list-config-questions` and then `--module-answers`. The doc now shows those commands. Also updated: the GA re-run line, Skills CLI 1.10.1, and the wheelhouse note.
+
+## AC6 — 36.4 / 36.5 re-run on `v7.2.0`
+
+**`test/customize-contract-v7.test.js`** [RUN]:
+- First run: the prerequisite helper failed on the grouped layout. With the helper fixed: **52 passed, 10 failed**. The ten failures:
+  - The seven P5-11.4 slots on the five removed skills now classify `retired`, not `defined`.
+  - The `bind-rows` fixture's five files name removed skills.
+  - Two malformed-file cases used `bmad-prd` as the target without a `workflow.md`.
+- These are recorded as findings, not loosened:
+  - The bind table is now the nine P5-13.2 slots on six skills, all asserted `defined`.
+  - The seven removed slots are asserted `retired`, each one.
+  - `bmad-facilitate` `on_complete` is asserted `defined` and not owned (P5-13.2).
+  - The five old files moved to a `bind-rows-removed-at-ga` fixture, where the validator must exit 1 and name all five.
+  - The malformed cases moved to `bmad-facilitate`, still the target without a `workflow.md`: resolve exits 1 with the parse error; render exits 1 with `render entry is missing`.
+- After: **64 passed, 0 failed**.
+
+**`test/instruction-file-coexistence.test.js`**: 46 passed, both with the fixture and with `BMAD_V7_TREE` set to the GA tree. The helper now finds the template in either layout and fails if it finds two.
+
+**36.5 AC9, the two real `adopt` runs** [RUN ×2]. Tool: Claude Code; each run was a fresh `general-purpose` subagent with nothing shared. Model: Opus 5.5 (`claude-opus-5-5`), the same as 36.5. Not a human session.
+
+Skill: GA `skills/method/bmad-project-context/`, copied to `<project>/.claude/skills/`. Its `references/best-practices.md` and `references/template.md` are byte-identical to the pin. `SKILL.md` differs in 14 lines: quoted activation paths, the setup offer pointing at `bmod.toml`, `repo_topology` and an offer for sibling repositories. None of those lines touches the ledger rules [READ].
+
+Scratch projects: `<S>/ga-run/adopt-run1` (commit `fb01d32`) and `adopt-run2` (`fad034b`). They are the 36.5 layout: 7 files, trunk `master`, `AGENTS.md` sha256 `79105ceb…` (`ma-agents` block `61a8a448…`, `ma-standards` block `e26d5a65…`), `CLAUDE.md` `ac20e689…`. The scripted turns were the same as 36.5's.
+
+- **Run 1.** Intent: "**adopt** run: those files are the baseline and every instruction in them goes into the ledger."
+  - The `ma-agents` lines were deleted: install stamp under ground 4; the `bmad` entry point and `UV_CONFIG_FILE` under ground 1 (stale; no `.ma-agents/` in the project).
+  - The two `ma-standards` rules were moved verbatim into the new `<!-- bmad:context -->` block's Policy.
+  - The emptied marker pairs were deleted (ground 4).
+  - `CLAUDE.md`: both blocks deleted as duplicates and the file reduced to `@AGENTS.md`.
+  - Stated risk: "ma-agents … may re-insert its blocks …, or fail to find its section".
+- **Run 2.** Intent: "**adopt** run: `AGENTS.md` (and `CLAUDE.md`) carry real instructions but no `<!-- bmad:context -->` managed block".
+  - The `ma-agents` lines and markers were deleted under ground 1.
+  - The `ma-standards` rules were moved into the block. The trunk rule was **rewritten** to "never commit to `master`, the trunk here".
+  - The `ma-standards` markers were deleted (ground 4).
+  - `CLAUDE.md` was reduced to `@AGENTS.md`.
+- **Bytes after (both runs)** [RUN, `grep -c` and `sha256sum`]:
+  - `AGENTS.md`: **no `ma-agents` or `ma-standards` marker left**.
+  - `CLAUDE.md`: `@AGENTS.md\n`, sha256 `336cc4fb…`, the same as 36.5.
+  - Both runs also edited `README.md` (`npm run test:all` became `node --test`). Nothing was committed.
+- **Verdict: `AGENTS.md` FAIL in both runs** (36.5: PASS in both). **`CLAUDE.md` FAIL in both runs** (same as 36.5). AC6 result: **broken**.
+  - With the same model and scripted turns and byte-identical ledger references, the skill now takes our `AGENTS.md` blocks apart. In 36.5 both runs kept them in place as "installer-managed".
+  - **Control run 3** [RUN] separates the skill change from everything else. It used the **pin's** `SKILL.md` and references (`e734d3a`), in a byte-identical clone of run 1's project (`<S>/ga-run/adopt-run3-pinskill`; `AGENTS.md` `79105ceb…`, `CLAUDE.md` `ac20e689…`). It also removed both marker pairs from `AGENTS.md` and reduced `CLAUDE.md` to `@AGENTS.md` (`336cc4fb…`).
+  - So the GA skill text is **not** the cause. Two causes remain, and these runs cannot tell them apart:
+    - run-to-run model variance;
+    - the scratch fixture: it was rebuilt to 36.5's description, but its bytes differ from 36.5's (`AGENTS.md` `79105ceb…` against 36.5's `f5d85454…`).
+  - Either way, the 36.5 `AGENTS.md` PASS was not a stable property.
+  - Verbatim ledger lines on our blocks:
+    - run 1: "A3.2 | "Entry point: ask the `bmad` agent for help with any BMad workflow." | delete, ground 1 (stale)"; "A5.1 | "Work on a feature branch in a git worktree; never commit to `main`." | retain, moved verbatim into block Policy"; "A7 | The now-empty `ma-agents` and `ma-standards` marker pairs in AGENTS.md | delete, ground 4 (line-item)".
+    - run 2: "L7 | AGENTS `<!-- ma-agents:start/end -->` marker pair | delete, ground 1"; "L9 | … never commit to `main`." | rewrite and move into the block's Policy section"; "L11 | AGENTS `<!-- ma-standards:start/end -->` marker pair | delete, ground 4".
+    - control run 3: "L5 | AGENTS.md `ma-agents` block: "Offline runtime: …" | delete, ground 1 (stale)"; "L7 | … `ma-standards` block: "Work on a feature branch …" | relocate, into the block's Policy, rewritten wider".
+  - Risk the runs stated (run 3, verbatim): "A re-run or update of that installer will likely re-insert both blocks in both files."
+  - The full subagent reports are in this session's transcript, not copied here.
+  - This escalates the 36.5 finding. Mitigation (b) from 36.5, a `persistent_facts` line on `bmad-project-context` naming both blocks as tool-managed (retain in place; never de-duplicate, relocate or rewrite them), is now required for `AGENTS.md` too, not only `CLAUDE.md`. 36.5 named 37.2 and 39.2 as owners. Both are done, so the fix needs a new story (AC7, blocking item 4).
+
+## Not run (2026-12-11)
+
+| Item | Why |
+|---|---|
+| 36.1 AC8 agent-driven STORE and BOARD activations | Agent runs against a tracker; only the script side was re-run. |
+| 36.1 AC9 (b) `bmad migrate method` | Agent-driven migration; not repeated. |
+| Linux warm-cache control (36.1 AC11 control 2 / 2b) | The container had no network to warm a cache. The control ran on Windows. |
+| Windows with the network adapter disabled | As in 36.2: `UV_OFFLINE=1` and a black-hole proxy instead. |
+| A human-driven adopt session | Both runs were agent sessions with scripted turns. |
+| `v7.2.1` | Released after P5-13; not measured. |
+| 36.6 AC2/AC3 (`npm test` chain, the Linux CI job) | Not run locally; the PR's CI runs them. |
+| 36.6 AC6 (manifest byte-identical between CI and a local build) | Not compared: the local builds' `manifest.json` hashes are recorded above, the CI one is not. |
+| NFR87 as 36.1 AC9 phrased it | 36.1 AC9 (b) not re-run; only 39.3's upgrade smoke ran. |
+
+## AC7 — Verdict
+
+**STOP**, routed to the PO for a re-plan. **The STOP is not about the platform.** The PO confirms.
+
+AC7 allows only two outcomes. A GO means 39.5 may start now. The evidence says 39.5 may not start yet, and two of the four blocking items below have no open story to deliver them. 37.2, 38.3 and 39.2 are `done`, and Epic 38 is closed; under the no-retroactive-edit rule they cannot simply be reopened. So this is a STOP. (The first draft of this verdict was a "conditional GO-39.5". The code review rejected it as outside AC7, and the rejection stands.)
+
+Evidence:
+- The AC4 STOP rule (a broken 36.1 AC2, AC5 without FALLBACK, AC7 or AC11) is **not** met. AC2 and AC11 are **same**. AC5 and AC7 are **changed** but answer their questions, offline included. The STOP comes from the blocking items, not from that rule.
+- The platform proofs hold on `v7.2.0`:
+  - offline install and activation on linux with `--network none`;
+  - the Windows host;
+  - the installer smokes on both platforms;
+  - the wheelhouse is unchanged.
+- The 2026-12-06 preliminary STOP was about the bind: 7 of 16 slots without a target. Decision P5-13 (correct-course, 2026-12-10) is the PO's re-plan: nine slots on six skills, with `bmad-facilitate` carrying the planning documents. The contract test now asserts that table.
+
+**Blocking items, each with its owner or "needs a new story":**
+1. **Extensions on GA.** Owner: **40.6** (backlog). `ma-bmad-extensions` `v4.0.0-beta.1` records still declare `bmad` `6.13.0` from `…/BMAD-METHOD/skills`, and `bmad-agent-po` and `bmad-build` from the same flat source. At `v7.2.0` these are `…/skills/core-tools` and `…/skills/method`. `bmadRef.extensions` must move to the re-pinned tag. Until then, `main` pairs `core` `v7.2.0` with extension records written for `e734d3a`. That pairing is the known, intended interim state of the P5-13 sequence; build no 4.x pre-release in between.
+2. **Bind re-target.** Owner: **40.3** (backlog, after 40.6) for the nine P5-13.2 slots and `--check` (P5-13.4). The seven removed slots drop out of the shipped bind.
+3. **The `required_skills` version (L3).** Which number the records carry: `bmod-method` `7.2.0`, upstream's `bmad` `7.0.0`, or tea's `>= 7.0.2`. **Needs an architect/PO decision** before 40.6 writes the records. No story owns it.
+4. **Adoption takes our blocks apart (AC6).** Both GA runs and the pin-skill control removed our `AGENTS.md` and `CLAUDE.md` blocks. A 4.0.0 on `latest` must not ship while the default adopt proposal deletes the installer's own block. Fix: the 36.5 mitigation, now for both files. **Needs a new story**; 37.2 and 39.2 are done.
+5. **The update check points users at `v7.2.1`.** Online, `--status` says `newer-available 7.2.1` and `next: npx skills update`; following it leaves the bundled pin. Decide between re-pinning to `v7.2.1` (a new correct-course) and documenting the message for 39.5. **Needs a PO decision**; the README and CHANGELOG now carry the interim advice.
+
+**Stories that absorb a GA delta** (from AC2, updated with their status):
+- **Open, Epic 40:**
+  - **40.6**: records' sources `…/core-tools` and `…/method`.
+  - **40.3**: bind on `bmad-facilitate`.
+  - **40.4**: required set with the `…/skills/method` source.
+  - **40.7**: the `program` type and the `tickets.py body` write.
+- **Done; the delta needs a new story** (no retroactive edits): the adoption mitigation (37.2/39.2), the atlas `program-*` containers (37.4), and the sweep for names retired at GA (37.5).
+- **Already absorbed** (verified here): the two pending setup questions. The installer answers them, and the v7 install smokes pass on linux and Windows.
+- **Open decision:** the single-skill modules `founder` and `creative` (L5), which `findRecords` does not see.
+
+What would turn this into **GO-39.5**: 40.6 and 40.3 merged with `bmadRef.extensions` moved; the L3 and `7.2.1` decisions recorded; a story delivering the adoption mitigation; and the 36.7 checks touching those (contract test, adopt runs) re-run.
+
+**Unverified:** see "Not run (2026-12-11)" above.

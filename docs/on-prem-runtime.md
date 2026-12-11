@@ -12,11 +12,28 @@ uv run --no-cache "{project-root}/_bmad/scripts/render_skill.py" --project-root 
 
 Everything below was recorded on 2026-11-14 against BMAD-METHOD `e734d3ac3c0f4ea31cc2c2bbbe79e86e54f2cae6` (the initial `bmadRef.core`) with uv 0.13.8, in a `node:22-bookworm` container started with `--network none` and on a Windows 11 host (Story 36.2).
 
+It was re-run on 2026-12-11 against BMAD-METHOD `v7.2.0`, commit `c978bf8542c3f13f734dc70356266d40514c3a94` (Story 36.7). The activation and checking commands below, and their expected output, stayed the same. The source tree moved: the skills now sit in `skills/<module>/<skill>/`, but they install side by side as before.
+
+One step changed, for a project set up by hand (`ma-agents v7 install` does it for you). At `v7.2.0`, `setup.py` asks two questions of its own: `core-tools.design_system` (default `""`) and `method.repo_topology` (default `"monorepo"`). It refuses to create the project while either is unanswered. List the questions, write the answers, then pass them:
+
+```bash
+SETUP=".claude/skills/bmad/scripts/setup.py --project-root $PWD --skill $PWD/.claude/skills/bmad --root $PWD/.claude/skills"
+uv run --no-cache $SETUP --list-config-questions     # a JSON list of {module, key, prompt, default, scope}
+cat > /tmp/answers.toml <<'EOF'
+[modules."core-tools"]
+"design_system" = ""
+
+[modules."method"]
+"repo_topology" = "monorepo"
+EOF
+uv run --no-cache $SETUP --module-answers /tmp/answers.toml
+```
+
 ## Prerequisites
 
 | Install | You need |
 |---|---|
-| Offline (air-gapped, from the ma-agents 4.x package) | Node.js ≥ 22.20 and npm (the bundled Skills CLI 1.7.6 declares `engines.node >=22.20.0` and fails on Node 20). Git. uv, Python 3.11 and the wheelhouse come from the bundle. |
+| Offline (air-gapped, from the ma-agents 4.x package) | Node.js ≥ 22.20 and npm (the bundled Skills CLI 1.10.1 declares `engines.node >=22.20.0` and fails on Node 20). Git. uv, Python 3.11 and the wheelhouse come from the bundle. |
 | Online | Node.js ≥ 22.20, npm, Git, uv, Python ≥ 3.11 (uv can download a managed Python on first use). |
 
 ## Runtime folder
@@ -47,7 +64,7 @@ UV_PYTHON_INSTALL_DIR=<runtime>/python uv python install 3.11 --no-bin --no-regi
 
 `--no-bin` keeps uv from adding `python3.11` to `~/.local/bin`, and `--no-registry` keeps it from registering the interpreter in the Windows registry (`HKCU\Software\Python\Astral`).
 
-Wheelhouse at `e734d3a`: the scripts declare `jinja2>=3.1` (`render_skill.py`), `pyyaml>=6.0.2,<7` (`tickets.py`, `scan_legacy_module.py`) and `tiktoken` (`count_tokens.py`, `prepass.py` in `bmad-toolsmith`). Resolved for CPython 3.11 they give `jinja2`, `markupsafe` (platform wheels), `pyyaml` (platform wheels), `tiktoken`, `regex`, `requests`, `charset-normalizer`, `certifi`, `idna` and `urllib3`.
+Wheelhouse at `e734d3a`: the scripts declare `jinja2>=3.1` (`render_skill.py`), `pyyaml>=6.0.2,<7` (`tickets.py`, `scan_legacy_module.py`) and `tiktoken` (`count_tokens.py`, `prepass.py` in `bmad-toolsmith`). Resolved for CPython 3.11 they give `jinja2`, `markupsafe` (platform wheels), `pyyaml` (platform wheels), `tiktoken`, `regex`, `requests`, `charset-normalizer`, `certifi`, `idna` and `urllib3`. At `v7.2.0` more scripts declare `pyyaml` (33 of 69, against 3 of 50 at `e734d3a`), but the requirement lines and the resolved wheel set are the same.
 
 ## How skills find the runtime
 
@@ -172,7 +189,7 @@ python scripts/build-wheelhouse.py --verify <runtime>/wheelhouse
 
 Compare the manifest's `dependencies` with the previous one; a new dependency is a new wheel to ship. `test/wheelhouse-coverage.test.js` checks that every declared dependency has a wheel for every platform (point it at a snapshot and manifest with `MA_WHEELHOUSE_SNAPSHOT` and `MA_WHEELHOUSE_MANIFEST`).
 
-Pins can differ per platform: at `e734d3a`, `tiktoken` resolves to 0.11.0 on linux-x64 (the newest release with a `manylinux_2_17` wheel) and to 0.14.0 on win-x64.
+Pins can differ per platform: at `e734d3a` and at `v7.2.0`, `tiktoken` resolves to 0.11.0 on linux-x64 (the newest release with a `manylinux_2_17` wheel) and to 0.14.0 on win-x64.
 
 ## Alternative: an on-prem package index
 
