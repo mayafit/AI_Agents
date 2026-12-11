@@ -1,10 +1,10 @@
 # Story 40.5 — Release gate: both paths proved, and a fence that stops the reduction coming back
 
 Status: backlog
-Blocked on: 40.4, **and an Atlassian MCP server available to the gate runner** for the first half of AC1.
-Wave: 3 (Epic 40; closes the epic)
+Blocked on: 40.4, 40.6, 40.7, **and an Atlassian MCP server available to the gate runner** for the first half of AC1.
+Wave: 4 (Epic 40; closes the epic)
 
-**FR:** FR289, FR290, FR300. **NFR:** NFR84 (the gates run against the pinned tree). **Decisions:** **P5-12** (Atlassian through MCP, 2026-12-06), which revises P5-11.4 and P5-11.9. P5-12.9 is this story: the two halves against one command list, the four return fences in both repositories, and a FAIL or a named waiver in place of a skip.
+**FR:** FR289, FR290, FR300. **NFR:** NFR84 (the gates run against the pinned tree). **Decisions:** **P5-12** (Atlassian through MCP, 2026-12-06), which revises P5-11.4 and P5-11.9; **P5-13** (GA re-pin, 2026-12-10), which fixes the bind table at nine slots. P5-12.9 is this story: the two halves against one command list, the four return fences in both repositories, and a FAIL or a named waiver in place of a skip.
 
 ## Story
 
@@ -31,7 +31,7 @@ The first half is a demonstration, and it has an **external dependency the proje
 5. **The reduction cannot come back: endpoints.** A test fails on any `rest/api/`, any `<site>/rest/`, any `curl` aimed at a site, and any HTTP method used as a call, in shipped skill content or installer code of either repository. Planning history and this gate's own test are the only exemptions, enumerated by path. PASS: green, with a mutant.
 6. **The reduction cannot come back: credentials.** A test fails on `JIRA_PERSONAL_TOKEN`, `CONFLUENCE_PERSONAL_TOKEN`, `Authorization: Bearer`, or any basic-authentication clause, in shipped content of either repository. PASS: green, with a mutant.
 7. **The reduction cannot come back: questions.** A test fails on a live reference to `jira_site`, `jira_mcp_server`, `confluence_site` or `confluence_mcp_server` outside the migration paths 40.4 enumerated. PASS: green, with a mutant.
-8. **Every slot still carries the conditional.** 40.3's slot-resolution assertion is re-run at the gate commit, over the pinned tree: sixteen slots, each with both branches named, none naming a `.cjs`. PASS: green.
+8. **Every slot still carries the conditional.** 40.3's slot-resolution assertion is re-run at the gate commit, over the pinned tree: nine slots (P5-13), each with both branches named, none naming a `.cjs`. PASS: green.
 9. **Bind is still reversible on the gate tree.** `bind` → `unbind` restores the tree byte for byte, including a target with no `workflow.md` and a target with a user-authored collision. PASS: the hashes.
 10. **The migrations run twice on a real fixture.** `migration-1.toml` (3.x → 4.x) and `migration-2.toml` (Epic 38 → Epic 40) each run twice on their fixtures; the second run of each changes no byte. PASS: `git status` compared.
 11. **Every Epic 39 and Epic 36 gate still passes.** The reduction touches bound skill content and the installer's required set; nothing it did may turn an existing gate red. PASS: CI green on both repositories at the gate commit.
