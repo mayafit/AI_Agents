@@ -1,7 +1,7 @@
 # Story 40.5 — Release gate: both paths proved, and a fence that stops the reduction coming back
 
-Status: backlog
-Blocked on: 40.4, 40.6, 40.7, **and an Atlassian MCP server available to the gate runner** for the first half of AC1.
+Status: review
+Blocked on: nothing in this project — 40.4, 40.6 and 40.7 are all merged. The gate ran on 2026-12-12 and its verdict is **FAIL on AC1**: an Atlassian MCP server available to the gate runner is the one thing still missing, and only the PO can waive it.
 Wave: 4 (Epic 40; closes the epic)
 
 **FR:** FR289, FR290, FR300. **NFR:** NFR84 (the gates run against the pinned tree). **Decisions:** **P5-12** (Atlassian through MCP, 2026-12-06), which revises P5-11.4 and P5-11.9; **P5-13** (GA re-pin, 2026-12-10), which fixes the bind table at nine slots. P5-12.9 is this story: the two halves against one command list, the four return fences in both repositories, and a FAIL or a named waiver in place of a skip.
@@ -70,4 +70,41 @@ Per AC above. The four return fences belong in the extensions repository's gate 
 
 ## Verification record
 
-Not started.
+**RUN 2026-12-12. Verdict: FAIL — AC1.** The gate ran, both PRs merged green, and the gate record is written. **Epic 40 does not close on this record**, and no waiver exists: AC1 and Decision P5-12.9 allow only a FAIL or a PO-named waiver, never a skip, and none was given.
+
+- `ma-bmad-extensions` PR #20, merged as `bf880ce` (head `b315946`; 4 files, +401 / −3). CI green: `gates`, `offline`.
+- `AI_Agents` PR #207, merged as `bac600c` (head `69a37ed`; 3 files, +463 / −1). All six CI checks green.
+- Gate record: `epic-runs/epic-40/40-5-release-gate.md`.
+
+**Per AC, as recorded and as re-checked after the merges:**
+
+| AC | Verdict | Evidence |
+|---|---|---|
+| 1 MCP path end to end | **FAIL** | four negative probes; no server, no client, no instance, no stand-in (below) |
+| 2 Fallback end to end, offline | PASS | `gate_40_5_fallback.py` under `docker run --network none`, interfaces `['lo']` |
+| 3 One command list, two columns | PASS, one named difference | step 4's `--jira-store` (below) |
+| 4–7 The four return fences | PASS, in both repositories | extensions `test_atlassian_reduction.py --mutants` (7 checks, 32 mutants red); `ma-agents` `test/atlassian-return-fences.test.js` (8/8) and `test/atlassian-removed-answers.test.js` |
+| 8 Nine slots carry the conditional | PASS | `test_pin.py` `slot-set`; the fallback run's step 5 |
+| 9 Bind reversible | PASS | `unbind` byte-identical on the gate tree |
+| 10 Migrations twice | PASS | `test_migrate_binding.py` 10/10 + 11/11; `test_migrate_answers.py` 6/6 + 9/9 |
+| 11 Epic 36/39 gates still green | PASS | CI of both repositories at the gate commits |
+| 12 The gate record | written | the 37.6 form, with the not-run section |
+
+**AC1 — what was tried.** An Atlassian MCP server exposed to the agent: none; the session's Atlassian connector is *configured and unauthenticated*, exposes no `jira_*` tool, and the agent may not start an OAuth flow or supply a credential. An `mcp-atlassian` client on the runner: none (`uv tool list` empty, `pip show` not found). A reachable instance: none, and by design — Epic 38's gate already recorded that, and Decision P5-12 cites it as one of the two reasons the REST path left the product. A stand-in: refused — 40.2 deleted both Data Center mocks, and reinterpreting "with an MCP server" as "with a mock of one" is the Epic 38 defect this epic exists to correct. The record writes out the exact command list a runner with a server must execute, including the second publish P5-12.5 says is not idempotent, so the next attempt is a run rather than a re-derivation.
+
+**AC3's one difference, named rather than hidden.** Step 4's `--jira-store`. Under 40.1 that flag is the operator's *declaration* that they have Jira through an MCP server, not a probe of the environment — P5-12.2 forbids probes. Every agent-run command is identical; the difference is one operator flag, and it is printed in the step's own output. Flagged for the PO rather than argued away.
+
+**Independently re-checked here, after both merges:** `node --test test/atlassian-return-fences.test.js` on `main` → 8/8 pass, including the two scope guards (every fence is in the npm `test` chain; the scanned roots still exist, so a rename cannot silently empty a fence). The exemption lists of both repositories were read: every exemption is **one path with a stated reason** — `ma-agents` exempts only the fence file itself, `ma-bmad-extensions` exempts four tool files for the endpoint/credential fences and five for the answers fence. No directory-level exemption anywhere, which is D3 satisfied rather than claimed.
+
+**Self-review findings the implementer found and fixed before the PRs.** All four are the fence failing on itself, which is the right direction:
+
+1. The fallback runner read `tree / "skills"` and tripped 40.6's flat-path fence; fixed via `bmad_tree`. Extensions CI caught it.
+2. The new README paragraph tripped three of its own fences — it named the deleted mocks, a REST root and an auth clause. Fixed by **rewording the prose, not by exempting the README**: a fence its own documentation cannot survive is a fence that gets deleted.
+3. The `ma-agents` fence walked directories, so on CI `.agents/` also held installed upstream BMAD modules (`bmad-tea`'s knowledge alone carries dozens of `GET /api/…` lines). It passed locally and failed on CI. The corpus is now `git ls-files`, with **no fallback** — a fence that cannot determine its own corpus fails rather than passes.
+4. Pattern looseness: "curl anywhere on the line" matched prose and localhost probes, and a bare HTTP verb matched a logging example. Both now require a command shape *and* a target, with the legitimate lines asserted green.
+
+**Scope stated rather than exempted.** `lib/bmad-cache/` (vendored upstream) is read by the script-name and answers fences but not the endpoint/credential ones; `_bmad-output/` is outside the `ma-agents` scan, because the planning history must name the deleted files in order to say it removed them. Both are real narrowings and are written down, not hidden in an exemption list.
+
+**Not run, and why.** AC1's second-publish check (no server). `gate_40_5_fallback.py` as a CI step — it needs `--network none` plus one wheel; the extensions `offline` job has both, and wiring it there is left as a PO decision rather than done unasked. A Windows `--network none` run.
+
+**Open for the PO.** Whether to waive AC1 (with a reason, in the record) or hold Epic 40 open until a runner with an Atlassian MCP server exists; and whether to wire the fallback runner into the extensions `offline` job. Not touched, by instruction: the sprint-status rows of done stories, and every story marked done.
