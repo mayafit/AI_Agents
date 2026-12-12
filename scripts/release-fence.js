@@ -53,12 +53,20 @@ const DEFAULT_SPRINT_STATUS = path.join(
  * @returns {{found: boolean, status: string|null, line: number|null}}
  */
 function rowStatus(text, row) {
+  // EVERY match, not the first. YAML's own rule for a duplicated key is
+  // last-one-wins, so a tracker holding `… : done` above `… : backlog` MEANS
+  // backlog — and a first-match scanner would open the fence on a file that
+  // says the opposite. Returning all of them lets the caller fail closed on the
+  // disagreement itself, which is the only safe reading of a file that cannot
+  // make up its mind.
   const lines = String(text).split(/\r?\n/);
+  const hits = [];
   for (let i = 0; i < lines.length; i += 1) {
     const m = lines[i].match(/^ {2}([A-Za-z0-9._-]+):[ \t]*([A-Za-z0-9._-]+)?[ \t]*(?:#.*)?$/);
-    if (m && m[1] === row) return { found: true, status: m[2] || null, line: i + 1 };
+    if (m && m[1] === row) hits.push({ status: m[2] || null, line: i + 1 });
   }
-  return { found: false, status: null, line: null };
+  if (hits.length === 0) return { found: false, status: null, line: null, hits };
+  return { found: true, status: hits[hits.length - 1].status, line: hits[hits.length - 1].line, hits };
 }
 
 /**
@@ -70,7 +78,12 @@ function rowStatus(text, row) {
  * @returns {string[]} one message per blocker
  */
 function publishBlockers({ tag, sprintStatusFile = DEFAULT_SPRINT_STATUS }) {
-  if (tag !== LATEST_TAG) return [];
+  // NO TAG IS `latest`. `npm publish` with no `--tag` publishes to `latest` —
+  // that is npm's default and the reason `publish-npm.js` refuses a missing
+  // tag in the first place. A fence that returned "nothing to see" for the one
+  // invocation that silently reaches `latest` would be the exact hole this
+  // module's own docstring says it must not have.
+  if (tag !== null && tag !== undefined && tag !== LATEST_TAG) return [];
 
   let text;
   try {
@@ -86,8 +99,17 @@ function publishBlockers({ tag, sprintStatusFile = DEFAULT_SPRINT_STATUS }) {
   const row = rowStatus(text, STORY_ROW);
   if (!row.found) {
     return [
-      `the tracker has no \`${STORY_ROW}\` row, so whether Story 39.7 is finished cannot be `
-      + `established. A \`${LATEST_TAG}\` publish is blocked until it can.`,
+      `the tracker has no line matching the expected \`  ${STORY_ROW}: <status>\` shape, so whether `
+      + `Story 39.7 is finished cannot be established (the row may be there but indented, quoted or `
+      + `nested differently). A \`${LATEST_TAG}\` publish is blocked until it can be read.`,
+    ];
+  }
+  if (row.hits.length > 1) {
+    return [
+      `the tracker holds ${row.hits.length} \`${STORY_ROW}\` rows (lines `
+      + `${row.hits.map((h) => h.line).join(', ')}), saying `
+      + `${row.hits.map((h) => `\`${h.status}\``).join(' and ')}. A file that contradicts itself about `
+      + `whether Story 39.7 is finished is not evidence that it is. Remove the duplicate and re-run.`,
     ];
   }
   if (row.status !== DONE) {

@@ -2,7 +2,8 @@
 
 Status: backlog
 Blocked on: **36.7's GO-39.5, which is itself blocked on BMAD-METHOD reaching GA upstream — an external dependency outside this project's control.** Also needs 39.1–39.4 and 39.6 merged, and Epics 37 and 38 released.
-Wave: 3 (Epic 39; closes the epic and the 4.0.0 line)
+Also blocked on: **Story 39.7 (adoption must not take our managed blocks apart)** — added 2026-12-12 from 36.7's AC7 blocking item 4.
+Wave: 4 (Epic 39; closes the epic and the 4.0.0 line — moved from Wave 3 behind Story 39.7)
 
 **FR:** FR281 (**the on-prem release of 4.x — `4.0.0` on dist-tag `latest` — requires a gate pass on an upstream GA tag**; until then ma-agents 3.x is the on-prem release), FR282 (the offline install proof), FR283, FR284, FR294, FR297, FR298, FR299, FR301, FR302, FR304. **NFR:** NFR84 (every per-module gate), NFR87 (the upgrade test), and NFR2/NFR50/NFR57/NFR77 for the shipped package. **Decisions:** P5-11.2, P5-11.6, P5-11.10.
 
@@ -20,6 +21,7 @@ FR281 is the governing rule and it is categorical: the GA release **requires a g
 
 1. **BMAD-METHOD reaches GA upstream.** As of this writing upstream `main` is v7 with GA expected but not delivered. This is an external dependency.
 2. **Story 36.7 (the GA re-gate) passes and issues its GO-39.5 line.** 36.7 re-runs Epic 36's qualification against the GA commit after `bmadRef.core` moves.
+3. **Story 39.7 is `done`** (added 2026-12-12). Story 36.7's verdict was a **STOP**, and its blocking item 4 is that a `4.0.0` must not go to dist-tag `latest` while the default `adopt` proposal deletes the installer's own block from `AGENTS.md` and `CLAUDE.md`. Story 39.7 delivers the mitigation and makes the fence mechanical: `scripts/release-fence.js`, called by `scripts/publish-npm.js`, **refuses a `latest` publish while the `39-7-adoption-block-protection` tracker row is not `done`**, and fails closed on a tracker it cannot read. So this is not only a precondition on paper — AC7 below cannot be executed until the row moves. Story 39.7's own AC1–AC7 each say "Re-run at the 39.5 gate: yes", and this gate re-asserts them.
 
 Everything else in Epic 39 — 39.1, 39.2, 39.3, 39.4, 39.6 — can be built, merged and proven against the current pinned commit. Only this story waits. That separation is deliberate in the epic's wave plan and should not be collapsed: building 39.1–39.4 "later, when GA lands" would put the whole installer on the critical path of someone else's release schedule.
 
@@ -31,7 +33,7 @@ The `10 s per module` budget in the brief is a real constraint with a known caus
 
 Each AC states **Re-run at GA**: every AC here *is* the GA re-run, so the column is omitted.
 
-1. **Upstream GA tag and GO-39.5 (FR281).** `bmadRef.core` names an upstream **GA tag**, not a commit on `main`. Story 36.7's record carries a PASS and its GO-39.5 line. **Without both, this gate records a FAIL or does not run — it is never waived.** PASS: the two records cited by path and commit.
+1. **Upstream GA tag, GO-39.5 and Story 39.7 (FR281).** `bmadRef.core` names an upstream **GA tag**, not a commit on `main`. Story 36.7's record carries a PASS and its GO-39.5 line. **Story 39.7 is `done`**, and Story 39.7 AC1–AC7 are re-asserted here (each of them says so). **Without all three, this gate records a FAIL or does not run — it is never waived.** PASS: the three records cited by path and commit, plus the `publish-npm.js --tag latest --dry-run` refusal no longer naming `39-7-adoption-block-protection`.
 2. **`--network none` end to end on linux-x64.** On a clean machine with no network: install from the package tarball, every selected module installed, every skill activates, `setup.py --status` reports `could-not-check` for every module **within 10 s per module** with checks run in sequence. PASS: the container run log with per-module timings.
 3. **`--network none` end to end on win-x64.** The same on a clean Windows machine, including the 36.2 finding that the interpreter installs with `--no-bin --no-registry` and writes nothing outside the runtime folder. PASS: the run log plus a before/after comparison of the user profile.
 4. **Multi-tool smoke.** The install is exercised across the supported coding tools' `--agent` targets, as the 3.x multi-tool smoke job does, with a tool that has no Skills CLI target reported and skipped rather than failing. PASS: one run per tool target.
@@ -45,6 +47,7 @@ Each AC states **Re-run at GA**: every AC here *is* the GA re-run, so the column
 ## Tasks / Subtasks
 
 - [ ] T1 **Wait on 36.7.** Confirm the upstream GA tag exists and 36.7's record carries PASS + GO-39.5 (AC1). Until then this story does not start.
+- [ ] T1b **Wait on 39.7.** Confirm the `39-7-adoption-block-protection` tracker row is `done` — Story 39.7 AC6 (the recorded adoption runs with their control arm) is the part that gates it — and re-assert 39.7 AC1–AC7 as part of this gate. [RUN] `node scripts/publish-npm.js --tag latest --dry-run` must stop refusing on the 39.7 blocker before any publish step is attempted.
 - [ ] T2 Move `bmadRef.core` to the GA tag; rebuild the bundle (39.1); re-run every gate (AC6)
 - [ ] T3 linux-x64 `--network none` end to end with per-module timings (AC2)
 - [ ] T4 win-x64 `--network none` end to end with the profile comparison (AC3)

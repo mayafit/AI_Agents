@@ -117,12 +117,12 @@ the `39-7-adoption-block-protection` tracker row is left at `backlog`, and a `4.
 | AC | Result | Evidence |
 |---|---|---|
 | AC1 | **PASS** | below; `test/adoption-block-protection.test.js`, and against the real tree in `test/customize-contract-v7.test.js` |
-| AC2 | **PASS**, with one recorded gap | below; pure half in `adoption-block-protection`, real resolver and validator in `customize-contract-v7` |
+| AC2 | **PASS**, with one recorded gap | below; pure half in `adoption-block-protection`, real resolver and validator in `customize-contract-v7`, the record field end-to-end in `install-update-status`; mutants m3–m5, m13–m16, m22 red |
 | AC3 | **PASS** | `managedBody` in the shared writer; asserted for both owners and all four markdown files; mutants m1, m2 red |
-| AC4 | **PASS** | the committed post-adopt fixture; mutants m6, m7 red |
-| AC5 | **PASS** | the import rule and the loop case; mutants m8, m9 red |
+| AC4 | **PASS** | the committed post-adopt fixture, and a half-mangled pair no longer aborts the run; mutants m6, m7, m17 red |
+| AC5 | **PASS** | the import rule, the loop case AND the removal of a legacy copy; mutants m8, m9, m18, m19 red |
 | AC6 | **NOT RUN** | the runs were refused by safeguards; nothing was measured. Not inconclusive — not attempted |
-| AC7 | **PASS** | `scripts/release-fence.js`, exercised through the SHIPPED `publish-npm.js`; mutants m10, m11 red |
+| AC7 | **PASS** | `scripts/release-fence.js`, exercised through the SHIPPED `publish-npm.js`, plus 39.5's command list; mutants m10, m11, m20, m21 red |
 | AC8 | **PASS** | the block text asserted line by line against the pre-story text; `.roomodes` still refused by both writers |
 | AC9 | **PASS** | this record |
 
@@ -290,7 +290,7 @@ block found in `CLAUDE.md`. **The loop ends:** four rounds of repair-then-reduce
 
 What was prepared, and is committed so a runner can start from it:
 
-- the fixture, D3-compliant and byte-stable: `test/fixtures/adoption-block-protection/project-control/`
+- the fixture — byte-stable, and a THIRD shape: neither 36.5's bytes nor 36.7's (see below): `test/fixtures/adoption-block-protection/project-control/`
   and `project-mitigated/`, differing **only** by the mitigation (AC3's line in both blocks in both
   files; AC2's `_bmad/custom/bmad-project-context.toml`). `AGENTS.md` sha256 `e2494d8a…` (control) /
   `98ba5232…` (mitigated); `CLAUDE.md` `b2a63a54…` / `c296c07c…`.
@@ -376,18 +376,21 @@ that nothing this story writes into a user's project says otherwise.
 
 ### Also run
 
-`test/instruction-file-coexistence.test.js` 46/0 · `test/adoption-block-protection.test.js` 40/0 ·
+`test/adoption-block-protection.test.js` 49/0 · `test/instruction-file-coexistence.test.js` 46/0 ·
 `test/customize-contract-v7.test.js` 70/0 · `test/instruction-block.test.js` 22/0 ·
 `test/install-block-injection.test.js` 17/0 · `test/install-flow-parity.test.js` 13/0 ·
-`test/install-update-status.test.js` 13/0 · `test/uninstall-exact-record.test.js` 14/0 ·
+`test/install-update-status.test.js` 15/0 · `test/uninstall-exact-record.test.js` 14/0 ·
 `test/uninstall.test.js` 11/0 · `test/installed-yaml-validity.test.js` 3/0 ·
+`test/install-runtime.test.js` 13/0 · `test/installer-no-migration.test.js` 7/0 ·
 `test/package-publish-tag.test.js` all passed · `test/roomodes.test.js` passed ·
+`test/project-layout-confluence-configuration.test.js` 38/0 ·
+`test/project-layout-confluence-routing.test.js` 97/0 ·
 `test/project-layout-confluence-publish-hook.test.js` **111 passed, 1 failed** — the same
 `111 passed, 1 failed` as `main` at `b43fdae`, the one failure being `11.4 AC10`'s
 `git merge-base HEAD feature/epic-31` in a worktree that has no such local branch. Pre-existing,
 unrelated, unchanged by this story; measured on both trees rather than assumed.
 
-### Mutants — 12 of 12 red
+### Mutants — 22 of 22 red
 
 `node scripts/run-39-7-mutants.js` (set: `test/fixtures/adoption-block-protection/mutants.json`).
 Each applies one substring replacement, runs the named suites, restores the file from the bytes read
@@ -407,10 +410,102 @@ a moment earlier and verifies the restore by sha256.
 | m10 | AC7 | the fence treats any non-empty status as finished | RED — 2 failing |
 | m11 | AC7 | the publish script stops calling the fence | RED — 1 failing (survived the first draft; see AC7) |
 | m12 | AC1 | the pinned snapshot is no longer the pinned blob | RED — 2 failing |
+| m13 | AC2 | the region may sit under any table, so the bare key resolves elsewhere | RED — 1 failing |
+| m14 | AC2 | a `[workflow]` table already made by a dotted key is written over anyway | RED — 1 failing |
+| m15 | AC2 | uninstall deletes a file whose only remaining content is the user's comments | RED — 1 failing |
+| m16 | AC2 | the replacement drops the file's own line ending (CRLF goes mixed, the re-run moves bytes) | RED — 1 failing |
+| m17 | AC4 | a half-mangled marker pair takes the whole install down | RED — 1 failing |
+| m18 | AC5 | the skip leaves a legacy block in `CLAUDE.md` that uninstall never visits | RED — 1 failing |
+| m19 | AC5 | the import match goes back to case-sensitive, so `@agents.md` gets a second copy | RED — 1 failing |
+| m20 | AC7 | a publish with no `--tag` walks past the fence, though npm sends it to `latest` | RED — 1 failing |
+| m21 | AC7 | a duplicated tracker row is read first-match-wins | RED — 1 failing |
+| m22 | AC2 | the record stores the run's outcome again, orphaning a region uninstall would remove | RED — 1 failing |
+
+**m13–m22 came out of the self-review** (`.agents/skills/bmad-code-review`, three independent
+reviewers over the diff). Each one is a defect that was in the first draft and is now fixed; the
+mutant is the proof that the fix is load-bearing. What they found is listed under "Self-review"
+below.
 
 A thirteenth mutant for AC2's `--check` arm lives in `test/customize-contract-v7.test.js` itself (a
 second `persistent_facts` appended to the written file): `--check` exits non-zero and the contract
 validator exits 1, so a swallowed `--check` error cannot pass unnoticed.
+
+### Self-review — what three reviewers found, and what changed
+
+Run per `.agents/skills/bmad-code-review`: **Blind Hunter** (the diff alone), **Edge Case Hunter**
+(the diff plus the project, free to run anything), **Acceptance Auditor** (the diff against this
+story, 36.5 and 36.7). Every item below was a real defect in the first draft. Each fix carries a
+mutant.
+
+**Two blockers.**
+
+1. **A half-mangled marker pair took the whole install down.** `spliceFile` refuses a file whose
+   `ma-agents` markers are duplicated, unbalanced or out of order — correctly, since it cannot tell
+   which region is ours. But nothing caught `MarkerBlockError`, so `install` aborted at step 8,
+   AFTER the skills were on disk and BEFORE `install.json` was written, leaving a project
+   `uninstall` then reads as "nothing installed". And a model that deletes ONE line of a pair
+   instead of both produces exactly that state — which is this story's entire premise. Now reported
+   per file, with the rest of the run continuing and nothing written to that file; the same on the
+   `uninstall` side. m17.
+2. **The AC7 suite was wired to go red the moment the story finished.** Two tests asserted the live
+   tracker row is NOT `done` — so the PO moving it to `done`, the one event this mechanism exists to
+   allow, would have broken the suite permanently. They now assert the fence AGREES with whatever
+   the row says, in both directions.
+
+**Majors.**
+
+3. **A publish with no `--tag` walked past the fence** — and `npm publish` with no `--tag` publishes
+   to `latest`. m20.
+4. **A region moved out of `[workflow]` was silently inert.** `persistent_facts` is a BARE key, so
+   under `[agent]` it is `agent.persistent_facts`: valid TOML, no parse error, nothing reported, the
+   fact never reaching the skill — while the install record asserted it was in place. Now a
+   collision. The publish hook has the mirror of this check; the first draft had written its own
+   scanner and had not carried it over. m13.
+5. **The duplicated scanner was the reason for the duplicated bug.** The diff parameterised
+   `lib/confluence-publish-hook.js` saying a second copy "would be free to drift" — and then shipped
+   a second copy anyway. `scanFactCollisions` now calls the shared `scanKeyCollisions`, with this
+   key's three documented differences, and `findFactBlock`/`removeFactBlock` delegate to
+   `findKeyBlock`/`removeKeyBlock`. Items 4, 9 and 11 are all drift the shared version does not have.
+6. **A valid user file using `workflow.foo = 1` was refused forever**, with a line number pointing
+   into generated content. A `[workflow]` header after a dotted key is a file TOML rejects. Now a
+   named collision with the way out in the message. m14.
+7. **The AC5 skip stranded a legacy block.** A project installed before this rule has BOTH the
+   import and our block in `CLAUDE.md`. Skipping alone left that copy forever — stale, naming an old
+   version, read beside the live one, and never removed, because `uninstall` only visits files the
+   record says were WRITTEN. The skip now takes our own copy out, which is what "one copy, in
+   `AGENTS.md`" means. This is AC5's own third clause, which the first draft asserted in a test that
+   never called the uninstall path. m18.
+8. **`uninstall` swallowed a failed override removal** and reported success. Now logged and carried
+   in `failed`.
+9. **`present` in the install record came from the run's outcome**, so a later collision flipped it
+   to false and `uninstall` walked past a region an earlier run had written. It is now read from the
+   file. m22.
+10. **`@agents.md` was treated as prose.** On NTFS and APFS — both platforms this installer ships to
+    — that line DOES import `AGENTS.md`, so the installer wrote a second copy into a file that
+    already had one. The match is now case-insensitive. m19.
+11. **`uninstall` deleted a file holding only the user's own comments.** `isVestigial` stripped
+    comments before deciding the remainder was litter. A table header is something this writer adds
+    itself; a comment is the user's. m15.
+12. **AC7's second conjunct had not been delivered.** The AC asks for the fence AND for 39.5's
+    command list to carry this story as a named precondition. The first draft argued 39.5's file was
+    not ours to edit — but 39.5 is not in "Out of scope" and its row is `backlog`, not done. Added:
+    blocked-on line, wave, a third precondition, T1b, and AC1.
+
+**Minors, fixed.** A duplicated tracker row read first-match-wins where YAML is last-wins (m21); a
+CRLF file left with mixed endings and a second run that moved bytes (m16); a half-block reporting a
+duplicate-key collision about ma-agents' own line; a tautological `/^[\s\S]*$/` conjunct; the
+mutant runner's header contradicting its own restore code, converting a mixed-ending file wholesale,
+and exiting 0 on an unknown mutant id; `PATH_REL_*` compared as string literals rather than the
+exported constants; an AC4 assertion on a line the fixture carries twice; a tracker row that is
+present but oddly shaped reported as "no row".
+
+**Not accepted.** Non-atomic `writeFileSync` on the customization file (both hunters). Real, but it
+is the pattern every other writer in this installer uses, and changing one of them in a story about
+adoption would be scope creep with its own risk. Worth a story; named here rather than fixed
+quietly.
+
+**Corrections to this record itself**, from the Acceptance Auditor: the AC6 fixture is no longer
+called "D3-compliant" — it is neither 36.5's bytes nor 36.7's, and the README already said so.
 
 ### Not done, and why
 
@@ -455,5 +550,8 @@ Q1, Q2 and Q3 from the story body stand, unchanged. One more, found while implem
 - `test/helpers/ma-standards-apply.js` (modified — `apply` wraps with `managedBody`)
 - `test/fixtures/adoption-block-protection/` (new — README, the pinned snapshot and listing, the
   control and mitigated projects, the post-adopt fixture, the mutant set)
+- `test/install-update-status.test.js` (modified — the record field end to end, install and uninstall)
+- `_bmad-output/implementation-artifacts/39-5-release-gate-ga.md` (modified — AC7's second conjunct:
+  39.7 named as a precondition in the blocked-on line, the wave, precondition 3, T1b and AC1)
 - `package.json` (test chain)
 - `_bmad-output/implementation-artifacts/39-7-adoption-block-protection.md` (this record)

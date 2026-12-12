@@ -296,6 +296,47 @@ test('AC10 the ma-atlassian line is an INSTRUCTION: the skill carries no script 
   assert.ok(/carries no script/.test(line), 'and must say why the installer cannot report it');
 });
 
+// ─── Story 39.7: the managed-blocks fact, end to end through the record ──────
+
+const mf = require('../lib/v7-install/managed-blocks-fact');
+const { runUninstall } = require('../lib/v7-install/uninstall');
+
+test('39.7 the install writes the managed-blocks fact and records that it is there', () => {
+  const root = tmpDir('fact');
+  const r = install(root, makeBundle('4.0.0-beta.1'));
+  assert.strictEqual(r.record.managedBlocksFact.present, true);
+  assert.strictEqual(r.record.managedBlocksFact.file, `_bmad/custom/${mf.FACT_SKILL}.toml`);
+  const text = fs.readFileSync(path.join(root, '_bmad', 'custom', `${mf.FACT_SKILL}.toml`), 'utf8');
+  assert.ok(mf.findFactBlock(text), 'no bracketed region in the override file');
+});
+
+test('39.7 a LATER collision does not orphan the region an earlier run wrote', () => {
+  // THE RECORD IS A STATE, NOT AN ACTION. If `present` came from this run's
+  // outcome, a run that refuses over a collision would flip it to false — and
+  // `uninstall`, which reads the record, would then walk past a region that
+  // is still sitting in the user's customization file.
+  const root = tmpDir('fact-collide');
+  const bundle = makeBundle('4.0.0-beta.1');
+  install(root, bundle);
+  const file = path.join(root, '_bmad', 'custom', `${mf.FACT_SKILL}.toml`);
+
+  // The user adds their own `persistent_facts`, outside our markers.
+  fs.appendFileSync(file, `\n[workflow]\n${mf.FACT_KEY} = ["mine"]\n`);
+  const again = install(root, bundle);
+  assert.strictEqual(again.record.managedBlocksFact.present, true,
+    'the record says the region is gone while it is still in the file');
+  assert.ok(mf.findFactBlock(fs.readFileSync(file, 'utf8')), 'setup: the region was removed after all');
+
+  runUninstall({
+    projectRoot: root, home: root, log: () => {}, warn: () => {},
+    spawn: () => ({ status: 0, stdout: '', stderr: '', error: null }),
+    run: fakeUv(), yes: true,
+  });
+  assert.strictEqual(mf.findFactBlock(fs.readFileSync(file, 'utf8')), null,
+    'ma-agents left its region in the user\'s file after a clean uninstall');
+  assert.ok(fs.readFileSync(file, 'utf8').includes('"mine"'), 'the user\'s own fact was taken with it');
+});
+
 console.log(`\nStory 39.2 update/status: ${passed} passed, ${failed} failed\n`);
 for (const d of cleanup) { try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 3 }); } catch { /* best effort */ } }
 if (failed) process.exit(1);

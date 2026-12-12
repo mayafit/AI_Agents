@@ -10,7 +10,8 @@
  * guard this story adds gets a mutant here, and the run is recorded.
  *
  * For each mutant: apply the single substring replacement, run the named
- * suites, record which failed, then restore the file with `git checkout --`
+ * suites, record which failed, then restore the file FROM THE BYTES READ
+ * BEFORE THE PATCH — not from git, for the reason given at the restore itself —
  * and verify the restore with a content hash. A mutant that leaves every suite
  * green is reported as a FAILURE OF THE MUTANT RUN, not as a passing test.
  *
@@ -44,6 +45,16 @@ function main(argv) {
   const rows = [];
   let allRed = true;
 
+  // AN ID THAT MATCHES NOTHING IS AN ERROR, not an empty run. Without this a
+  // CI step naming a renamed mutant prints "0/0 mutants red" and exits 0,
+  // having verified nothing at all.
+  const known = new Set(mutants.map((m) => m.id));
+  const unknown = [...wanted].filter((id) => !known.has(id));
+  if (unknown.length) {
+    console.error(`no such mutant: ${unknown.join(', ')}. Known: ${[...known].join(', ')}`);
+    return 2;
+  }
+
   for (const m of mutants) {
     if (wanted.size && !wanted.has(m.id)) continue;
     const file = path.join(ROOT, m.file);
@@ -53,7 +64,11 @@ function main(argv) {
     // while the mutant set is written with `\n`. Match and patch on an
     // LF-normalised copy and restore the file's own endings afterwards, so a
     // mutant is stale only when the CODE moved — never because of a checkout.
-    const crlf = text.includes('\r\n');
+    // UNIFORMLY CRLF, or not converted at all. Re-joining a MIXED-ending file
+    // with `\r\n` would rewrite bytes no mutant named, and the suite could
+    // then go red for that rather than for the mutant — scored as a catch it
+    // did not make.
+    const crlf = /\r\n/.test(text) && !/[^\r]\n/.test(text);
     const lf = crlf ? text.split('\r\n').join('\n') : text;
     const hits = lf.split(m.find).length - 1;
     if (hits !== 1) {

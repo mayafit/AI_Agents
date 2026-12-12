@@ -289,6 +289,105 @@ test('the `.user.toml` layer is never opened or written', () => {
   assert.strictEqual(fs.readFileSync(user, 'utf8'), mine);
 });
 
+test('a region moved OUT of [workflow] is a collision, not a silent no-op', () => {
+  // THE SILENT FAILURE. `persistent_facts` is a BARE key, so what it means is
+  // decided entirely by the table header above it. Under `[agent]` it is
+  // `agent.persistent_facts`: valid TOML, no parse error, and the fact never
+  // reaches the skill. Reporting `unchanged` there would be the installer
+  // asserting the mitigation is in place while it is off.
+  for (const [name, content] of [
+    ['under another table', `[agent]\n${mf.buildFactBlock('F')}\n`],
+    ['at root scope', `${mf.buildFactBlock('F')}\n`],
+  ]) {
+    const root = mktemp();
+    const file = mf.factOverridePath(root);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, content);
+    const before = fs.readFileSync(file);
+    const r = mf.writeFactOverride({ projectRoot: root });
+    assert.strictEqual(r.outcome, mf.REFUSED_COLLISION, name);
+    assert.deepStrictEqual(r.collisions.map((c) => c.kind), [mf.COLLISION_BLOCK_WRONG_TABLE], name);
+    assert.ok(fs.readFileSync(file).equals(before), `${name}: the file was written anyway`);
+  }
+});
+
+test('`workflow` already made a table by a DOTTED key is a collision, not a broken file', () => {
+  // A second `[workflow]` header after `workflow.foo = 1` is a file TOML
+  // refuses. Restructuring the user's keys to make room is not ours to do.
+  const root = mktemp();
+  const file = mf.factOverridePath(root);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, 'workflow.activation_steps_prepend = ["x"]\n');
+  const before = fs.readFileSync(file);
+  const r = mf.writeFactOverride({ projectRoot: root });
+  assert.strictEqual(r.outcome, mf.REFUSED_COLLISION);
+  assert.deepStrictEqual(r.collisions.map((c) => c.kind), [mf.COLLISION_TABLE_FROM_DOTTED_KEY]);
+  assert.strictEqual(r.collisions[0].line, 1, 'the line points into the generated file, not the user\'s');
+  assert.ok(fs.readFileSync(file).equals(before));
+});
+
+test('a HALF block is reported as a half block and nothing else', () => {
+  // With no end marker there is no region to exclude from the scan, so the
+  // scanner reads OUR OWN key line as a competing definition and tells the
+  // user to move a fact that ma-agents itself wrote.
+  const root = mktemp();
+  const file = mf.factOverridePath(root);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `[workflow]\n${mf.FACT_MARKER_BEGIN}\n${mf.FACT_KEY} = ["x"]\n`);
+  const r = mf.writeFactOverride({ projectRoot: root });
+  assert.strictEqual(r.outcome, mf.REFUSED_COLLISION);
+  assert.deepStrictEqual(r.collisions.map((c) => c.kind), [mf.COLLISION_HALF_BLOCK]);
+});
+
+test('a CRLF file stays all-CRLF, and the second run is still byte-identical', () => {
+  const root = mktemp();
+  const file = mf.factOverridePath(root);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const original = '[workflow]\r\nactivation_steps_prepend = ["x"]\r\n';
+  fs.writeFileSync(file, original);
+  assert.strictEqual(mf.writeFactOverride({ projectRoot: root }).outcome, mf.WROTE);
+  const first = fs.readFileSync(file);
+  const text = first.toString('utf8');
+  assert.ok(/\r\n/.test(text) && !/[^\r]\n/.test(text), 'the write left mixed line endings');
+  assert.strictEqual(mf.writeFactOverride({ projectRoot: root }).outcome, mf.UNCHANGED);
+  assert.ok(fs.readFileSync(file).equals(first), 'the second run moved bytes');
+  mf.removeFactOverride({ projectRoot: root });
+  assert.strictEqual(fs.readFileSync(file, 'utf8'), original, 'the CRLF round-trip lost bytes');
+});
+
+test('uninstall NEVER deletes a file carrying the user’s own comments', () => {
+  // NFR2. An empty table header is something this writer adds itself and
+  // configures nothing; a comment is the user's and may be the only reason
+  // the file exists.
+  const root = mktemp();
+  const file = mf.factOverridePath(root);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, '# my own notes\n# see the team doc\n');
+  mf.writeFactOverride({ projectRoot: root });
+  assert.strictEqual(mf.removeFactOverride({ projectRoot: root }).outcome, mf.REMOVED);
+  assert.ok(fs.existsSync(file), 'a file holding only the user’s comments was DELETED');
+  assert.ok(fs.readFileSync(file, 'utf8').includes('# my own notes'));
+});
+
+test('the install record reports the region on DISK, not this run’s outcome', () => {
+  // A run that refuses over a collision leaves a region an EARLIER run wrote.
+  // Deriving the record from the outcome would flip it to absent, after which
+  // uninstall skips the file and the region stays in the user's file for good.
+  const root = mktemp();
+  const file = mf.factOverridePath(root);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  mf.writeFactOverride({ projectRoot: root });
+  fs.appendFileSync(file, `\n[other]\n${mf.FACT_KEY} = ["theirs"]\n`);
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8')
+    .replace('[other]', '[workflow]'));          // their key, in our table, outside our markers
+  const again = mf.writeFactOverride({ projectRoot: root });
+  assert.strictEqual(again.outcome, mf.REFUSED_COLLISION);
+  const found = mf.findFactBlock(fs.readFileSync(file, 'utf8'));
+  assert.ok(found && found.end !== null, 'the earlier region is gone; nothing left to orphan');
+  assert.strictEqual(mf.removeFactOverride({ projectRoot: root }).outcome, mf.REMOVED,
+    'the region an earlier run wrote must still be removable');
+});
+
 // ══════════════════════════════════════════════════════════════════════ AC3
 console.log('\nAC3: each block states its own status in its own bytes');
 
@@ -382,7 +481,13 @@ test('REPAIR: the next install restores the ma-agents block exactly once, and no
   assert.strictEqual((after.match(/^<!-- ma-agents:start -->$/gm) || []).length, 1);
   assert.strictEqual((after.match(/^<!-- ma-agents:end -->$/gm) || []).length, 1);
   assert.ok(after.includes('<!-- bmad:context -->'), 'the upstream block was disturbed');
-  assert.ok(after.includes('Ask before adding a dependency.'), 'user prose was lost');
+  // `## Team notes` and its line, which appear NOWHERE else in the fixture.
+  // An earlier version asserted a line the `<!-- bmad:context -->` block also
+  // carries, so it could not tell "the user's prose survived" from "the
+  // upstream block survived".
+  assert.ok(/^## Team notes$/m.test(after), 'the user section was lost');
+  assert.strictEqual((after.match(/Ask before adding a dependency\./g) || []).length, 2,
+    'the fixture no longer carries this line in both the upstream block and the user section');
   assert.strictEqual(mb.findBlock(after, mb.MA_AGENTS_MARKERS).text.split('\n')[1],
     mb.managedNotice('ma-agents'));
   // AC5 and AC4 together: the reduced CLAUDE.md keeps its single import line.
@@ -412,6 +517,29 @@ test('D4: the repair works with no `_bmad/` and no override file anywhere', () =
 });
 
 // ══════════════════════════════════════════════════════════════════════ AC5
+test('a HALF-MANGLED marker pair is reported per file; the install is not taken down', () => {
+  // The shape an adoption run leaves when it deletes one line of a pair
+  // instead of both. Throwing here aborts `install` at step 8 — after the
+  // skills are on disk and BEFORE install.json is written, leaving a project
+  // `uninstall` then treats as "nothing installed".
+  for (const broken of [
+    '# A\n\n<!-- ma-agents:start -->\nstranded\n',
+    '# A\n\n<!-- ma-agents:end -->\n',
+    '# A\n\n<!-- ma-agents:start -->\nx\n<!-- ma-agents:end -->\n<!-- ma-agents:start -->\ny\n<!-- ma-agents:end -->\n',
+  ]) {
+    const root = mktemp();
+    fs.writeFileSync(path.join(root, 'AGENTS.md'), broken);
+    const before = fs.readFileSync(path.join(root, 'AGENTS.md'));
+    let res;
+    assert.doesNotThrow(() => { res = inject.injectBlock({ projectRoot: root, ...BLOCK_ARGS }); },
+      `the install threw on ${JSON.stringify(broken.slice(0, 40))}`);
+    assert.deepStrictEqual(res.skipped.map((s) => s.file), ['AGENTS.md']);
+    assert.match(res.skipped[0].reason, /left untouched/);
+    assert.ok(fs.readFileSync(path.join(root, 'AGENTS.md')).equals(before),
+      'a file with unpaired markers was written to anyway');
+  }
+});
+
 console.log('\nAC5: the CLAUDE.md import rule, so the loop ends');
 
 function withClaude(text) {
@@ -434,7 +562,13 @@ test('`@./AGENTS.md` is the same import; a look-alike is not', () => {
   const yes = withClaude('@./AGENTS.md\n\nProse.\n');
   assert.deepStrictEqual(inject.injectBlock({ projectRoot: yes, ...BLOCK_ARGS }).skipped.map((s) => s.file),
     ['CLAUDE.md']);
-  for (const no of ['@AGENTS.md.bak\n\nProse.\n', 'See @AGENTS.md for more.\n\nProse.\n', '@agents.md\n\nProse.\n']) {
+  // `@agents.md` IS the import on NTFS and APFS, which is where this installer
+  // runs, so it belongs with the matches above rather than the near-misses.
+  assert.deepStrictEqual(
+    inject.injectBlock({ projectRoot: withClaude('@agents.md\n\nProse.\n'), ...BLOCK_ARGS })
+      .skipped.map((s) => s.file),
+    ['CLAUDE.md'], 'a case-different import was treated as prose');
+  for (const no of ['@AGENTS.md.bak\n\nProse.\n', 'See @AGENTS.md for more.\n\nProse.\n', '@AGENTS.markdown\n\nProse.\n']) {
     const root = withClaude(no);
     const res = inject.injectBlock({ projectRoot: root, ...BLOCK_ARGS });
     assert.deepStrictEqual(res.skipped, [], `treated as an import: ${JSON.stringify(no)}`);
@@ -444,29 +578,54 @@ test('`@./AGENTS.md` is the same import; a look-alike is not', () => {
 });
 
 test('the conjunct is real: with no block in AGENTS.md, CLAUDE.md still gets one', () => {
+  // THROUGH `injectBlock`. The first version of this re-implemented the
+  // predicate inline and asserted the re-implementation was false — which
+  // would have stayed green with `&& currentBlock(primaryAbs) !== null`
+  // deleted from the rule, the one thing it claims to prove.
   const root = withClaude('@AGENTS.md\n\nProse.\n');
-  // `--no-inject` for AGENTS.md is not expressible per file, so the state is
-  // built directly: AGENTS.md exists and holds no ma-agents block.
+  // AGENTS.md exists and holds no ma-agents block. `--no-inject` is not
+  // expressible per file, so the state is built directly — and the file is
+  // made unwritable afterwards so the run CANNOT satisfy the import by
+  // writing the block into AGENTS.md on this pass.
   fs.writeFileSync(path.join(root, 'AGENTS.md'), '# A\n\nNothing of ours here.\n');
-  const body = inject.blockBody(BLOCK_ARGS);
-  const skip = inject.importsPrimary(fs.readFileSync(path.join(root, 'CLAUDE.md'), 'utf8'))
-    && inject.currentBlock(path.join(root, 'AGENTS.md')) !== null;
-  assert.strictEqual(skip, false, 'the rule fired without AGENTS.md holding the block');
-  assert.ok(body.length > 0);
+  const res = inject.injectBlock({
+    projectRoot: root,
+    ...BLOCK_ARGS,
+    // The rule asks about AGENTS.md BEFORE this run writes it, so a stub that
+    // reports "still no block there" is what the conjunct is being tested on.
+    splice: (abs, markers, body) => (path.basename(abs) === 'AGENTS.md'
+      ? 'appended'
+      : mb.spliceFile(abs, markers, body)),
+  });
+  assert.deepStrictEqual(res.skipped, [], 'CLAUDE.md was skipped with no block in AGENTS.md');
+  assert.ok(mb.findBlock(fs.readFileSync(path.join(root, 'CLAUDE.md'), 'utf8'), mb.MA_AGENTS_MARKERS),
+    'CLAUDE.md got no block, though AGENTS.md holds none either');
 });
 
-test('a block already in CLAUDE.md is still REMOVED by uninstall after the rule starts skipping', () => {
+test('a legacy block in CLAUDE.md is TAKEN OUT when the rule starts skipping that file', () => {
+  // The gap this closes. `uninstall` only visits files the install record says
+  // were WRITTEN; once the rule starts skipping CLAUDE.md, a block an earlier
+  // version put there drops out of that list and nothing would ever remove it.
+  // So the skip removes it, which is also what "one copy, in AGENTS.md" means.
   const root = mktemp();
   fs.writeFileSync(path.join(root, 'CLAUDE.md'), '# CLAUDE.md\n\nProse.\n');
+  fs.writeFileSync(path.join(root, 'AGENTS.md'), '# A\n\nProse.\n');
   inject.injectBlock({ projectRoot: root, ...BLOCK_ARGS });
   assert.ok(mb.findBlock(fs.readFileSync(path.join(root, 'CLAUDE.md'), 'utf8'), mb.MA_AGENTS_MARKERS),
     'setup failed: no legacy block to remove');
   // The user (or adoption) later adds the import; the installer stops writing.
   fs.appendFileSync(path.join(root, 'CLAUDE.md'), '\n@AGENTS.md\n');
+
   const res = inject.injectBlock({ projectRoot: root, ...BLOCK_ARGS });
   assert.deepStrictEqual(res.skipped.map((s) => s.file), ['CLAUDE.md']);
-  assert.strictEqual(mb.removeFile(path.join(root, 'CLAUDE.md'), mb.MA_AGENTS_MARKERS), 'removed');
-  assert.strictEqual(mb.findBlock(fs.readFileSync(path.join(root, 'CLAUDE.md'), 'utf8'), mb.MA_AGENTS_MARKERS), null);
+  assert.match(res.skipped[0].reason, /already here was removed/);
+  const claude = fs.readFileSync(path.join(root, 'CLAUDE.md'), 'utf8');
+  assert.strictEqual(mb.findBlock(claude, mb.MA_AGENTS_MARKERS), null,
+    'the stale copy is still in CLAUDE.md, where uninstall will never look');
+  assert.ok(claude.includes('@AGENTS.md'), 'the import was taken with it');
+  assert.ok(claude.includes('Prose.'), 'user prose was taken with it');
+  assert.ok(mb.findBlock(fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf8'), mb.MA_AGENTS_MARKERS),
+    'and AGENTS.md must still hold the one remaining copy');
 });
 
 test('THE LOOP ENDS: repair, reduce to the import, repair again — no second block, no second import', () => {
@@ -487,19 +646,58 @@ test('THE LOOP ENDS: repair, reduce to the import, repair again — no second bl
 // ══════════════════════════════════════════════════════════════════════ AC7
 console.log('\nAC7: the release fence is mechanical');
 
-const { publishBlockers, STORY_ROW, LATEST_TAG } = require('../scripts/release-fence');
+const {
+  publishBlockers, rowStatus, STORY_ROW, LATEST_TAG, DONE,
+} = require('../scripts/release-fence');
 const SPRINT = path.join(ROOT, '_bmad-output', 'implementation-artifacts', 'sprint-status.yaml');
 
-test('the tracker row this story is fenced by exists', () => {
-  const text = fs.readFileSync(SPRINT, 'utf8');
-  assert.ok(new RegExp(`^\\s{2}${STORY_ROW}:\\s`, 'm').test(text), `no ${STORY_ROW} row in sprint-status.yaml`);
+// WHAT THE LIVE TRACKER SAYS RIGHT NOW. The tests below assert the fence
+// AGREES WITH IT, in whichever direction it points — they do not assert the
+// row's value. A test written as "the fence is shut" would be correct today
+// and would go red FOREVER the moment the PO moves the row to `done`, which is
+// the one event this whole mechanism exists to allow. A fence that breaks its
+// own suite when it opens is not evidence of anything.
+const LIVE = rowStatus(fs.readFileSync(SPRINT, 'utf8'), STORY_ROW);
+
+test('the tracker row this story is fenced by exists, exactly once', () => {
+  assert.strictEqual(LIVE.found, true, `no ${STORY_ROW} row in sprint-status.yaml`);
+  assert.strictEqual(LIVE.hits.length, 1, `${LIVE.hits.length} rows for ${STORY_ROW}`);
+  assert.ok(LIVE.status, 'the row has no status');
 });
 
-test('a `latest` publish is BLOCKED while the 39-7 row is not `done`', () => {
+test('the live `latest` fence agrees with the live tracker row', () => {
   const blockers = publishBlockers({ tag: LATEST_TAG, sprintStatusFile: SPRINT });
-  assert.ok(blockers.length > 0, 'the fence is open; 39.7 is not `done` yet, so it must be shut');
-  assert.ok(blockers.some((b) => b.includes(STORY_ROW)));
+  if (LIVE.status === DONE) {
+    assert.deepStrictEqual(blockers, [], 'the row is `done` and the fence is still shut');
+  } else {
+    assert.ok(blockers.length > 0, `the row is \`${LIVE.status}\` and the fence is open`);
+    assert.ok(blockers.some((b) => b.includes(STORY_ROW)));
+  }
 });
+
+test('a `latest` publish with NO --tag is fenced too (npm publishes to `latest` by default)', () => {
+  for (const tag of [null, undefined]) {
+    const blockers = publishBlockers({ tag, sprintStatusFile: tempRow('backlog') });
+    assert.ok(blockers.length > 0, `no --tag (${tag}) walked past the fence`);
+  }
+});
+
+test('a tracker that contradicts itself about the row is a BLOCK', () => {
+  const root = mktemp();
+  const copy = path.join(root, 'dup.yaml');
+  fs.writeFileSync(copy, `development_status:\n  ${STORY_ROW}: done\n  ${STORY_ROW}: backlog\n`);
+  const blockers = publishBlockers({ tag: LATEST_TAG, sprintStatusFile: copy });
+  assert.ok(blockers.length > 0, 'first-match-wins opened the fence on a file that says `backlog` last');
+  assert.ok(blockers.some((b) => /2 .*rows|contradicts/.test(b)));
+});
+
+/** A copy of the live tracker with this story's row forced to `state`. */
+function tempRow(state) {
+  const copy = path.join(mktemp(), 'sprint-status.yaml');
+  fs.writeFileSync(copy, fs.readFileSync(SPRINT, 'utf8')
+    .replace(new RegExp(`^(\\s{2}${STORY_ROW}:\\s*)\\S+`, 'm'), `$1${state}`));
+  return copy;
+}
 
 test('`beta` is not fenced by this story', () => {
   assert.deepStrictEqual(publishBlockers({ tag: 'beta', sprintStatusFile: SPRINT }), []);
@@ -535,8 +733,13 @@ test('the SHIPPED publish script refuses `--tag latest`, run as a user runs it',
   );
   assert.strictEqual(r.status, 1, `expected a refusal; got exit ${r.status}\n${r.stdout}${r.stderr}`);
   assert.match(r.stderr, /publish refused:/);
-  assert.match(r.stderr, new RegExp(STORY_ROW));
   assert.doesNotMatch(`${r.stdout}${r.stderr}`, /running: npm publish/, 'npm was reached anyway');
+  // The 39.7 refusal is asserted only while the live row says it is owed —
+  // see the LIVE note above. `decide()` refuses a pre-release on `latest`
+  // independently, so the exit-1 assertion above holds either way, and
+  // `main()` prints EVERY refusal rather than the first so that this one is
+  // visible behind it.
+  if (LIVE.status !== DONE) assert.match(r.stderr, new RegExp(STORY_ROW));
 });
 
 // ══════════════════════════════════════════════════════════════════════ AC8
