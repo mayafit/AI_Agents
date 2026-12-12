@@ -7,10 +7,15 @@ nine slots. Form: Story 37.6's gate record (`epic-runs/epic-37/37-6-release-gate
 
 ## Verdict
 
-**FAIL — AC1.** No Atlassian MCP server is available to this gate runner, so the MCP half of the gate did not
-run. AC1 and Decision P5-12.9 are explicit that this records a FAIL or a **named PO waiver with its reason**,
-never a skip. **No waiver exists**: only the PO can name one, and none was given for this run. Epic 40 does not
-close on this record.
+**FAIL — AC1, waived by the PO after the run. See `## Waiver` below.** No Atlassian MCP server is available
+to this gate runner, so the MCP half of the gate did not run. AC1 and Decision P5-12.9 are explicit that this
+records a FAIL or a **named PO waiver with its reason**, never a skip. At the time of the run **no waiver
+existed**, and the record was written and merged in that state (PR #207, commit `bac600c`); the waiver below
+was named afterwards, on the same day, and does not change what was measured.
+
+**The measured verdict stands: AC1 is a FAIL. The waiver is a decision to proceed in spite of it, not a
+re-reading of the evidence.** The MCP path remains undemonstrated, and no later reader should take the
+closure of Epic 40 as evidence that it works.
 
 Everything else held. **AC2 and AC4 through AC10 are PASS**, measured on the gate commits below; AC3 is PASS
 with one difference named in the command list, and AC11 is PASS on the CI of both repositories. The offline
@@ -50,8 +55,10 @@ What was looked for, and what was found:
 | A Jira or Confluence instance reachable from the runner | **none**, and by design none can be: Epic 38's gate already recorded that no Data Center instance is reachable from this project, and Decision P5-12 cites that as one of the two reasons the REST path left the product |
 | A stand-in | **refused.** 40.2 deleted `tools/jira_dc_mock.py` and `tools/confluence_dc_mock.py`, and the story is explicit that "with an MCP server" must not be reinterpreted as "with a mock of one". Running the MCP half against a mock would be the Epic 38 defect this epic exists to correct |
 
-**This is therefore a FAIL, not a skip and not a waiver.** The record states it in the verdict, in the AC table
-and in the command list's MCP column, so no later reader can mistake an absent row for a passing one.
+**This is therefore a FAIL, not a skip.** The record states it in the verdict, in the AC table and in the
+command list's MCP column, so no later reader can mistake an absent row for a passing one. *(At the time of
+the run it was also not a waiver. The PO waived it later the same day — see `## Waiver`. The measurement above
+is unchanged by that: nothing was run, and the FAIL stands.)*
 
 ### What a runner with an MCP server must execute
 
@@ -118,7 +125,7 @@ setup-time flag a human passes. Recorded here as a known deviation for the PO ra
 
 | AC | Result | Evidence |
 |---|---|---|
-| 1 The MCP path, end to end | **FAIL** | No Atlassian MCP server is available to the gate runner; no client installed; no instance reachable; a mock refused by the story. Four probes, all negative, in "The external dependency" above. **Not a skip. No waiver.** The commands a runner with a server must execute are written out above so the next run is a run, not a re-derivation |
+| 1 The MCP path, end to end | **FAIL** | No Atlassian MCP server is available to the gate runner; no client installed; no instance reachable; a mock refused by the story. Four probes, all negative, in "The external dependency" above. **Not a skip.** Waived by the PO after the run (`## Waiver`); the FAIL is the measurement and stands. The commands a runner with a server must execute are written out above so the next run is a run, not a re-derivation |
 | 2 The fallback path, end to end, offline | **PASS** | `docker run --rm --network none -v <ext>:/ext:ro -v <tree>:/tree:ro -v <wheels>:/wheels:ro -e UV_FIND_LINKS=/wheels -e UV_OFFLINE=1 … uv run --no-cache tools/gate_40_5_fallback.py --tree /tree`, exit 0, eleven steps. `network interfaces: ['lo']`; no store file written and `read_store.py` still `'repo'`; the nine conditional texts clean; `core.output_folder` holding 17 planning documents; the `tickets.py` round-trip green; `unbind` byte-identical. `OK: the fallback half ran end to end with no Atlassian MCP tools and no network`. The same run is green on the Windows host |
 | 3 The two paths are the same commands | **PASS, with one named difference** | The command list above: one list, two columns. The difference is step 5's `--jira-store`, the operator's declaration under 40.1, not a capability probe. Every agent-run command is identical |
 | 4 The reduction cannot come back: scripts | **PASS** | Extensions `tools/test_atlassian_reduction.py` `references`: all six names (`confluence_publish.cjs`, `confluence_page_tree.cjs`, `confluence_collision_check.cjs`, `jira_dc_mock.py`, `confluence_dc_mock.py`, `test_confluence_engine.py`) over the **whole** repository, comments included; mutants `reference in bind-targets`, `reference in a tool`, `reference in README`, `jira mock back in a tool`, `confluence mock back in a skill`, `engine test back in CI` all red. All seven extensions checks green and **32 of 32 mutants red** at the gate commit. `ma-agents` `test/atlassian-return-fences.test.js` AC4 + its mutant: each of the six found in code and in a comment, and `confluence_publish_v2.mjs` not mistaken for one. One scope difference between the repositories, deliberate: the extensions scan is the whole repository; in `ma-agents` it is the shipped and installer roots, because `_bmad-output/` is the planning history and the decisions that removed those six files must name them to say so (P5-12.1 names five in one sentence) |
@@ -144,14 +151,43 @@ them caught a defect in this story's own diff and that is the evidence that the 
 | `ma-agents` | `8c65f68` (gate commit) | `Test Chain (Linux, uv)`, `Offline Install Gate`, `Bundle Drift Guard`, PR #207 | **success** |
 | `ma-agents` | `efbd445` | `Test Chain (Linux, uv)` 48999167988 | failure — the fence walked directories and read CI-installed upstream modules under `.agents/` |
 
-Both `main` lines are unchanged by this story; neither PR is merged, and neither may be while AC1 stands at
-FAIL.
+Both `main` lines were unchanged by this story at the time of writing, and neither PR was merged. *(Both have
+since merged — `ma-bmad-extensions` #20 as `bf880ce` and `ma-agents` #207 as `bac600c`, both CI green. The
+sentence that followed here said neither may merge while AC1 stands at FAIL; that was the gate runner's
+reading of its own authority, and the decision was not its to make. The PO waived AC1 on the same day — see
+`## Waiver` — and Epic 40 closes on that waiver, not on a passing AC1.)*
 
 ## Waiver
 
-**None.** AC1 allows an explicit PO waiver, with its reason, as the only way past a FAIL. No waiver was given
-for this run, and a gate runner cannot name one on the PO's behalf. If the PO chooses to waive AC1, the waiver
-belongs here with its author, its date and its reason; silence is not a waiver.
+**Granted, for AC1 only.** AC1 allows an explicit PO waiver, with its reason, as the only way past a FAIL. At
+the time of the run none had been given, and this section said so; the waiver below was named after the run,
+on the same day, and after this record had merged (PR #207, commit `bac600c`). A gate runner still cannot name
+one on the PO's behalf — this one was named by the PO and is quoted, not paraphrased.
+
+| | |
+|---|---|
+| **AC waived** | AC1 — the MCP path, end to end |
+| **Author** | Alon Mayaffit, PO |
+| **Date** | 2026-12-12, after the gate run |
+| **Scope** | AC1 of this gate only. No other AC, no other gate, no other epic. |
+
+**Reason, in the PO's words:** *"No Atlassian MCP server is available to this project and none can be
+provisioned for the gate. The fallback half is demonstrated in full; the MCP path is accepted on the strength
+of the per-skill tests until an instance exists."*
+
+What the waiver does, and what it does not do:
+
+- It **closes Epic 40** on this record. Every other AC passed and is measured above.
+- It does **not** convert AC1 to a PASS. The AC table above still reads FAIL, deliberately, and the measured
+  verdict in `## Verdict` is unchanged. **The MCP path remains undemonstrated**, and the closure of Epic 40 is
+  not evidence that it works.
+- It does **not** retire *"What a runner with an MCP server must execute"*. That section stays as the
+  specification of the run that was never made, so the first runner with an instance executes a run rather
+  than re-deriving one.
+- The per-skill tests the reason rests on are those under AC4–AC10: `test_jira_verbs.py` (the verb record held
+  to the MCP form alone), `test_bind.py` (the nine slots, both branches in every text) and
+  `test_jira_starter.py` (the store starter's `setup` verb). They establish what the module *says* and
+  *writes* for the MCP path. They do not establish that an MCP server answers it.
 
 ## What was not run, and why
 
