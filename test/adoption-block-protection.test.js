@@ -542,6 +542,34 @@ test('a HALF-MANGLED marker pair is reported per file; the install is not taken 
 
 console.log('\nAC5: the CLAUDE.md import rule, so the loop ends');
 
+test('a mangled AGENTS.md plus an importing CLAUDE.md: no throw, and CLAUDE.md gets the block', () => {
+  // FOUND IN REVIEW, AFTER THE PR OPENED. The per-file catch added for the
+  // splice did not cover the AC5 branch, which reads AGENTS.md through
+  // `currentBlock` BEFORE the splice is reached — `findBlock` -> `locate`
+  // throws on an unbalanced pair, so the whole install went down in the exact
+  // scenario this story exists for: an adoption run deleting one line of a
+  // pair. The targets are walked in order, so AGENTS.md has already been
+  // attempted and skipped (nothing written) by the time CLAUDE.md asks.
+  const root = mktemp();
+  fs.writeFileSync(path.join(root, 'AGENTS.md'), `${mb.MA_AGENTS_MARKERS.start}\n## ma-agents\nstuff\n`);
+  fs.writeFileSync(path.join(root, 'CLAUDE.md'), 'some prose\n\n@AGENTS.md\n');
+  const agentsBefore = fs.readFileSync(path.join(root, 'AGENTS.md'));
+
+  let res;
+  assert.doesNotThrow(() => { res = inject.injectBlock({ projectRoot: root, ...BLOCK_ARGS }); },
+    'the AC5 branch took the install down on a mangled AGENTS.md');
+  assert.deepStrictEqual(res.skipped.map((s) => s.file), ['AGENTS.md']);
+  assert.deepStrictEqual(res.written.map((w) => w.file), ['CLAUDE.md'],
+    'CLAUDE.md was skipped too, so the instructions are in NEITHER file');
+  assert.ok(mb.findBlock(fs.readFileSync(path.join(root, 'CLAUDE.md'), 'utf8'), mb.MA_AGENTS_MARKERS),
+    'no block in CLAUDE.md, and none in AGENTS.md either');
+  assert.ok(fs.readFileSync(path.join(root, 'AGENTS.md')).equals(agentsBefore),
+    'the mangled file was written to anyway');
+  // The predicate itself, so the decision is pinned and not only its effect.
+  assert.strictEqual(inject.primaryHoldsBlock(path.join(root, 'AGENTS.md')), false);
+});
+
+
 function withClaude(text) {
   const root = mktemp();
   fs.writeFileSync(path.join(root, 'CLAUDE.md'), text);

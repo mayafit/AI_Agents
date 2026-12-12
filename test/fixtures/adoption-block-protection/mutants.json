@@ -93,7 +93,7 @@
       "ac": "AC5",
       "what": "the import rule is dropped, so the installer re-appends into CLAUDE.md and the loop restarts",
       "file": "lib/v7-install/inject.js",
-      "find": "      if (t.file === 'CLAUDE.md'\n        && importsPrimary(text)\n        && currentBlock(primaryAbs, fsImpl) !== null) {",
+      "find": "      if (t.file === 'CLAUDE.md'\n        && importsPrimary(text)\n        && primaryHoldsBlock(primaryAbs, fsImpl)) {",
       "with": "      if (false) {",
       "suites": [
         "test/adoption-block-protection.test.js"
@@ -252,6 +252,17 @@
       "with": "    present: fact.outcome === 'wrote' || fact.outcome === 'unchanged',",
       "suites": [
         "test/install-update-status.test.js"
+      ]
+    },
+    {
+      "id": "m23",
+      "ac": "AC5",
+      "file": "lib/v7-install/inject.js",
+      "what": "the AC5 branch reads a mangled AGENTS.md unguarded again, taking the install down at step 8",
+      "find": "        && primaryHoldsBlock(primaryAbs, fsImpl)) {",
+      "with": "        && currentBlock(primaryAbs, fsImpl) !== null) {",
+      "suites": [
+        "test/adoption-block-protection.test.js"
       ]
     }
   ]

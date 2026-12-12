@@ -376,7 +376,7 @@ that nothing this story writes into a user's project says otherwise.
 
 ### Also run
 
-`test/adoption-block-protection.test.js` 49/0 · `test/instruction-file-coexistence.test.js` 46/0 ·
+`test/adoption-block-protection.test.js` 50/0 · `test/instruction-file-coexistence.test.js` 46/0 ·
 `test/customize-contract-v7.test.js` 70/0 · `test/instruction-block.test.js` 22/0 ·
 `test/install-block-injection.test.js` 17/0 · `test/install-flow-parity.test.js` 13/0 ·
 `test/install-update-status.test.js` 15/0 · `test/uninstall-exact-record.test.js` 14/0 ·
@@ -390,7 +390,7 @@ that nothing this story writes into a user's project says otherwise.
 `git merge-base HEAD feature/epic-31` in a worktree that has no such local branch. Pre-existing,
 unrelated, unchanged by this story; measured on both trees rather than assumed.
 
-### Mutants — 22 of 22 red
+### Mutants — 23 of 23 red
 
 `node scripts/run-39-7-mutants.js` (set: `test/fixtures/adoption-block-protection/mutants.json`).
 Each applies one substring replacement, runs the named suites, restores the file from the bytes read
@@ -420,6 +420,7 @@ a moment earlier and verifies the restore by sha256.
 | m20 | AC7 | a publish with no `--tag` walks past the fence, though npm sends it to `latest` | RED — 1 failing |
 | m21 | AC7 | a duplicated tracker row is read first-match-wins | RED — 1 failing |
 | m22 | AC2 | the record stores the run's outcome again, orphaning a region uninstall would remove | RED — 1 failing |
+| m23 | AC5 | the AC5 branch reads a mangled `AGENTS.md` unguarded again | RED — 1 failing |
 
 **m13–m22 came out of the self-review** (`.agents/skills/bmad-code-review`, three independent
 reviewers over the diff). Each one is a defect that was in the first draft and is now fixed; the
@@ -498,6 +499,34 @@ mutant runner's header contradicting its own restore code, converting a mixed-en
 and exiting 0 on an unknown mutant id; `PATH_REL_*` compared as string literals rather than the
 exported constants; an AC4 assertion on a line the fixture carries twice; a tracker row that is
 present but oddly shaped reported as "no row".
+
+**Found in review AFTER the PR opened — the step-8 escape was still open through the AC5 branch.**
+The per-file `try`/`catch` added for the splice (item 1 above) did not cover the AC5 condition, which
+reads `AGENTS.md` through `currentBlock` BEFORE the splice is reached: `findBlock` → `locate` throws
+on an unbalanced pair, so a mangled `AGENTS.md` plus a `CLAUDE.md` that imports it still took the
+whole install down — the precise scenario this story exists for. Reproduction:
+
+```js
+fs.writeFileSync(path.join(d, 'AGENTS.md'), MA_AGENTS_MARKERS.start + '\n## ma-agents\nstuff\n');
+fs.writeFileSync(path.join(d, 'CLAUDE.md'), 'some prose\n\n@AGENTS.md\n');
+injectBlock({ projectRoot: d, version: '4.0.0', modules: ['x'], uvConfig: 'u', pythonInstallDir: 'p' });
+// MarkerBlockError: ambiguous markers ...: 1 start line(s), 0 end line(s); refusing to write
+```
+
+Fixed with `primaryHoldsBlock`, which answers **no** for a mangled primary — a decision, not a
+swallowed error, and it runs in the safe direction: the AC5 skip rests on "the block is in
+`AGENTS.md`", which is false twice over there (this run wrote nothing to it, and the stranded text
+is not a block any reader can identify as ours), so skipping would leave the instructions in
+NEITHER file while the run reported success. A duplicate is visible and is de-duplicated by the next
+clean run; absent instructions are not. Test: `a mangled AGENTS.md plus an importing CLAUDE.md`.
+Mutant **m23**, and **m8** re-pointed at the new condition.
+
+**Other callers of `currentBlock`:** two, both checked. `test/install-block-injection.test.js:208`
+reads a file the test itself wrote through `injectBlock` one line earlier, so it can never be
+mangled — and it is a test assertion, not a production path. The AC5 branch was the only production
+caller that could reach a file it did not write. `currentBlock` is deliberately left THROWING, so no
+future caller is handed a quiet `null` that reads as "there is no block" when the truth is "there is
+no answer".
 
 **Not accepted.** Non-atomic `writeFileSync` on the customization file (both hunters). Real, but it
 is the pattern every other writer in this installer uses, and changing one of them in a story about
