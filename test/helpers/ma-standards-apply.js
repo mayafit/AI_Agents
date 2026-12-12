@@ -19,7 +19,9 @@
  */
 
 const path = require('path');
-const { spliceFile, removeFile, MA_STANDARDS_MARKERS } = require('../../lib/inject/marker-block');
+const {
+  spliceFile, removeFile, managedBody, MA_STANDARDS_MARKERS,
+} = require('../../lib/inject/marker-block');
 
 const INSTRUCTION_FILES = Object.freeze([
   'AGENTS.md',
@@ -41,12 +43,20 @@ function checkFiles(files) {
 
 /**
  * Write the ma-standards block into each file.
+ *
+ * Story 39.7 AC3: the caller's `body` is wrapped by `managedBody`, so the
+ * tool-managed notice is the first line inside the markers in every file this
+ * writer writes and no caller can forget it. That is the form Story 37.2
+ * copies into `ma-bmad-extensions`; this repository cannot write that one for
+ * it (39.7 "Out of scope").
+ *
  * @returns {Object<string,string>} file -> 'created'|'appended'|'replaced'|'unchanged'
  */
 function apply(projectRoot, body, { files = MARKDOWN_FILES } = {}) {
   checkFiles(files);
   const result = {};
-  for (const f of files) result[f] = spliceFile(path.join(projectRoot, f), MA_STANDARDS_MARKERS, body);
+  const managed = managedBody('ma-standards', body);
+  for (const f of files) result[f] = spliceFile(path.join(projectRoot, f), MA_STANDARDS_MARKERS, managed);
   return result;
 }
 

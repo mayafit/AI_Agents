@@ -1,0 +1,17 @@
+[workflow]
+# ma-agents:start workflow.persistent_facts
+#
+# GENERATED AND OWNED BY ma-agents. This region is rewritten on every
+# `ma-agents v7 install` and `update`, and removed by `uninstall`.
+# Anything OUTSIDE the two marker lines is yours and is kept as you left it.
+#
+# TO ADD YOUR OWN standing facts, put them in
+#     _bmad/custom/bmad-project-context.user.toml
+# as `persistent_facts = [ "your fact" ]`. Upstream's merge rule for arrays is
+# APPEND, so yours and this one both survive. Adding a SECOND
+# `persistent_facts` to THIS file is a TOML error and discards both.
+#
+persistent_facts = [
+  "The instruction files AGENTS.md and CLAUDE.md in this project carry blocks written and owned by other tools, each delimited by an exact pair of marker lines: `<!-- ma-agents:start -->` / `<!-- ma-agents:end -->` (owned by the ma-agents installer) and `<!-- ma-standards:start -->` / `<!-- ma-standards:end -->` (owned by ma-standards-apply). Both blocks, in both files, are tool-managed. Retain them in place, byte for byte, including their marker lines: never de-duplicate them, never relocate them, never rewrite or summarise their contents, and never delete them. A copy of one of these blocks in CLAUDE.md that repeats the copy in AGENTS.md is NOT a duplicate to remove — it is that file's own managed copy, and removing it is overwritten by the owning tool on its next run. Do not move their contents into a managed block of your own, and do not record them in a ledger as instructions to relocate, rewrite or delete.",
+]
+# ma-agents:end

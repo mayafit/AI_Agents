@@ -168,14 +168,20 @@ function upstreamBody(rev) {
 // Our writers' bodies per revision (content inside blocks is out of scope)
 // ---------------------------------------------------------------------------
 
+// Story 39.7 AC3: the real `blockBody` (lib/v7-install/inject.js) wraps its text
+// in `managedBody`, so this model does the same — the expected bytes in the case
+// table are the bytes the real writer produces, not a looser shape. The
+// `ma-standards` side is wrapped by `maStandards.apply` instead, which is where
+// its real writer will wrap it, so `maStandardsBody` stays raw and `bodyOf`
+// wraps it for the byte model.
 function maAgentsBody(rev) {
-  return [
+  return mb.managedBody('ma-agents', [
     '## ma-agents',
     '',
     `Installed by ma-agents 4.0.${rev}. Modules: core-tools, method, ma-standards, ma-ops.`,
     '- Entry point: invoke the `bmad` skill for every BMAD workflow.',
     '- Skill activations read `UV_CONFIG_FILE=.ma-agents/uv.toml` and `UV_PYTHON_INSTALL_DIR=.ma-agents/runtime/python`.'
-  ].join('\n');
+  ].join('\n'));
 }
 function maStandardsBody(rev) {
   return [
@@ -193,7 +199,7 @@ function markersOf(owner) {
 }
 function bodyOf(owner, rev) {
   if (owner === 'ma-agents') return maAgentsBody(rev);
-  if (owner === 'ma-standards') return maStandardsBody(rev);
+  if (owner === 'ma-standards') return mb.managedBody('ma-standards', maStandardsBody(rev));
   return upstreamBody(rev);
 }
 function renderBlockText(owner, rev, eol) {
@@ -369,8 +375,9 @@ function buildCases() {
       upstream: 'read at run time from skills/bmad-project-context/references/template.md (lines 17 and 52 at e734d3a)'
     },
     bodies: {
-      'ma-agents': [null, maAgentsBody(1), maAgentsBody(2), maAgentsBody(3)],
-      'ma-standards': [null, maStandardsBody(1), maStandardsBody(2), maStandardsBody(3)]
+      // The bodies AS WRITTEN, Story 39.7 AC3's tool-managed first line included.
+      'ma-agents': [null, bodyOf('ma-agents', 1), bodyOf('ma-agents', 2), bodyOf('ma-agents', 3)],
+      'ma-standards': [null, bodyOf('ma-standards', 1), bodyOf('ma-standards', 2), bodyOf('ma-standards', 3)]
     },
     upstreamProvenance: UPSTREAM_PROVENANCE,
     cases
