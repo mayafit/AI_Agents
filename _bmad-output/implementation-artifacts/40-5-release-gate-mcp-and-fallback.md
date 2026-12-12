@@ -1,7 +1,7 @@
 # Story 40.5 — Release gate: both paths proved, and a fence that stops the reduction coming back
 
-Status: review
-Blocked on: nothing in this project — 40.4, 40.6 and 40.7 are all merged. The gate ran on 2026-12-12 and its verdict is **FAIL on AC1**: an Atlassian MCP server available to the gate runner is the one thing still missing, and only the PO can waive it.
+Status: done
+Blocked on: nothing. The gate ran on 2026-12-12; its measured verdict is **FAIL on AC1** (no Atlassian MCP server available to the runner), and the PO **waived AC1 that day**, with the reason quoted in the gate record's `## Waiver`. The story is done on that waiver, not on a passing AC1 — the MCP path is still undemonstrated. **Epic 40 closes here.**
 Wave: 4 (Epic 40; closes the epic)
 
 **FR:** FR289, FR290, FR300. **NFR:** NFR84 (the gates run against the pinned tree). **Decisions:** **P5-12** (Atlassian through MCP, 2026-12-06), which revises P5-11.4 and P5-11.9; **P5-13** (GA re-pin, 2026-12-10), which fixes the bind table at nine slots. P5-12.9 is this story: the two halves against one command list, the four return fences in both repositories, and a FAIL or a named waiver in place of a skip.
@@ -107,4 +107,6 @@ Per AC above. The four return fences belong in the extensions repository's gate 
 
 **Not run, and why.** AC1's second-publish check (no server). `gate_40_5_fallback.py` as a CI step — it needs `--network none` plus one wheel; the extensions `offline` job has both, and wiring it there is left as a PO decision rather than done unasked. A Windows `--network none` run.
 
-**Open for the PO.** Whether to waive AC1 (with a reason, in the record) or hold Epic 40 open until a runner with an Atlassian MCP server exists; and whether to wire the fallback runner into the extensions `offline` job. Not touched, by instruction: the sprint-status rows of done stories, and every story marked done.
+**Decided by the PO, 2026-12-12.** AC1 is **waived**, with the reason quoted verbatim in the gate record's `## Waiver`: no Atlassian MCP server is available to this project and none can be provisioned for the gate; the fallback half is demonstrated in full, and the MCP path is accepted on the strength of the per-skill tests until an instance exists. **Epic 40 closes on that waiver.** The measured FAIL is unchanged and stays in the record — the closure is not evidence that the MCP path works, and the command list for a runner with a server stays written out for whoever first has one.
+
+**Still open:** whether to wire `gate_40_5_fallback.py` into the extensions `offline` CI job. Not touched, by instruction: the sprint-status rows of done stories, and every story marked done.
