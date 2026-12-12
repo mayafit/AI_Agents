@@ -1,6 +1,6 @@
 # Story 39.7 — Adoption must not take our managed blocks apart: declare them tool-managed, repair them deterministically, and prove it
 
-Status: review
+Status: done — by the PO's acceptance of AC6 as INCONCLUSIVE (Story 39.8, 2026-12-12), not by AC6 passing.
 Blocked on: none (37.2 and 39.2 are `done` and cannot absorb this; see Context). Blocks 39.5.
 Wave: 3 (Epic 39; precedes 39.5, which moves to Wave 4)
 

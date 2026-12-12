@@ -1,6 +1,6 @@
 # Story 39.8 — Record the PO's acceptance of Story 39.7 AC6 as INCONCLUSIVE, supersede its PASS rule, and open the 39.7 release fence on that basis
 
-Status: backlog
+Status: done
 Blocked on: none. Story 39.7 is delivered (PR #209 `6a1f0be`, AC6 record PR #210 `24eeb54`) and is not reopened by this story.
 Wave: 3 (Epic 39; same wave as 39.7, precedes 39.5)
 
@@ -60,14 +60,14 @@ The reasoning, as given:
 
 ## Tasks / Subtasks
 
-- [ ] T1 Have the PO confirm the decision text above
-- [ ] T2 Move the `39-7-adoption-block-protection` row to `done` with the leading note; add the `39-8` row as `done` (AC3) — **in the delivering change, after T1**
-- [ ] T3 Run `publishBlockers` before and after, and the `publish-npm.js --tag latest --dry-run` dry run; paste the outputs (AC4)
-- [ ] T4 Reconcile 39.5's four passages (AC5)
-- [ ] T4b Set 39.7's `Status:` line to `done` with the one-clause basis (AC2, AC3); add the `epics.md` line (AC6)
-- [ ] T4c Reword the fence's docstring and refusal text; run its tests before and after (AC7)
-- [ ] T5 Check the diff is the AC8 paths, and that 39.7's diff is its Status line only (AC2, AC8)
-- [ ] T6 Write the verification record
+- [x] T1 Have the PO confirm the decision text above
+- [x] T2 Move the `39-7-adoption-block-protection` row to `done` with the leading note; add the `39-8` row as `done` (AC3) — **in the delivering change, after T1**
+- [x] T3 Run `publishBlockers` before and after, and the `publish-npm.js --tag latest --dry-run` dry run; paste the outputs (AC4)
+- [x] T4 Reconcile 39.5's four passages (AC5)
+- [x] T4b Set 39.7's `Status:` line to `done` with the one-clause basis (AC2, AC3); add the `epics.md` line (AC6 — already delivered by the drafting PR #211)
+- [x] T4c Reword the fence's docstring and refusal text; run its tests before and after (AC7)
+- [x] T5 Check the diff is the AC8 paths, and that 39.7's diff is its Status line only (AC2, AC8)
+- [x] T6 Write the verification record
 
 ## Dev Notes
 
@@ -91,4 +91,100 @@ Answered 2026-12-12 and applied above: author line is "Alon Mayaffit, PO"; the f
 
 ## Verification record
 
-Not started. This story was drafted 2026-12-12 on branch `docs/39-8-ac6-supersession` from `main` at `24eeb54`. **No tracker row other than the new `39-8` row was added or moved by the drafting change**, `39-7-adoption-block-protection` included, and the fence is still shut (the one edit made alongside the draft is the `epics.md` line, AC6): `publishBlockers({tag:'latest'})` at `24eeb54` returns one blocker. The record is written when the story is delivered.
+**Drafting.** This story was drafted 2026-12-12 on branch `docs/39-8-ac6-supersession` from `main` at `24eeb54`. **No tracker row other than the new `39-8` row was added or moved by the drafting change**, `39-7-adoption-block-protection` included, and the fence was still shut (the one edit made alongside the draft is the `epics.md` line, AC6): `publishBlockers({tag:'latest'})` at `24eeb54` returned one blocker.
+
+**Delivery.** Delivered 2026-12-12 on branch `feat/39-8-open-the-fence` from `main` at `f30d819`.
+
+### AC-by-AC
+
+| AC | Verdict | Evidence |
+| --- | --- | --- |
+| AC1 the decision is recorded and does not read as a PASS | **PASS** | The `### The PO decision (2026-12-12)` section above, unchanged by this delivery: date, author (`Alon Mayaffit, PO`), reasoning, condition (i) met by M1–M3, condition (ii) unmet by C1–C3, and the explicit "the behavioural half … was never demonstrated". Checked by reading, not by a grep for one phrasing: `git diff main..HEAD \| grep -c "^+.*AC6"` → 20 added lines mention an AC6. Fourteen carry an explicit qualifier (`INCONCLUSIVE`, `not by AC6 passing`, `did not pass`, `not re-asserted as a PASS`, `superseded`). The other six were each read: three are **this story's own AC6** (the `epics.md` criterion, a different AC6 entirely), one is the drafting note, one is the pasted *before* blocker output quoting the old refusal verbatim as history, and one is the fence docstring's mid-sentence line that the next line qualifies. **No added line in any of the five files asserts that 39.7's AC6 passed or that the mitigation is proven.** |
+| AC2 39.7 cited as superseded, both directions, 39.7 not edited | **PASS** | Forward pointer: this file cites `39-7-adoption-block-protection.md` AC6 at `24eeb54`. Reverse: `git diff --numstat main..HEAD -- _bmad-output/implementation-artifacts/39-7-adoption-block-protection.md` → `1  1`, and the full diff of that file is the `Status:` line and nothing else (pasted below). The 39.7-side pointer lives in the tracker row's comment: `grep -n '39-7-adoption-block-protection:' sprint-status.yaml` → one row, line 549, whose comment names `Story 39.8` and the path `_bmad-output/implementation-artifacts/39-8-ac6-supersession.md`. |
+| AC3 the tracker moves | **PASS** | `sprint-status.yaml`: `39-7-adoption-block-protection` `backlog` → `done` with a leading note naming the basis (`DONE 2026-12-12 BY ACCEPTANCE, NOT BY AC6 PASSING`, verdict word `INCONCLUSIVE` present), existing comment kept after `Prior note:`; `39-8-ac6-supersession` `backlog` → `done`. `git diff --numstat` → `3  3`. **Three rows, not the two AC3 names**: `39-5-release-gate-ga` is also corrected, on the same authorisation that widened AC8. Its comment read `39-5 is now BLOCKED-ON 39-7 … re-asserts 39-7 AC1-AC7`, and after this story both halves are untrue. The coordinator's words: *"AC3's PASS condition naming two rows is not a reason to leave a third one saying something untrue."* The correction says the 39-7 blocker is cleared **on that axis only**, that 36.7's GO-39.5 and AC1's never-waived rule stand, that the gate re-asserts 39.7 **AC1–AC5 and AC7**, that 39.7's AC6 is carried as the accepted INCONCLUSIVE and not re-asserted as a PASS, and it names the two sentences of its own `Prior note:` that it supersedes. Line endings preserved, checked directly rather than inferred: after the edit the file has 559 CRLF and 0 bare LF, and `file` still reports `with CRLF line terminators`. 39.7's `Status:` line set to `done` with the one-clause basis. |
+| AC4 the fence is shown to open | **PASS** | Outputs below. |
+| AC5 39.5's precondition text reconciled | **PASS** | `git diff main..HEAD -- …/39-5-release-gate-ga.md` touches exactly four passages: the `Also blocked on:` line, precondition 3, AC1, T1b. Each says 39.7 is `done` by the 39.8 acceptance, re-asserts 39.7 AC1–AC5 and AC7, carries 39.7's AC6 as accepted-inconclusive and **not** as a PASS, and states the unblocking is on the 39.7 axis only. 39.5 still says it cannot start: its `Status: backlog`, precondition items 1 and 2, AC1's never-waived rule, T1 and the `Verification record` ("Not started, and **cannot start**") are untouched, and T1b stays unticked because re-asserting 39.7's ACs is still this gate's own work. Precondition 3 is marked **satisfied, not waived**, and says so in those words, so it cannot be read later as a waiver. |
+| AC6 epics.md shows the supersession | **PASS (already delivered)** | `epics.md` line 5986 carries the 39.8 entry and line 5990 reads `Wave 3: 39.7, 39.8` — both landed with the drafting PR #211, as this file's drafting note records. No further edit was needed, so this delivery does not touch `epics.md`. |
+| AC7 the fence's words match the decision, behaviour unchanged | **PASS** | `git diff main...HEAD -- scripts/release-fence.js` is the docstring's `WHY A TRACKER ROW` paragraph plus a new `WHAT SETTLED IT` paragraph, and one refusal string. No control-flow line, no change to `publishBlockers`'s return shape, no change to the fail-closed branches. `node test/adoption-block-protection.test.js` → **50 passed, 0 failed** (same count as on `main`). Fail-closed re-run by hand after the move: unreadable tracker, missing row, duplicate contradictory rows and a non-`done` status each still return exactly one blocker. No test asserted the old wording, so no assertion was updated. |
+| AC8 nothing else changes | **PASS, against a list widened by one file — see below** | `git diff --name-only main..HEAD` → the five AC8 paths (`39-5-release-gate-ga.md`, `39-7-adoption-block-protection.md`, `39-8-ac6-supersession.md`, `sprint-status.yaml`, `scripts/release-fence.js`) **plus `test/adoption-block-protection.test.js`**. `epics.md` is absent because AC6 already landed in PR #211. No fixture and no other code. |
+
+#### AC8 widened by one named file: `test/adoption-block-protection.test.js`
+
+**Authorised 2026-12-12 by the PO's coordinator, in the same chain that carried the PO decision this story records, and written down here because scope changes that live only in a conversation are how holes get kept.**
+
+AC8 says the delivering change touches no test. That was written before anyone knew that **the row's own move would make a mutant permanently unkillable**. The first attempt at this delivery honoured AC8, reported 22/23 with m11 surviving, and logged it as a follow-up. The coordinator overrode that:
+
+> *"A permanently vacuous mutant on the integration point of the control that guards every `npx ma-agents` publish is the same defect [as Story 40.4's stale mutant anchor and 39.7's own m8], and AC8 was written before we knew the row's own move would create it. Scope that protects a hole is not worth keeping."*
+
+The widening is **one file and two changes**, both inside the AC7 fence's own test section, and it adds no production code:
+
+1. **m11's killer can fail again.** The old case spawned the shipped `publish-npm.js` against the **live** repository root and asserted the fence's refusal only `if (LIVE.status !== DONE)`. Correct while the row could still say `backlog`; permanently vacuous once it said `done`, because a tracker row does not move backwards. Replaced by **`scratchPublishRoot({version, row})`**, which copies `scripts/publish-npm.js`, `scripts/release-fence.js`, `package.json` and a tracker into a temp root with **both** inputs pinned — so a case can exist in which the **fence is the only thing refusing**, which is the only context where m11 is observable. It is still a spawn of the real script, so a mutant that leaves the `require` and the identifier in place still dies; it was **not** weakened into a grep. `node scripts/run-39-7-mutants.js` → **23/23 red**, m11 among them.
+2. **The `4.0.0` fall-through is disarmed, by the same change.** Stated explicitly because it was asked for: **no case spawns the script against the live root any more.** The old live-root case would, at Story 39.5's version bump, have found `decide()` no longer refusing and the fence already open, fallen through to a real `npm publish --dry-run`, reached the registry from a unit test and silently stopped asserting its point. The two replacements pin the version (`4.0.0` and `4.0.0-beta.1`) and the row (`backlog` and `done`), so neither the bump nor the row can disarm them. Belt and braces: `spawnPublish` also takes `npm` off the `PATH`, so if a future mutant ever walks past every refusal it fails to find npm instead of reaching the registry.
+
+The second case is new coverage the story earned: with the row `done`, the refusal **must not name the 39.7 row** and the FR281 pre-release rule **must** still speak. That is AC4's property, now a test rather than a pasted output.
+
+### AC4 — the fence opening
+
+Before the move, on this branch at `f30d819`:
+
+```
+$ node -e "console.log(require('./scripts/release-fence.js').publishBlockers({tag:'latest'}))"
+[
+  "Story 39-7-adoption-block-protection is `backlog` at sprint-status.yaml:549, not `done`. Story 36.7's GA re-gate (verdict STOP, blocking item 4) requires the adoption mitigation to be finished before 4.0.0 goes to dist-tag `latest`: the default adopt proposal was observed deleting the installer's own block from AGENTS.md and CLAUDE.md. Finish Story 39.7 — AC6 included, which needs a control run that reproduces the deletion — and move the row."
+]
+$ node -e "console.log(require('./scripts/release-fence.js').publishBlockers({tag:'beta'}))"
+[]
+```
+
+After the move:
+
+```
+$ node -e "console.log(require('./scripts/release-fence.js').publishBlockers({tag:'latest'}))"
+[]
+$ node -e "console.log(require('./scripts/release-fence.js').publishBlockers({tag:'beta'}))"
+[]
+```
+
+The shipped script, after the move:
+
+```
+$ node scripts/publish-npm.js --tag latest --dry-run
+publish refused: refusing to publish the pre-release 4.0.0-beta.1 on dist-tag `latest` (FR281). A pre-release goes on `beta`; `latest` is for a 4.0.0 released by Story 39.5 on an upstream GA tag.
+(exit 1)
+```
+
+That refusal **no longer names `39-7-adoption-block-protection`**, which is what AC4 and 39.5's T1b asked for. It still refuses, on the FR281 pre-release version rule, and that refusal is correct and untouched: `4.0.0-beta.1` may not take `latest`, and only Story 39.5 publishes `4.0.0`. **Nothing was published and no tag was pushed.**
+
+### Suites
+
+| Command | Result |
+| --- | --- |
+| `node test/adoption-block-protection.test.js` | **51 passed, 0 failed** (50 before the m11 fix) |
+| `node test/release-gate-epic-31.test.js` | 43 passed, 0 failed — the Epic 31 census did **not** move (this change adds no file) |
+| `node scripts/run-39-7-mutants.js` | **23/23 red**, m11 among them |
+
+### The m11 mutant: it survived, and it was fixed rather than filed
+
+Recorded in full because the first attempt at this delivery got it wrong, and the correction is the point.
+
+**What happened.** The row moving to `done` made **m11, "the publish script stops calling the fence"** (`refusals.push(...publishBlockers({ tag: args.tag }))` → `refusals.push()`) survive, taking the harness from 23/23 to 22/23. It had been killed by the last line of `the SHIPPED publish script refuses --tag latest`:
+
+```js
+if (LIVE.status !== DONE) assert.match(r.stderr, new RegExp(STORY_ROW));
+```
+
+Conditional **by design** — the file's `LIVE` note rightly refuses to write a test that says "the fence is shut", which would go red forever the moment the row moves to `done`. But with the row `done` the fence emits nothing, the `decide()` pre-release rule satisfied the exit-1 and `publish refused:` assertions on its own, and deleting the fence call changed nothing the case could see. And **permanently**: a tracker row does not move backwards.
+
+**What was done about it.** The first attempt honoured AC8, reported the gap and filed it as a follow-up. The PO's coordinator overrode that and widened AC8 by this one named file — see the AC8 row above for the authorisation and the reasoning. The diagnosis was right and the disposition was wrong: a permanently vacuous mutant sitting on the integration point of the control that guards every `npx ma-agents` publish is the same defect as Story 40.4's stale mutant anchor and 39.7's own m8, and a story's scope boundary is not a reason to ship one.
+
+**The fix, and why it holds.** Both inputs that decide what the script prints — `package.json`'s version (the FR281 rule) and the tracker row (the fence) — are now pinned per case by `scratchPublishRoot({version, row})`. That makes a case exist in which the **fence is the only thing refusing** (`version: '4.0.0'`, `row: 'backlog'`): `decide()` returns ok and contributes nothing, so every byte of the refusal comes from the fence and m11 cannot hide behind the version rule. The real script is still spawned, so the mutant that leaves `require('./release-fence')` and the `publishBlockers` identifier in place still dies — the assertion was not weakened into a grep. Confirmed: `node scripts/run-39-7-mutants.js` → **23/23 red**, with `| m11 | AC7 | the publish script stops calling the fence | RED — adoption-block-protection.test.js: exit 1, 1 failing (MUTANT m11) |`.
+
+**The `4.0.0` fall-through is disarmed by the same change** — stated explicitly, as asked. **No case spawns the script against the live repository root any more.** The live-root case was the hazard: at Story 39.5's version bump the FR281 refusal disappears, the fence is already open, and it would have fallen through to a real `npm publish --dry-run` — a unit test reaching the registry and silently no longer asserting its point. Its replacements pin the version and the row, so the bump cannot arm them; and `spawnPublish` takes `npm` off the `PATH` so that a future walk-past fails to find npm rather than reaching the registry.
+
+A second case came with it, covering what this story actually delivered: with the row `done`, the refusal **must not name the 39.7 row**, and the FR281 pre-release rule **must** still speak. AC4's property as a test, not only as a pasted output.
+
+### Findings recorded, not fixed
+
+From the self-review (`bmad-code-review`: Blind Hunter, Edge Case Hunter, Acceptance Auditor). The two that mattered — m11 and the `4.0.0` fall-through — were fixed above, and the stale `39-5-release-gate-ga` row was corrected (see AC3). What remains is one finding that needs no action, because it is an accurate description of where the project now stands:
+
+1. **The fence is now the only mechanical check on a `latest` publish, and it is open.** The two preconditions 39.5 still carries — an upstream GA tag and 36.7's GO-39.5 — have no mechanical check anywhere; `publishBlockers` is called from exactly one place and now returns `[]`. Until Story 39.5, the only thing refusing a `latest` publish is the `-beta.N` suffix in `package.json`. That is the intended shape of the decision — 39.5 owns the GA gate, by record and by release owner, not by script — but it should be a conscious state, not a surprise.
