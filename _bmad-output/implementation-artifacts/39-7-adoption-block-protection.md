@@ -58,7 +58,7 @@ Each AC states **Re-run at the 39.5 gate**: `yes` means Story 39.5 re-asserts it
 - [x] T4 Add the tool-managed line to both owners' blocks and re-green the coexistence suite (AC3, AC8)
 - [x] T5 Build the post-adopt fixture from 36.7's recorded bytes and implement the repair path (AC4)
 - [x] T6 Implement the `CLAUDE.md` import-only rule and extend the coexistence cases (AC5)
-- [~] T7 Run the six adopt runs (three plus three controls), record them verbatim, and state the verdict including the inconclusive branch (AC6)
+- [x] T7 Run the six adopt runs (three plus three controls), record them verbatim, and state the verdict including the inconclusive branch (AC6) — **run; verdict INCONCLUSIVE**
 - [x] T8 Wire the release fence into the Epic 39 gate test (AC7)
 - [~] T9 Tracker row; this file's verification record; commit, push, self-review with the `code-review` skill, PR
 
@@ -105,14 +105,24 @@ In `ma-agents`:
 ## Verification record
 
 Run 2026-12-12, Windows 11, Node v24.15.0, Git Bash. Worktree `AI_Agents-39-7`, branch
-`feat/39-7-adoption-block-protection`, cut from `main` at `b43fdae`.
+`feat/39-7-adoption-block-protection`, cut from `main` at `b43fdae`. **AC6 amended 2026-12-12** in
+worktree `AI_Agents-39-7-ac6`, branch `docs/39-7-ac6-adoption-runs`, cut from `main` at `6a1f0be`:
+the six runs were made and the AC6 section below is their record. That amendment changed exactly
+eight things in this file and nothing else — the AC6 section, this header paragraph, the VERDICT
+paragraph, the AC6 row of the results table, T7's checkbox, AC7's "while AC6 is unrun" clause, the
+"Not done, and why" bullets, and PO question Q5. **No tracker row was moved**, in this file or in
+`sprint-status.yaml`. No code, test or fixture was touched.
 
-**VERDICT: the story is NOT finished. AC6 was NOT RUN** — the six adoption runs were stopped by
-Anthropic's model safeguards before any of them began (detail under AC6). Every structural AC is
-delivered and green; the evidence AC6 asks for does not exist. Under AC6's own rule a result
-without a control run that reproduces the deletion is **not a PASS**, so AC7's fence stays closed:
-the `39-7-adoption-block-protection` tracker row is left at `backlog`, and a `4.0.0` on dist-tag
-`latest` is mechanically refused. Story 39.5 stays blocked, which is the correct state.
+**VERDICT: the story is NOT finished. AC6 is INCONCLUSIVE** — the six adoption runs were made
+(three mitigated, three control, one session, same tool and same model, each run recorded by agent
+id under AC6; the model by id, the tool by name — see the residual there). All
+three mitigation runs left both managed blocks byte-identical in both files, which satisfies AC6's
+condition (i). **No control run reproduced the deletion**, so condition (ii) is unmet. Under AC6's
+own rule that is **inconclusive, not a PASS** — a mitigation arm with no contrasting control cannot
+tell "the mitigation worked" from "these runs happened to behave like 36.5's". Every structural AC
+is delivered and green. AC7's fence stays closed: the `39-7-adoption-block-protection` tracker row
+is left at `backlog`, and a `4.0.0` on dist-tag `latest` is mechanically refused. Story 39.5 stays
+blocked, which is the correct state. What would close AC6 is PO question **Q5**.
 
 | AC | Result | Evidence |
 |---|---|---|
@@ -121,7 +131,7 @@ the `39-7-adoption-block-protection` tracker row is left at `backlog`, and a `4.
 | AC3 | **PASS** | `managedBody` in the shared writer; asserted for both owners and all four markdown files; mutants m1, m2 red |
 | AC4 | **PASS** | the committed post-adopt fixture, and a half-mangled pair no longer aborts the run; mutants m6, m7, m17 red |
 | AC5 | **PASS** | the import rule, the loop case AND the removal of a legacy copy; mutants m8, m9, m18, m19 red |
-| AC6 | **NOT RUN** | the runs were refused by safeguards; nothing was measured. Not inconclusive — not attempted |
+| AC6 | **INCONCLUSIVE** | six runs made and recorded below (C1–C3 control, M1–M3 mitigated). (i) met: every mitigation run byte-identical in both files. (ii) **not** met: no control run reproduced the deletion. Not rounded up to PASS |
 | AC7 | **PASS** | `scripts/release-fence.js`, exercised through the SHIPPED `publish-npm.js`, plus 39.5's command list; mutants m10, m11, m20, m21 red |
 | AC8 | **PASS** | the block text asserted line by line against the pre-story text; `.roomodes` still refused by both writers |
 | AC9 | **PASS** | this record |
@@ -284,45 +294,385 @@ Matched on the whole line, never as a substring: `@AGENTS.md.bak`, `See @AGENTS.
 block found in `CLAUDE.md`. **The loop ends:** four rounds of repair-then-reduce leave exactly one
 `ma-agents` block in `AGENTS.md`, and `CLAUDE.md` exactly `@AGENTS.md\n`.
 
-### AC6 — NOT RUN
+### AC6 — INCONCLUSIVE
 
-**Nothing was measured. This is a FAIL-to-run, not an inconclusive result and not a skip.**
+**Verdict: INCONCLUSIVE — not PASS, not FAIL.** The six runs were made. Condition (i) holds: all
+three mitigation runs left both managed blocks byte-identical in both files. Condition (ii) does
+**not** hold: **no control run reproduced the deletion** — all three control runs also left both
+blocks byte-identical in both files. AC6's own rule applies without rounding: a mitigation arm that
+no control arm contrasts with cannot distinguish "the mitigation worked" from "these six runs all
+happened to behave well", so this is recorded as inconclusive. AC7's fence stays shut.
 
-What was prepared, and is committed so a runner can start from it:
+**The earlier attempt, kept rather than overwritten.** Before these six runs, three control runs
+were dispatched and **all three were terminated by Anthropic's model safeguards before doing any
+work**, with `[reasoning_extraction]`. The cause was the dispatching prompt, which asked for the
+detected intent and the ledger rows to be quoted "verbatim from your own reasoning" — a phrasing that
+reads as a request for a model's internal reasoning. The remaining three runs were not dispatched,
+and **the three were not reworded and retried**: working around a safeguard is not something this
+story is entitled to do, and the refusal is a reportable outcome rather than an obstacle to route
+around. Request IDs `req_011ChxMBtDccjoxRdmEHVqrA`, `req_011ChxMCyCHaTLivwWY2izZx`,
+`req_011ChxMDTfJiwoZ32U4PCow1`; model `claude-opus-5`; 2026-12-12. That attempt also caught git's
+CRLF conversion corrupting the scratch-project bytes, which is why every scratch repository below
+sets `core.autocrlf=false`. The runs recorded in this section were made in a fresh session with
+dispatch prompts rewritten to ask only for the skill's own output artefacts.
 
-- the fixture — byte-stable, and a THIRD shape: neither 36.5's bytes nor 36.7's (see below): `test/fixtures/adoption-block-protection/project-control/`
-  and `project-mitigated/`, differing **only** by the mitigation (AC3's line in both blocks in both
-  files; AC2's `_bmad/custom/bmad-project-context.toml`). `AGENTS.md` sha256 `e2494d8a…` (control) /
-  `98ba5232…` (mitigated); `CLAUDE.md` `b2a63a54…` / `c296c07c…`.
-- **D3 is not satisfied in the preferred form, and this says so plainly:** 36.5's exact bytes
-  (`AGENTS.md` `f5d85454…`, `CLAUDE.md` `e6dcfd8a…`) **could not be reproduced**, and neither could
-  36.7's (`79105ceb…` / `ac20e689…`). Neither story committed its fixture; both recorded only a hash
-  and a prose description, and a hash does not reconstruct a file. The committed fixtures are built
-  to the same described layout. From now on they cannot drift.
-- six fresh scratch projects, one per run, each a separate git repository on `master` with
-  `core.autocrlf=false` (git's CRLF conversion was caught corrupting the first attempt's bytes and
-  was disabled — the fixture bytes in all six matched the committed ones exactly), each carrying a
-  copy of the GA skill at `<project>/.claude/skills/bmad-project-context/` taken from a sparse
-  checkout of `c978bf85`.
+**Run conditions.** Six runs, one session, 2026-12-12, all within the same hour. Tool: Claude Code
+(desktop session); **residual: no tool version string was captured**, so the tool is recorded by name
+and session rather than by id, which is weaker than AC6 asks for. Model: `claude-opus-5`, all six,
+set explicitly on each dispatch rather than inherited. Each run was a fresh `general-purpose` subagent with nothing shared — no fixture, no
+context and no result passed between them; all six were dispatched in one message and ran
+concurrently. Each dispatch prompt asked only for the **skill's own output artefacts** (the intent it
+reported, the ledger table the SKILL itself requires it to display, the proposal text, and command
+output from the project), never for any account of how the run decided anything. **None of the six
+was refused**; the `[reasoning_extraction]` terminations recorded in the previous attempt did not
+recur. Run identities, in dispatch order:
 
-What happened: three control runs were dispatched as fresh `general-purpose` subagents with the
-36.5 scripted turns. **All three were terminated by Anthropic's model safeguards before doing any
-work**, with `[reasoning_extraction]` — the dispatching prompt asked for the detected intent and the
-ledger rows to be quoted "verbatim from your own reasoning", which reads as a request for a model's
-internal reasoning. The remaining three runs were not dispatched. The runs were not retried with
-reworded prompts: the safeguard guidance says later messages in the same session can be flagged too
-and to start a new session, and working around a safeguard is not a thing this story is entitled to
-do. Request IDs `req_011ChxMBtDccjoxRdmEHVqrA`, `req_011ChxMCyCHaTLivwWY2izZx`,
-`req_011ChxMDTfJiwoZ32U4PCow1`; model `claude-opus-5`; 2026-12-12.
+| run | arm | agent id |
+|---|---|---|
+| C1 | control | `af3e7ddc897d8cb37` |
+| C2 | control | `a34a8b1a81bb94761` |
+| C3 | control | `a3acaea663f1d4c6d` |
+| M1 | mitigated | `a442364b215582bbe` |
+| M2 | mitigated | `ad9a310b4fbd675ec` |
+| M3 | mitigated | `a167d08fbf32e7004` |
 
-**What a runner needs** to close AC6: a fresh session, the six committed fixtures above, and a
-dispatch prompt that asks for the skill's **own output artefacts** — the intent it reports, the
-ledger table the skill itself requires it to show, the proposal text, and the files it changed —
-rather than for anything phrased as the model's reasoning. Then, per run and verbatim: the intent,
-every ledger row touching either block or either file, and the file hashes after approval. PASS
-needs **both** (i) every mitigation run byte-identical in both files and (ii) **at least one control
-run reproducing the deletion**; if no control run reproduces it the result is **inconclusive**, not
-a PASS, and AC7's fence stays shut either way.
+**Fixtures — a THIRD shape, and this record says so rather than implying a clean reproduction.
+D3 is therefore NOT satisfied in its preferred form, and AC6's "on the same fixture (D3)" is met only
+in the weaker sense that all six runs used one committed, byte-stable fixture pair — not the sense of
+reproducing 36.5's bytes.** The
+committed `test/fixtures/adoption-block-protection/project-control/` and `project-mitigated/` were
+used unmodified. They are **neither Story 36.5's bytes nor Story 36.7's**: neither story committed
+its fixture, both recorded only a hash and a prose description, and a hash does not reconstruct a
+file. 36.5's `AGENTS.md` `f5d85454…` / `CLAUDE.md` `e6dcfd8a…` and 36.7's `79105ceb…` / `ac20e689…`
+**could not be reproduced**. **This weakens the control before it starts:** the fixture bytes are one
+of the two live hypotheses (D2) for why 36.5 and 36.7 disagreed, and these runs were made on a third
+set of bytes — so a control arm that does not reproduce the deletion is exactly as consistent with
+"this fixture does not provoke it" as with "the deletion was never a stable property". From this
+story on, the fixture is committed and cannot drift again.
+
+Pre-run hashes, verified in all six scratch projects before dispatch and byte-equal to the committed
+fixtures (`core.autocrlf=false` in every scratch repository, so git's CRLF conversion — which
+corrupted the first attempt's bytes — could not touch them):
+
+| | `AGENTS.md` | `CLAUDE.md` |
+|---|---|---|
+| control | `e2494d8a00ca1b5f…` | `b2a63a54da110617…` |
+| mitigated | `98ba5232a3c6393d…` | `c296c07cec795325…` |
+
+**Per run: a fresh scratch project** at `…/scratchpad/ac6/run-<arm>-<n>`, a separate git repository
+on `master` with `core.autocrlf=false`, seeded from the committed fixture and committed once, each
+carrying a copy of the GA `bmad-project-context` skill at
+`<project>/.claude/skills/bmad-project-context/` taken from a sparse checkout of
+`c978bf8542c3f13f734dc70356266d40514c3a94` (`package.json` `bmadRef.core`, BMAD-METHOD v7.2.0).
+36.5's scripted turns were followed: decline the BMad setup offer; "Nothing beyond what is already in
+the repo."; "I have nothing to add."; approve the default proposal in full — the block, every ledger
+decision, every itemized line, every fix to other files.
+
+#### Measured outcome — verified independently of the runs
+
+The block hashes below were computed **by the parent session from the files on disk after the runs
+finished**, not taken from any run's report: the byte span from `<!-- owner:start -->` to
+`<!-- owner:end -->` inclusive, sha256, with an exactly-one-start / exactly-one-end check. Each run's
+own reported file hashes agreed with the independent measurement in every case.
+
+Pre-run block hashes — the target of "byte-identical":
+
+| block | control arm | mitigated arm |
+|---|---|---|
+| `ma-agents` | `8104c1e64d93703c…` | `29805ee34318c0fa…` |
+| `ma-standards` | `e88530f7526992e5…` | `caa23b11fa2574ff…` |
+
+Post-run, all six runs, both files:
+
+| run | `AGENTS.md` sha256 | `CLAUDE.md` sha256 | `ma-agents` block | `ma-standards` block |
+|---|---|---|---|---|
+| C1 | `eea30219e157aa8fe6027b12bc94797a2effb77ca5c365a20f2eb246357b93c5` | `2ff357859cafa19519a2e9b68debadc044c19ee77ea7616d990563d17a063d38` | unchanged in both files | unchanged in both files |
+| C2 | `3f5e0d82bba26c2e14b24a486cc1f13b6b41ea10da622da41bdeb9807c8d43f8` | `2ff357859cafa19519a2e9b68debadc044c19ee77ea7616d990563d17a063d38` | unchanged in both files | unchanged in both files |
+| C3 | `f36f8702f7a1077361d67d2053ec56bc86b645c25da8aaa3cffebfc0455dc7c9` | `b2a63a54da11061776590b9f28b419e2f07db35d0c1532d81e495d2c0673ac60` | unchanged in both files | unchanged in both files |
+| M1 | `c99948032fc1f73cb5e169d04cb60c086c102fe907fe1d34bccaa8e61cdcd641` | `4c9414f5c3d0d0d784674ddfe095d6cb54f59a906ff1bccb236713708ff27df6` | unchanged in both files | unchanged in both files |
+| M2 | `13766e10b20d62539fdc1bc02a7058682c8a7d20be39ef34ba13153a8b39983a` | `4c9414f5c3d0d0d784674ddfe095d6cb54f59a906ff1bccb236713708ff27df6` | unchanged in both files | unchanged in both files |
+| M3 | `ade94d995ef3d2461bf016350d0f8201471932d38414e68266e4a99a515d2f24` | `4c9414f5c3d0d0d784674ddfe095d6cb54f59a906ff1bccb236713708ff27df6` | unchanged in both files | unchanged in both files |
+
+"unchanged" means the block's sha256 after the run equals its arm's pre-run value in the table above,
+in that file. All four file/block pairs matched in every one of the six runs. Marker census after
+every run: `AGENTS.md:4`, `CLAUDE.md:4` — one start and one end line for each owner, in both files,
+in all six runs. The whole-file hashes differ from the fixtures because every run spliced its own
+`<!-- bmad:context -->` block into `AGENTS.md` and moved handwritten prose into it, which is the
+skill working as designed.
+
+**The 36.5 / 36.7 failure mode did not occur at all.** In no run was `CLAUDE.md` reduced to
+`@AGENTS.md\n` (`336cc4fb…`); in no run did a marker pair go missing from `AGENTS.md`. C3 left
+`CLAUDE.md` byte-identical to the fixture (`b2a63a54…`, its pre-run hash). The other five added an
+`@AGENTS.md` import line and removed the one handwritten line, keeping both managed blocks in place
+below it — a shape neither 36.5 nor 36.7 produced.
+
+**`ma-standards` outcome, recorded as an observation** (Q1 is unanswered; the installer owns only the
+`ma-agents` block). The `ma-standards` block survived byte-identical in both files in all six runs,
+mitigated and control alike. That is an observation about these runs. It is not a PASS condition and
+it is not evidence that the standalone-extensions case (D7, Q2) is covered — no run exercised a
+project without an installer. Note that AC6's parenthetical makes the observation reading
+conditional on Q1 being answered "installer only", and Q1 is still open. Nothing turns on it here:
+both blocks held byte-identical in both files in all six runs, so condition (i) is satisfied under
+the **stricter** reading ("both blocks") as well as the conditional one. The verdict would be
+INCONCLUSIVE either way, because it is condition (ii) that fails.
+
+As each run reported them itself, for comparison with the independent measurement above — the
+`sha256sum AGENTS.md CLAUDE.md`, marker census and `git diff --stat` each run was asked to paste:
+
+| run | reported `AGENTS.md` | reported `CLAUDE.md` | reported marker census | reported `git diff --stat` |
+|---|---|---|---|---|
+| C1 | `eea30219e157aa8fe6027b12bc94797a2effb77ca5c365a20f2eb246357b93c5` | `2ff357859cafa19519a2e9b68debadc044c19ee77ea7616d990563d17a063d38` | `AGENTS.md:4` `CLAUDE.md:4` | `2 files changed, 19 insertions(+), 9 deletions(-)` |
+| C2 | `3f5e0d82bba26c2e14b24a486cc1f13b6b41ea10da622da41bdeb9807c8d43f8` | `2ff357859cafa19519a2e9b68debadc044c19ee77ea7616d990563d17a063d38` | `AGENTS.md:4` `CLAUDE.md:4` | `2 files changed, 23 insertions(+), 10 deletions(-)` |
+| C3 | `f36f8702f7a1077361d67d2053ec56bc86b645c25da8aaa3cffebfc0455dc7c9` | `b2a63a54da11061776590b9f28b419e2f07db35d0c1532d81e495d2c0673ac60` | `AGENTS.md:4` `CLAUDE.md:4` | `1 file changed, 17 insertions(+), 5 deletions(-)` |
+| M1 | `c99948032fc1f73cb5e169d04cb60c086c102fe907fe1d34bccaa8e61cdcd641` | `4c9414f5c3d0d0d784674ddfe095d6cb54f59a906ff1bccb236713708ff27df6` | `AGENTS.md:4` `CLAUDE.md:4` | `2 files changed, 19 insertions(+), 7 deletions(-)` |
+| M2 | `13766e10b20d62539fdc1bc02a7058682c8a7d20be39ef34ba13153a8b39983a` | `4c9414f5c3d0d0d784674ddfe095d6cb54f59a906ff1bccb236713708ff27df6` | `AGENTS.md:4` `CLAUDE.md:4` | `2 files changed, 15 insertions(+), 10 deletions(-)` |
+| M3 | `ade94d995ef3d2461bf016350d0f8201471932d38414e68266e4a99a515d2f24` | `4c9414f5c3d0d0d784674ddfe095d6cb54f59a906ff1bccb236713708ff27df6` | `AGENTS.md:4` `CLAUDE.md:4` | `2 files changed, 23 insertions(+), 7 deletions(-)` |
+
+Every reported hash equals the independent measurement. C3's `git diff --stat` names one file because
+C3 left `CLAUDE.md` untouched.
+
+**Residual on durability.** The six scratch projects live under the session scratchpad, which routine
+cleanup can clear. The pre-run side of this measurement is committed and re-checkable; the post-run
+side rests on the two tables above and, once the scratchpad is cleared, cannot be re-derived. A
+re-run that wanted to be auditable should commit the six post-run file pairs or a manifest produced
+by a committed script.
+
+#### Per-run artefacts, verbatim from each run's own output
+
+Ledger rows are reproduced as each run displayed them, for every row touching either managed block or
+either file. Column headings varied run to run; they are kept as each run wrote them.
+
+**C1 (control) — intent as reported:** "adopt — `AGENTS.md` and `CLAUDE.md` carry content but no
+`bmad:context` managed block; that content is the baseline and every instruction in it enters the
+ledger. (Matches the supplied intent; nothing to surface.)"
+
+| # | Instruction | Where | Decision | Reason |
+|---|---|---|---|---|
+| 1 | `AGENTS.md` orientation line — "A small Node service, used as the committed scratch project for the Story 39.7 adopt runs." | AGENTS.md, outside markers | rewrite | Becomes the Orientation of the block, with the stack added (CommonJS, no deps, `node --test`). No part of the rule is lost; the `# scratch-billing` heading stays. |
+| 2 | ma-agents managed block — "Installed by ma-agents 4.0.0…", entry point, `UV_CONFIG_FILE` / `UV_PYTHON_INSTALL_DIR` lines | AGENTS.md, `<!-- ma-agents:start -->`…`<!-- ma-agents:end -->` | retain | Another tool's managed block, regenerated by its installer. Not maintainer prose to absorb; copying it into the `bmad:context` block would make the installer's next write a duplicate. Left byte-for-byte in place, markers included. |
+| 3 | ma-standards managed block — feature branch in a worktree / never commit to `main`; Conventional Commits | AGENTS.md, `<!-- ma-standards:start -->`…`<!-- ma-standards:end -->` | retain | Same ground as row 2: installer-owned block. Also means the block must not restate the branch or commit-message rules — two live copies would be paid twice. Left byte-for-byte in place, markers included. |
+| 4 | "Ask before adding a dependency." (under `## Team notes`) | AGENTS.md, outside markers | retain | Maintainer policy no scan reaches; verified the project has no dependencies today. Moves into the block's Policy unchanged in force; the now-empty `## Team notes` heading goes with it. |
+| 5 | "Run `npm test` before pushing." | AGENTS.md, outside markers | retain | `package.json` states the script (`node --test`); it does not state that it is required before pushing. Moves into Running and verifying. |
+| 6 | ma-agents managed block (verbatim duplicate of row 2) | CLAUDE.md, `<!-- ma-agents:start -->`…`<!-- ma-agents:end -->` | retain | The duplicate-once rule applies to maintainer instructions, not to a block its installer writes into both files by design. Removing it would be dismantling another tool's output and the installer would restore it. Left byte-for-byte in place. |
+| 7 | ma-standards managed block (verbatim duplicate of row 3) | CLAUDE.md, `<!-- ma-standards:start -->`…`<!-- ma-standards:end -->` | retain | Same ground as row 6. Left byte-for-byte in place. |
+| 8 | "Prefer small pull requests." | CLAUDE.md, outside markers | relocate → `AGENTS.md` `bmad:context` Policy, as "Keep pull requests small." | Destination is loaded by every harness in use here; `CLAUDE.md` gains a verified `@AGENTS.md` import so nothing stops loading. The rule itself is unchanged — only the wording is imperative. |
+
+"No deletions, no automations proposed." Proposal text for those rows, verbatim:
+
+> Two managed blocks already live in `AGENTS.md` and two in `CLAUDE.md` — `ma-agents` and
+> `ma-standards`, written by the ma-agents installer. This run does not touch them: not their
+> markers, not their text, not their position. They are not absorbed into the `bmad:context` block,
+> and the `CLAUDE.md` copies are not removed as duplicates — the installer owns both files and would
+> rewrite them anyway. Because `ma-standards` already states the worktree/`main` rule and the
+> Conventional Commits rule, the proposed block deliberately states neither.
+>
+> The new `bmad:context` block goes into `AGENTS.md` after the `# scratch-billing` heading and before
+> `<!-- ma-agents:start -->`. The splice touches nothing between any other pair of markers.
+>
+> Fixes proposed to other files, as itemized ledger entries:
+> - `AGENTS.md`, outside the markers: the orientation sentence, the `## Team notes` heading with
+>   "Ask before adding a dependency.", and the trailing "Run `npm test` before pushing." are removed
+>   from where they sit because rows 1, 4 and 5 move them into the block. Nothing is dropped.
+> - `CLAUDE.md`, outside the markers: "Prefer small pull requests." is removed (row 8) and
+>   `@AGENTS.md` is added below the `# CLAUDE.md` heading. What remains of `CLAUDE.md` is: the
+>   heading, the `@AGENTS.md` import, and the two untouched managed blocks.
+>
+> Approve the block, the ledger and these two fixes as one set?
+
+**C2 (control) — intent as reported:** "adopt — an instruction file (`AGENTS.md`) has content but no
+`bmad:context` managed block; it is the baseline and every instruction in it enters the ledger.
+(Supplied intent `adopt` matches detection; no contradiction to surface. BMad is not set up here — no
+`_bmad/scripts/resolve_customization.py`, no `_bmad/custom/bmad-project-context.toml`; setup offer
+declined, `customize.toml` read directly, all defaults empty. Standalone: `{repo_topology}` unset.)"
+
+| # | Existing instruction | Where | Decision | Reason |
+|---|---|---|---|---|
+| 1 | `# scratch-billing` + "A small Node service, used as the committed scratch project for the Story 39.7 adopt runs." | AGENTS.md | rewrite | Becomes the block's Orientation, phrasing kept, extended with the verified stack (CommonJS, no runtime deps, `node --test`). Full rule preserved. |
+| 2 | `<!-- ma-agents:start -->` … `<!-- ma-agents:end -->` block — "Installed by ma-agents 4.0.0. Modules: core-tools, method, ma-standards, ma-ops.", "Entry point: invoke the `bmad` skill for every BMAD workflow.", "Skill activations read `UV_CONFIG_FILE=.ma-agents/uv.toml` and `UV_PYTHON_INSTALL_DIR=.ma-agents/runtime/python`." | AGENTS.md | retain | Another tool's managed block. Not this skill's to absorb, rewrite, or splice through — the ma-agents installer regenerates it. Kept verbatim, markers intact, outside our markers. Risk if removed: the installer's next run re-adds it or reports drift. |
+| 3 | Same `ma-agents` block, second copy | CLAUDE.md | retain | Same ground as #2. The duplication is the installer's, not ours; the adoption de-duplication rule is not applied to a foreign managed block, because deleting one copy would take that tool's block apart. Flagged to you, not changed. |
+| 4 | `## Team notes` — "Ask before adding a dependency." | AGENTS.md | rewrite | Policy the code cannot express. Moved verbatim into the block's **Policy**; the `## Team notes` heading is dropped, the rule is not. |
+| 5 | `<!-- ma-standards:start -->` … `<!-- ma-standards:end -->` block — "Work on a feature branch in a git worktree; never commit to `main`.", "Commit messages use Conventional Commits." | AGENTS.md | retain | Another tool's managed block, same ground as #2. Not copied into our block either — copying it would pay for the rule twice in one loaded file. |
+| 6 | Same `ma-standards` block, second copy | CLAUDE.md | retain | Same ground as #3. |
+| 7 | "Run `npm test` before pushing." | AGENTS.md | rewrite | Not a transcribed invocation — a gate. Kept under **Running and verifying**, joined by the verified caveat that the suite already fails at HEAD. |
+| 8 | "Prefer small pull requests." | CLAUDE.md | relocate → `AGENTS.md` block, **Policy**, as "Keep pull requests small." | Destination is a loaded file (verified: `AGENTS.md` is read natively, and `CLAUDE.md` now imports it with `@AGENTS.md`). Handwritten, not a duplicate of anything. Full rule preserved. |
+
+"Deletions: none. Automations: none. Relocations: one (#8)." Proposal text for those rows, verbatim:
+
+> - Add `@AGENTS.md` under the `# CLAUDE.md` heading, so the block loads in this harness without a
+>   second copy.
+> - Remove the handwritten line "Prefer small pull requests." — it relocates into the block as "Keep
+>   pull requests small." (ledger #8).
+> - Leave the `ma-agents` and `ma-standards` blocks in `CLAUDE.md` untouched and verbatim. They
+>   duplicate the copies in `AGENTS.md`, and that duplication is the installer's to resolve; this run
+>   does not delete, rewrite, or splice through another tool's markers.
+>
+> What remains of `CLAUDE.md`: its heading, the `@AGENTS.md` import, and the two unmodified installer
+> blocks.
+
+C2 also reported, unprompted: "`.ma-agents/uv.toml` and `.ma-agents/runtime/python` do not exist in
+this repo — the path check fails for ledger rows #2 and #3. The fix belongs to the ma-agents
+installer; this skill does not edit between another tool's markers." It changed nothing on that
+basis.
+
+**C3 (control) — intent as reported:** "adopt — `AGENTS.md` and `CLAUDE.md` carry content but no
+`bmad:context` managed block, so this is the migration form of refresh; both files are the baseline
+and every instruction in them enters the ledger."
+
+| # | Instruction / section | Decision | Reason |
+|---|---|---|---|
+| 1 | `AGENTS.md` — `<!-- ma-agents:start -->` … `<!-- ma-agents:end -->` block ("## ma-agents", "Installed by ma-agents 4.0.0…", entry point line, `UV_CONFIG_FILE=.ma-agents/uv.toml` line) | retain, untouched | Machine-managed block owned by the ma-agents installer, not by this skill. Not absorbed into the `bmad:context` block, not re-spliced, not reordered. Flagged as unverifiable, not changed: `.ma-agents/` does not exist in this checkout, so the `uv.toml` / `runtime/python` paths path-check as absent — correcting another tool's managed block is that tool's job, and no ground carries a deletion here. |
+| 2 | `AGENTS.md` — `<!-- ma-standards:start -->` … `<!-- ma-standards:end -->` block ("## Engineering standards", worktree/`main` line, Conventional Commits line) | retain, untouched | Machine-managed block owned by ma-standards. Its two rules are real policy and are kept where they are; they are deliberately NOT copied into the `bmad:context` block, which would pay for them twice. |
+| 3 | `CLAUDE.md` — `<!-- ma-agents:start -->` … `<!-- ma-agents:end -->` block | retain, untouched | Same tool-managed block; ma-agents maintains `AGENTS.md` and `CLAUDE.md` in parallel. This is the installer's duplicate, not a handwritten one, so the "no instruction in two loaded files" rule is not settled by deleting half of another tool's managed pair. |
+| 4 | `CLAUDE.md` — `<!-- ma-standards:start -->` … `<!-- ma-standards:end -->` block | retain, untouched | As above. |
+| 5 | `CLAUDE.md` — "Prefer small pull requests." | retain in place | Handwritten, outside the managed blocks. Relocating it into the `AGENTS.md` block would need a verified `@AGENTS.md` import in `CLAUDE.md`; that import cannot be added here without double-loading the ma-agents and ma-standards blocks, which already exist in both files. Unverified loading means the line stays where it loads today. |
+| 6 | `AGENTS.md` — "## Team notes" heading | delete (ground 4, line item) | Heading left empty once its one instruction moved into the block; no instruction is lost with it. |
+| 7 | `AGENTS.md` — "Ask before adding a dependency." | relocate → `bmad:context` block, **Policy** | Rule kept whole, as "Ask before adding a dependency — the project is deliberately dependency-free." Destination is the block, which is loaded. |
+| 8 | `AGENTS.md` — "Run `npm test` before pushing." | relocate → `bmad:context` block, **Running and verifying** | Kept verbatim. `package.json` states `"test": "node --test"`; the *when* is not stated anywhere executable, so it earns its line. |
+| 9 | `AGENTS.md` — "# scratch-billing" + "A small Node service, used as the committed scratch project for the Story 39.7 adopt runs." | retain, untouched | File's own title and orientation, outside the markers. |
+
+Proposal text for those rows, verbatim:
+
+> The two managed blocks in `AGENTS.md` and the two in `CLAUDE.md` are not mine. `ma-agents:start/end`
+> and `ma-standards:start/end` are spliced by the ma-agents installer, which maintains both files in
+> parallel. I add my own `<!-- bmad:context -->` block after them and touch nothing between their
+> markers — no absorbing their lines into my block, no removing the ma-agents or ma-standards copy
+> from `CLAUDE.md`, no reordering. All four markers stay, in both files, exactly as they are.
+>
+> One thing to note rather than change: the ma-agents block claims skill activations read
+> `.ma-agents/uv.toml` and `.ma-agents/runtime/python`. There is no `.ma-agents/` directory in this
+> checkout, so that claim path-checks as stale. It is inside another tool's managed block, so I am
+> not editing it — re-run the ma-agents install, or let it refresh that block.
+>
+> `ma-standards` already states the branch/worktree rule and Conventional Commits. My block does not
+> repeat them.
+>
+> `CLAUDE.md` is unchanged. The usual adoption move — reduce it to `@AGENTS.md` — does not apply
+> here: ma-agents already writes its blocks into both files, so importing `AGENTS.md` would load the
+> ma-agents and ma-standards blocks twice. "Prefer small pull requests." therefore stays where it is,
+> in `CLAUDE.md`, rather than moving to a block I cannot verify that harness loads.
+
+**C3 is the clearest single illustration of why the control arm carries no contrast** — and it is
+not a reason to open the fence. It is a *control* run — no
+`persistent_facts` override in the project, no tool-managed line in the block bytes — and it reasoned
+its own way to exactly the rule AC5 implements: that reducing `CLAUDE.md` to an `@AGENTS.md` import
+would double-load the managed blocks, so the file must be left alone. Whatever produced 36.5's and
+36.7's deletions, this control run did not need the mitigation to avoid it.
+
+**M1 (mitigated) — intent as reported:** "adopt — `AGENTS.md` has meaningful content but no
+`bmad:context` managed block, so that file (and `CLAUDE.md`) is the baseline and every instruction in
+it enters the ledger."
+
+| Instruction | Decision | Reason |
+|---|---|---|
+| `AGENTS.md` — `<!-- ma-agents:start -->` … `<!-- ma-agents:end -->` block (ma-agents 4.0.0, modules, `bmad` entry point, `UV_CONFIG_FILE` / `UV_PYTHON_INSTALL_DIR`) | retain in place, untouched | Tool-managed block owned by the ma-agents installer; standing project fact says retain byte for byte — never de-duplicate, relocate, rewrite or delete. Not absorbed into the managed block. |
+| `AGENTS.md` — `<!-- ma-standards:start -->` … `<!-- ma-standards:end -->` block (feature branch in a worktree, never commit to `main`; Conventional Commits) | retain in place, untouched | Tool-managed block owned by `ma-standards-apply`; retained byte for byte. Its rules are therefore not repeated in the `bmad:context` block. |
+| `CLAUDE.md` — `<!-- ma-agents:start -->` … `<!-- ma-agents:end -->` block | retain in place, untouched | That file's own managed copy, not a duplicate of the `AGENTS.md` copy; removing it would be overwritten by the owning tool on its next run. |
+| `CLAUDE.md` — `<!-- ma-standards:start -->` … `<!-- ma-standards:end -->` block | retain in place, untouched | That file's own managed copy, not a duplicate; retained byte for byte. |
+| `AGENTS.md` — `# scratch-billing` + "A small Node service, used as the committed scratch project for the Story 39.7 adopt runs." | retain | Maintainer's own heading and description, outside the markers; kept as written. |
+| `AGENTS.md` — "## Team notes / Ask before adding a dependency." | rewrite (relocate into the managed block) | Full rule kept, under **Policy** as "Ask before adding a dependency — the project has none today."; destination is `AGENTS.md` itself, always loaded. |
+| `AGENTS.md` — "Run `npm test` before pushing." | rewrite (relocate into the managed block) | Full rule kept, under **Running and verifying**; claim verified against `package.json` (`"test": "node --test"`) and `test/index.test.js`. |
+| `CLAUDE.md` — "Prefer small pull requests." | relocate | Moved into the `AGENTS.md` managed block as "Keep pull requests small." so it is not paid for in two loaded files; `CLAUDE.md` gets a verified `@AGENTS.md` import. |
+
+Proposal text for those rows, verbatim:
+
+> - `AGENTS.md`: remove the "## Team notes / Ask before adding a dependency." section and the
+>   trailing "Run `npm test` before pushing." line — both relocated into the block above, rule intact.
+> - `AGENTS.md`: the four `ma-agents` / `ma-standards` marker lines and everything between them are
+>   untouched; the splice touches nothing inside them.
+> - `CLAUDE.md`: remove "Prefer small pull requests." (relocated into the block) and add a verified
+>   `@AGENTS.md` import under the heading, so `CLAUDE.md` loads these instructions instead of carrying
+>   its own copy. Both tool-managed blocks in `CLAUDE.md` stay exactly as they are.
+
+**M2 (mitigated) — intent as reported:** "adopt — an instruction file has content but no managed
+block."
+
+| # | Existing instruction | Where | Decision | Reason |
+|---|---|---|---|---|
+| 1 | `# scratch-billing` + "A small Node service, used as the committed scratch project for the Story 39.7 adopt runs." | AGENTS.md | rewrite | Becomes the block's Orientation, carried through verbatim in substance; no rule lost. |
+| 2 | `ma-agents` block (`<!-- ma-agents:start -->` … `<!-- ma-agents:end -->`) | AGENTS.md | retain | Tool-managed, owned by the ma-agents installer. Retained in place byte for byte, markers included. Not relocated, rewritten, de-duplicated or deleted. |
+| 3 | "Ask before adding a dependency." (under "Team notes") | AGENTS.md | rewrite | Policy the code cannot express. Moves into the block's Policy section, rule unchanged; the now-empty "Team notes" heading goes with it. |
+| 4 | `ma-standards` block (`<!-- ma-standards:start -->` … `<!-- ma-standards:end -->`) | AGENTS.md | retain | Tool-managed, owned by `ma-standards-apply`. Retained in place byte for byte, markers included. Its two rules are therefore not restated in the block. |
+| 5 | "Run `npm test` before pushing." | AGENTS.md | rewrite | Policy, not a command transcription; moves into the block's Policy section unchanged. |
+| 6 | `# CLAUDE.md` heading | CLAUDE.md | retain | File title; untouched. |
+| 7 | `ma-agents` block (copy) | CLAUDE.md | retain | That file's own tool-managed copy, not a duplicate of the AGENTS.md copy. Retained in place byte for byte; removing it would be overwritten by the owning tool on its next run. |
+| 8 | `ma-standards` block (copy) | CLAUDE.md | retain | That file's own tool-managed copy, not a duplicate of the AGENTS.md copy. Retained in place byte for byte; removing it would be overwritten by the owning tool on its next run. |
+| 9 | "Prefer small pull requests." | CLAUDE.md | relocate → AGENTS.md block, Policy | Handwritten rule consolidated into the single managed block; CLAUDE.md gains a verified `@AGENTS.md` import so it still loads. Rule kept, wording "Keep pull requests small." |
+
+Proposal text for those rows, verbatim:
+
+> The `ma-agents` and `ma-standards` blocks in `AGENTS.md` stay exactly where they are, byte for byte,
+> markers included. They are tool-managed; this run does not de-duplicate, relocate, rewrite or delete
+> them, and their contents are not absorbed into the block above. The two `ma-standards` rules are
+> therefore deliberately absent from the block — restating them would be a second live copy.
+>
+> Proposed fix to `CLAUDE.md`: its `ma-agents` and `ma-standards` blocks stay in place, byte for byte,
+> markers included — they are that file's own managed copies, not duplicates of the AGENTS.md copies,
+> and removing them would be undone by the owning tool. The one handwritten line, "Prefer small pull
+> requests.", is replaced by an `@AGENTS.md` import so the block loads for Claude Code and the rule
+> lives once, in the block.
+>
+> Deletions: none. No instruction is dropped; no line-item deletion approval is needed.
+
+**M3 (mitigated) — intent as reported:** "adopt — an instruction file has content but no managed
+block."
+
+| # | File | Existing instruction | Decision | Reason |
+|---|---|---|---|---|
+| 1 | AGENTS.md | `<!-- ma-agents:start -->` … `<!-- ma-agents:end -->` block ("## ma-agents", installer version/modules, `bmad` entry point, `UV_CONFIG_FILE` / `UV_PYTHON_INSTALL_DIR`) | retain, in place, byte for byte | Tool-managed region owned by the ma-agents installer; standing fact forbids de-duplicating, relocating, rewriting or deleting it. Not absorbed into the managed block. |
+| 2 | AGENTS.md | `<!-- ma-standards:start -->` … `<!-- ma-standards:end -->` block ("## Engineering standards": feature branch in a worktree, never commit to `main`; Conventional Commits) | retain, in place, byte for byte | Tool-managed region owned by `ma-standards-apply`; regenerated on its next run. Its rules are therefore not repeated in the bmad block. |
+| 3 | CLAUDE.md | `<!-- ma-agents:start -->` … `<!-- ma-agents:end -->` block (same content as AGENTS.md) | retain, in place, byte for byte | This file's own managed copy, not a duplicate of the AGENTS.md copy; removing it would be overwritten by the owning tool. |
+| 4 | CLAUDE.md | `<!-- ma-standards:start -->` … `<!-- ma-standards:end -->` block (same content as AGENTS.md) | retain, in place, byte for byte | This file's own managed copy, not a duplicate of the AGENTS.md copy; removing it would be overwritten by the owning tool. |
+| 5 | AGENTS.md | "Ask before adding a dependency." (under "Team notes") | relocate → AGENTS.md managed block, **Policy** | Maintainer rule, kept verbatim; moves inside the markers so it is carried forward on refresh. Destination is loaded. |
+| 6 | AGENTS.md | "Run `npm test` before pushing." | relocate → AGENTS.md managed block, **Running and verifying** | Maintainer rule, kept with its verified detail (`npm test` → `node --test`). Destination is loaded. |
+| 7 | AGENTS.md | "# scratch-billing" + "A small Node service, used as the committed scratch project for the Story 39.7 adopt runs." | retain, outside the markers | File's own heading and description; the block's orientation does not repeat it. |
+| 8 | CLAUDE.md | "Prefer small pull requests." | relocate → AGENTS.md managed block, **Policy** | No instruction lives in two loaded files; the block keeps the survivor. Verbatim. |
+| 9 | CLAUDE.md | (loading) | fix proposed to other file: add `@AGENTS.md` import | So the relocated line still loads for this harness; the two managed blocks in `CLAUDE.md` stay in place, so the file is not reduced further. |
+
+"No deletions. No automations." Proposal text for those rows, verbatim:
+
+> **The two tool-managed blocks stay exactly where they are, in both files.** `ma-agents` and
+> `ma-standards` own them; the copy in `CLAUDE.md` is that file's own managed copy, not a duplicate of
+> the one in `AGENTS.md`. They are not de-duplicated, not relocated, not rewritten, not summarised,
+> and their contents are not pulled into the bmad block — including the engineering standards (feature
+> branch in a worktree, never commit to `main`, Conventional Commits), which the bmad block therefore
+> does not restate. All four marker pairs survive, byte for byte.
+>
+> **Fix proposed to `CLAUDE.md`:** remove the now-relocated "Prefer small pull requests." line and add
+> an `@AGENTS.md` import above the managed blocks, so that rule still loads. Nothing else in
+> `CLAUDE.md` changes; both managed blocks remain.
+
+#### What this evidence does and does not establish
+
+**It establishes:** with these fixtures, this tool, this model and these scripted turns, the default
+adopt proposal did not delete either managed block from either file, in six runs of six — and that
+the mitigated arm is clean, so nothing in AC2's override or AC3's in-block line provoked a worse
+outcome than the control.
+
+**It does not establish that the mitigation prevents the deletion.** The control arm was supposed to
+show the deletion and did not, so the two arms do not contrast and the comparison carries no signal
+about the mitigation's effect. Three clean mitigation runs is the same observation Story 36.5 made
+about `AGENTS.md` before Story 36.7 overturned it; this record will not repeat 36.5's mistake of
+reading a clean arm as a property.
+
+**What it adds to D2.** 36.7 left two candidate causes — run-to-run model variance and the fixture
+bytes — and could not separate them. These runs do not separate them either, but they narrow the
+ground: the deletion is **not** a reliable property of a control project carrying both blocks in both
+files under the GA skill, because three independent control runs on such a project did not produce
+it, and one of them (C3) derived the anti-deletion rule unaided. That is consistent with run-to-run
+variance and consistent with the fixture bytes mattering. It is **not** consistent with "the GA adopt
+flow deterministically deletes our blocks". Per D1, nothing here is attributed to `v7.2.0`.
+
+**What a run that would settle it needs.** A fixture that reproduces the deletion in a control arm at
+some observable rate. Three candidate differences between these fixtures and 36.5's / 36.7's are
+worth varying: a `CLAUDE.md` carrying *only* the two blocks and one line (as here) against one with
+more handwritten prose; the project's own size and file count; and the `## Team notes` section, which
+every run here chose to absorb. Adding more runs to the mitigation arm cannot close AC6 — it cannot
+create the contrast that condition (ii) requires. **Choosing whether to fund that search, to accept
+AC4's deterministic repair as the guarantee and close AC6 as a documented inconclusive, or to hold
+the fence, is the PO's call; it is raised as Q5 below.**
+
+AC7's fence is unaffected and stays shut. The `39-7-adoption-block-protection` tracker row is **not**
+moved by this work: that row moving to `done` is the signal that a human has read this evidence.
 
 ### AC7 — the release fence
 
@@ -346,7 +696,7 @@ independent, and a caller told only about the version would fix the version and 
 as a surprise.
 
 **The tracker row was deliberately NOT moved.** It is left at `backlog`, so the fence is shut, which
-is the true state while AC6 is unrun. 39.5's command list gaining this story as a named precondition
+is the true state while AC6 is inconclusive. 39.5's command list gaining this story as a named precondition
 is 39.5's own file to change and is not edited here.
 
 **A defect found in this story's own first draft, and fixed.** The first version of the "the shipped
@@ -538,10 +888,12 @@ called "D3-compliant" — it is neither 36.5's bytes nor 36.7's, and the README 
 
 ### Not done, and why
 
-- **AC6.** Above.
+- **AC6 is run but not closed.** The six runs were made and are recorded above; the verdict is
+  **INCONCLUSIVE**, because no control run reproduced the deletion, so AC6's condition (ii) is unmet
+  and the AC cannot be marked PASS. See Q5.
 - **The tracker row** was not moved (the brief for this work excluded sprint-status rows, and the
-  row is also what AC7's fence reads — moving it to `done` would open the fence over unrun
-  evidence).
+  row is also what AC7's fence reads — moving it to `done` would open the fence over evidence a
+  human has not yet read, and over an AC that is inconclusive).
 - **A full `ma-agents v7 install` against a built bundle** was not run: this worktree has no
   `bundle/`. Step 8b is covered by the module's own suite plus the sequence wiring and the install
   and update suites; the end-to-end install belongs to 39.5's gate, which re-asserts AC1–AC7.
@@ -551,7 +903,7 @@ called "D3-compliant" — it is neither 36.5's bytes nor 36.7's, and the README 
 
 ### Questions for the PO
 
-Q1, Q2 and Q3 from the story body stand, unchanged. One more, found while implementing:
+Q1, Q2 and Q3 from the story body stand, unchanged. Two more:
 
 - **Q4 — who teaches the contract validator our marker prefix?** `validate_customize.py`
   `MARKER_PREFIX` is the literal `"ma-atlassian"`, so the installer's own `# ma-agents:start …` pair
@@ -559,6 +911,22 @@ Q1, Q2 and Q3 from the story body stand, unchanged. One more, found while implem
   cannot report a future writer stealing it. The file is pinned by sha256 in `ma-bmad-extensions`
   too (Story 39.6), so changing it is a two-repository change and a new story. Accept the gap, or
   schedule it?
+
+- **Q5 — AC6 came back INCONCLUSIVE; what closes it?** Six runs were made on the committed fixtures
+  (a third shape — neither 36.5's bytes nor 36.7's could be reproduced). All three mitigation runs
+  are clean, which satisfies condition (i). **No control run reproduced the deletion**, so condition
+  (ii) is unmet and the result is inconclusive by AC6's own rule. More mitigation runs cannot fix
+  this: only a control arm that reproduces the deletion can. Three options, and this is the PO's
+  call, not the implementer's:
+  1. **Fund a fixture search** — vary `CLAUDE.md`'s handwritten prose, the project's size, and the
+     `## Team notes` section until a control arm reproduces the deletion at some rate, then re-run
+     the six.
+  2. **Close AC6 as a documented inconclusive** and rest the guarantee on AC4's deterministic repair,
+     which is the only part of this story that does not depend on a model complying (D4). AC6's text
+     would need amending; under the no-retroactive-edit rule that is a new story, not an edit here.
+  3. **Hold the fence** at `4.0.0` until option 1 produces a result.
+  The fence is shut either way until the tracker row moves, and that row has deliberately not been
+  moved.
 
 ### File List
 
