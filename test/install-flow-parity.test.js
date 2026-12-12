@@ -26,6 +26,7 @@ const flags = require('../lib/v7-install/flags');
 const wizard = require('../lib/v7-install/wizard');
 const sequence = require('../lib/v7-install/sequence');
 const { discoverModules } = require('../lib/v7-install/modules');
+const answersModule = require('../lib/v7-install/answers');
 
 let passed = 0;
 let failed = 0;
@@ -68,9 +69,11 @@ function makeBundle(platform) {
   record(core, 'core-tools', '6.13.0', ['bmad', 'bmad-build']);
   record(core, 'method', '6.13.0', ['bmad-agent-po']);
   record(ext, 'ma-ops', '4.0.0-beta.1', ['ma-agent-sre'], [{ key: 'team', default: 'platform' }]);
+  // The five questions of FR300 (Decision P5-12.6), as bmod-ma-atlassian declares them since Story 40.4.
   record(ext, 'ma-atlassian', '4.0.0-beta.1', ['ma-atlassian-bind'], [
-    { key: 'jira_site', default: '' }, { key: 'jira_project_key', default: '' },
-    { key: 'confluence_site', default: '' }, { key: 'planning_space', default: '' },
+    { key: 'jira_project_key', default: '' }, { key: 'planning_space', default: '' },
+    { key: 'planning_root_page', default: '' }, { key: 'tickets_space', default: '' },
+    { key: 'tickets_root_page', default: '' },
   ]);
 
   const cli = path.join(b, 'skills-cli');
@@ -283,6 +286,43 @@ test('-y is --yes and nothing else is abbreviated', () => {
     assert.ok(r.record.installedSkills.length > 0, 'the usable tool must still have been installed');
   });
 
+  // ─── Story 40.4 AC8: the wizard and --answers ask the same five ──────
+
+  await atest('AC8 the wizard asks ma-atlassian EXACTLY the five questions its record declares', async () => {
+    const { modules } = discoverModules(BUNDLE);
+    const declared = modules.get('ma-atlassian').questions.map((q) => q.key);
+    assert.deepStrictEqual(declared,
+      ['jira_project_key', 'planning_space', 'planning_root_page', 'tickets_space', 'tickets_root_page'],
+      'the bundled record must declare the five questions of FR300');
+
+    const asked = [];
+    const { answers } = await wizard.runWizard({
+      modules,
+      manifest: JSON.parse(fs.readFileSync(path.join(BUNDLE, 'manifest.json'), 'utf8')),
+      ask: async (q) => {
+        if (q.name === 'source') return '';
+        if (q.name.startsWith('ma-atlassian.')) {
+          const key = q.name.slice('ma-atlassian.'.length);
+          asked.push(key);
+          return key === 'jira_project_key' ? 'KAN' : key === 'planning_space' ? 'PLAN' : '';
+        }
+        if (q.name === 'scope') return 'project';
+        if (q.name === 'tools') return ['claude-code'];
+        if (q.name === 'modules') return ['ma-atlassian'];
+        if (q.name === 'inject') return true;
+        throw new Error(`the wizard asked an unscripted question: ${q.name}`);
+      },
+    });
+    assert.deepStrictEqual(asked, declared,
+      "the wizard must ask the record's questions, all of them and nothing else");
+    // The three left blank fall through to their declared default at setup time, so they are not recorded
+    // as answers; the two that were answered are. An --answers file giving the same two is the same input.
+    assert.deepStrictEqual(answers.moduleAnswers['ma-atlassian'], { jira_project_key: 'KAN', planning_space: 'PLAN' });
+    assert.deepStrictEqual(answers.moduleAnswers['ma-atlassian'],
+      answersModule.parseAnswersToml('[ma-atlassian]\njira_project_key = "KAN"\nplanning_space = "PLAN"\n')['ma-atlassian'],
+      'the wizard and --answers must produce the identical moduleAnswers');
+  });
+
   // ─── AC2: the --yes refusal ────────────────────────────────────────────────
 
   await atest('AC2 --yes with an incomplete ma-atlassian stops BEFORE writing anything', async () => {
@@ -291,13 +331,11 @@ test('-y is --yes and nothing else is abbreviated', () => {
     assert.throws(
       () => install(root, {
         scope: 'project', tools: ['claude-code'], modules: ['ma-atlassian'],
-        moduleAnswers: { 'ma-atlassian': { jira_site: 'https://jira' } }, sources: [], inject: true,
+        moduleAnswers: { 'ma-atlassian': { jira_project_key: 'KAN' } }, sources: [], inject: true,
       }, { yes: true }),
       (err) => {
-        for (const key of ['jira_project_key', 'confluence_site', 'planning_space']) {
-          assert.ok(err.message.includes(key), `the refusal must name ${key}: ${err.message}`);
-        }
-        assert.ok(!err.message.includes('jira_site'), 'and must not name the one that WAS given');
+        assert.ok(err.message.includes('planning_space'), `the refusal must name planning_space: ${err.message}`);
+        assert.ok(!err.message.includes('jira_project_key'), 'and must not name the one that WAS given');
         return true;
       }
     );
@@ -309,7 +347,7 @@ test('-y is --yes and nothing else is abbreviated', () => {
     const root = tmpDir('interactive');
     const r = install(root, {
       scope: 'project', tools: ['claude-code'], modules: ['ma-atlassian'],
-      moduleAnswers: { 'ma-atlassian': { jira_site: 'https://jira' } }, sources: [], inject: true,
+      moduleAnswers: { 'ma-atlassian': { jira_project_key: 'KAN' } }, sources: [], inject: true,
     }, { yes: false });
     assert.ok(r.record, 'the wizard can still ask, so the install proceeds');
   });

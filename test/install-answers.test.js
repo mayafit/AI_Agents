@@ -81,12 +81,18 @@ test('the default selection is the one the PRD states', () => {
 
 // ─── AC2: the --yes refusal ──────────────────────────────────────────────────
 
+// The two answers FR300 marks required (Decision P5-12.6; Story 40.4 reduced the set from four).
 const ATLASSIAN_OK = {
-  jira_site: 'https://jira.example.com',
   jira_project_key: 'KAN',
-  confluence_site: 'https://confluence.example.com',
   planning_space: 'PLAN',
 };
+
+test('the --yes required set is exactly the two answers FR300 marks required', () => {
+  // A set assertion, not a membership one: re-adding a member turns this red, which is what Story 40.4 AC3
+  // asks for. The names it would be re-adding are fenced out of this file by
+  // test/atlassian-removed-answers.test.js, so this check names neither.
+  assert.deepStrictEqual([...a.MA_ATLASSIAN_REQUIRED], ['jira_project_key', 'planning_space']);
+});
 
 test('--yes with every ma-atlassian answer present is accepted', () => {
   const n = a.normalizeAnswers({ modules: ['ma-atlassian'], moduleAnswers: { 'ma-atlassian': ATLASSIAN_OK } });
@@ -96,14 +102,24 @@ test('--yes with every ma-atlassian answer present is accepted', () => {
 test('--yes NAMES every missing ma-atlassian answer, not just the first', () => {
   const n = a.normalizeAnswers({
     modules: ['ma-atlassian'],
-    moduleAnswers: { 'ma-atlassian': { jira_site: 'https://jira.example.com' } },
+    moduleAnswers: { 'ma-atlassian': { planning_root_page: 'Home' } },
   });
   const problems = a.validateAnswers(n, { yes: true });
   assert.strictEqual(problems.length, 1, `expected one problem, got ${JSON.stringify(problems)}`);
-  for (const k of ['jira_project_key', 'confluence_site', 'planning_space']) {
+  for (const k of ['jira_project_key', 'planning_space']) {
     assert.ok(problems[0].includes(k), `${k} is not named: ${problems[0]}`);
   }
-  assert.ok(!problems[0].includes('jira_site,'), 'the answer that WAS given is reported as missing');
+  assert.ok(!problems[0].includes('planning_root_page'), 'an answer that is not required is reported as missing');
+});
+
+test('--yes with only ONE of the two required answers still refuses, naming the other', () => {
+  for (const [given, missing] of [['jira_project_key', 'planning_space'], ['planning_space', 'jira_project_key']]) {
+    const n = a.normalizeAnswers({ modules: ['ma-atlassian'], moduleAnswers: { 'ma-atlassian': { [given]: 'X' } } });
+    const problems = a.validateAnswers(n, { yes: true });
+    assert.strictEqual(problems.length, 1, `expected one problem, got ${JSON.stringify(problems)}`);
+    assert.ok(problems[0].includes(missing), `${missing} is not named: ${problems[0]}`);
+    assert.ok(!problems[0].includes(given), `${given} was given but is reported missing: ${problems[0]}`);
+  }
 });
 
 test('an EMPTY or whitespace answer counts as missing, not as an answer', () => {
@@ -154,7 +170,7 @@ test('a well-formed --answers file parses to tables of scalars', () => {
   const parsed = a.parseAnswersToml([
     '# a comment',
     '[ma-atlassian]',
-    'jira_site = "https://jira.example.com"  # trailing comment',
+    'planning_space = "PLAN"  # trailing comment',
     'jira_project_key = "KAN"',
     '',
     '[ma-knowledge]',
@@ -163,7 +179,7 @@ test('a well-formed --answers file parses to tables of scalars', () => {
     'depth = 3',
   ].join('\n'));
   assert.deepStrictEqual(parsed, {
-    'ma-atlassian': { jira_site: 'https://jira.example.com', jira_project_key: 'KAN' },
+    'ma-atlassian': { planning_space: 'PLAN', jira_project_key: 'KAN' },
     'ma-knowledge': { atlas_output: '', enabled: true, depth: 3 },
   });
 });
@@ -174,7 +190,7 @@ test('an UNKNOWN module table is refused, naming the line and the valid codes', 
 });
 
 test('a key outside any table is refused rather than silently dropped', () => {
-  assert.throws(() => a.parseAnswersToml('jira_site = "x"\n'), /outside any \[module-code\] table/);
+  assert.throws(() => a.parseAnswersToml('planning_space = "x"\n'), /outside any \[module-code\] table/);
 });
 
 test('a value shape the installer does not understand is REFUSED, not guessed at', () => {
