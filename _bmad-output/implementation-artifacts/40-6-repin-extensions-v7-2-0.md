@@ -1,6 +1,6 @@
 # Story 40.6 — Re-pin `ma-bmad-extensions` to BMAD v7.2.0: the CI pin, the grouped tree layout, and the nine-slot bind table
 
-Status: backlog
+Status: done
 Blocked on: 40.1, 40.2 (both done)
 Wave: 1 (Epic 40; precedes 40.3 and 40.7)
 
@@ -97,4 +97,29 @@ In `ma-bmad-extensions`:
 
 ## Verification record
 
-Not started.
+**DONE 2026-12-11** — `ma-bmad-extensions` PR #16, merged as `aeadad5` (one commit, `bd33fe1`). 19 files, +832 / −201. Both CI jobs (`gates`, `offline`) green on the push run and the pull-request run (48800292282); the full gate set was also run locally against the v7.2.0 tree, exit code 0.
+
+Per AC, with the mutant counts (a mutant is a deliberately broken copy a test must catch):
+
+- **AC1 — the pin.** `BMAD_CORE` in `.github/workflows/ci.yml` is `c978bf8542c3f13f734dc70356266d40514c3a94`; `git ls-remote` confirms tag `v7.2.0` resolves to it, and CI verifies `rev-parse HEAD` against the pin after fetching. Both jobs print the commit. `tools/test_pin.py`, 2 mutants.
+- **AC2 — no trace of the old pin.** `git grep e734d3a` matches only `tools/reports/sweep-audit-2026-11-15.md`, which is an exempt historical record. The scan in `test_pin.py` covers every non-binary file under `.github`, `tools`, `skills` and `references` — widened from the first draft, which skipped `.ps1` and extensionless files. 5 mutants.
+- **AC3 — the grouped layout.** Every flat `skills/<name>/` path was replaced by a lookup through the new `tools/bmad_tree.py`; the ten sites named in the story's scoping list were all repointed, and `test_pin.py` fails on a reintroduced flat path, including the two-step, `os.path.join`/`joinpath` and environment-variable forms. 8 mutants.
+- **AC4 — nine slots on six skills.** `references/bind-targets.toml` holds exactly the nine slots of P5-13.2, no duplicates, no removed skill. 6 mutants.
+- **AC5 — `on_complete` unbound.** `test_pin.py` refuses the key on `bmad-facilitate`, and a bind test asserts it is absent from the written `bmad-facilitate.toml`.
+- **AC6 — texts untouched.** `test_pin.py` pins SHA-256 hashes of the `[vars]` and `[text]` sections at their 07d8d96 state; the diff of `bind-targets.toml` touches only the header and the slot blocks. **Hand-off:** Story 40.3 rewrites those texts and must re-pin these hashes.
+- **AC7 — every slot exists upstream.** The fresh-bind test asserts each of the nine keys is declared at v7.2.0 with the right shape; status reports nine bound. The keys were also read by hand from the v7.2.0 `customize.toml` files.
+- **AC8 — `resolve_customization.py --check`.** `bind.py` runs it after writing; on failure it restores the file byte for byte and reports that it refused. New `contract-check` case plus 4 mutants (check skipped; errors swallowed; unknown key with the check skipped; unknown key with the check active).
+- **AC9 — the gates.** Contract fence 8 passed / 4 of 4 mutants; bind 17 passed / 19 of 19; binding migration 10 passed / 11 of 11; block writer 47; v6 migration 13; atlas 17; gate-check mutants 10; sweep mutants 17; Epic 38 gate 3. `test_pin.py` 5 checks / 22 of 22 mutants — that line is cut off in the CI log and was verified locally.
+- **AC10 — the Epic 38 gate case.** `unbind-no-trace` in `tools/test_epic_38_gate.py` was re-seeded onto `bmad-facilitate` and `bmad-build` and kept, not retired, with a comment saying why.
+- **AC11 — unbind leaves no trace.** The unbind test and the Epic 38 gate's whole-tree digest both pass.
+
+**Beyond the AC text, kept:** bind and unbind now also remove the override files left behind for the five skills v7.2.0 deleted, and status reports them. Two reviewers flagged that an orphan file would otherwise survive a re-pin.
+
+**Review.** Three reviewers ran (Acceptance Auditor, Blind Hunter, Edge Case Hunter). Sixteen findings were fixed before the PR, the substantive ones being: a `--check` mutant that did not exercise the active path; the old-pin scan's file-type gap (AC2 above); flat-path evasion forms (AC3); `--check` errors with no file attached not counting as a failure; `skill_dirs` picking up non-skill folders; and a stale flat copy of a skill silently winning over the grouped one. Six nits were left: `None` defaults whose real values are strings, the v6 migration test running `tickets.py` from the tree, an unexplained validator count, the README not covered by the path check, a long CI step name, and the `on_complete` check being a raw text match.
+
+**Decisions taken in implementation, for the PO to confirm or reverse:**
+
+1. **`--check` is strict.** If a project's own override layer already fails validation, bind refuses that skill even though this story did not cause the failure. P5-13.4 says bind "refuses to leave a file that fails", so strict was the reading taken; errors in the user layer alone do not block. The looser alternative is to refuse only what bind itself wrote.
+2. **The `program` type is parked, not solved.** v7.2.0's `tickets.py` adds the container type `program`; it is exempted in `tools/test_jira_starter.py` with the exemption pointing at Story 40.7, and the test fails once 40.7 maps it or upstream drops it. This is P5-13.5's intent.
+3. **`jira-onprem-verbs.md`** no longer names the old SHA; it says "the pre-GA BMAD pin of Story 38.1; the v7.2.0 deltas are Story 40.7's". The SHA remains in git history.
+4. **`tools/fixtures/coexistence-case-table.json`** changed only in its notes (the v7.2.0 paths and line numbers). It is a copy of an `ma-agents` fixture, so the two now differ in those notes alone.
