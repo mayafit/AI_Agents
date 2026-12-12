@@ -748,27 +748,99 @@ test('a missing tracker file is a BLOCK, never an open fence', () => {
   assert.ok(blockers.some((b) => /cannot be read|not found/i.test(b)));
 });
 
-test('the SHIPPED publish script refuses `--tag latest`, run as a user runs it', () => {
-  // Behaviour, not text. The first version of this test grepped publish-npm.js
-  // for `require('./release-fence')` and `publishBlockers` — and the mutant
-  // that replaced the call with `const blockers = [];` left both strings in
-  // place and SURVIVED. Spawning the real script is the only form of this
-  // assertion that the mutant cannot walk past.
-  const r = require('child_process').spawnSync(
-    process.execPath,
-    [path.join(ROOT, 'scripts', 'publish-npm.js'), '--tag', 'latest', '--dry-run'],
-    { cwd: ROOT, encoding: 'utf8' },
+/**
+ * A scratch copy of the shipped publish script, with BOTH of its inputs pinned.
+ *
+ * Story 39.8 (the PO's acceptance of 39.7 AC6 as INCONCLUSIVE) moved the tracker
+ * row to `done`, and that broke the earlier form of the test below. It spawned
+ * the script against the LIVE repository root and asserted the 39.7 refusal only
+ * `if (LIVE.status !== DONE)` — which was right while the row could still say
+ * `backlog`, and became permanently vacuous the moment it said `done`, because a
+ * tracker row does not move backwards. Mutant m11 ("the publish script stops
+ * calling the fence") then survived: with the row `done` the fence emits nothing,
+ * so deleting the call changed nothing the live-root spawn could see, and the
+ * `decide()` pre-release rule satisfied exit-1 on its own.
+ *
+ * TWO INPUTS DECIDE WHAT THE SCRIPT PRINTS: `package.json`'s version (the FR281
+ * rule in `decide()`) and the tracker row (the fence). Pinning both is what lets
+ * a case exist in which the FENCE IS THE ONLY THING REFUSING — the only context
+ * where m11 is observable. It also makes these cases immune to Story 39.5's
+ * `4.0.0` version bump, which would otherwise disarm the live-root assertions
+ * and drop the script through to a real `npm publish`.
+ *
+ * Still a spawn of the REAL script, deliberately: the first version of this test
+ * grepped publish-npm.js for `require('./release-fence')` and `publishBlockers`,
+ * and the mutant that replaced the call with `const blockers = [];` left both
+ * strings in place and survived. Nothing short of executing it is enough.
+ *
+ * @param {{version: string, row: string}} input
+ * @returns {string} the scratch root to run `scripts/publish-npm.js` from
+ */
+function scratchPublishRoot({ version, row }) {
+  const root = mktemp();
+  fs.mkdirSync(path.join(root, 'scripts'), { recursive: true });
+  for (const f of ['publish-npm.js', 'release-fence.js']) {
+    fs.copyFileSync(path.join(ROOT, 'scripts', f), path.join(root, 'scripts', f));
+  }
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  pkg.version = version;
+  fs.writeFileSync(path.join(root, 'package.json'), `${JSON.stringify(pkg, null, 2)}\n`);
+  const tracker = path.join(root, '_bmad-output', 'implementation-artifacts');
+  fs.mkdirSync(tracker, { recursive: true });
+  fs.writeFileSync(path.join(tracker, 'sprint-status.yaml'),
+    fs.readFileSync(SPRINT, 'utf8')
+      .replace(new RegExp(`^(\\s{2}${STORY_ROW}:\\s*)\\S+`, 'm'), `$1${row}`));
+  return root;
+}
+
+/**
+ * Run that scratch copy. `npm` is taken OFF THE PATH for the duration: if a
+ * mutant ever walks past every refusal, the script must fail to find npm rather
+ * than reach the registry from inside a unit test. The assertions below still
+ * catch the walk-past — this only decides whether it costs a network call.
+ */
+function spawnPublish(root, args) {
+  const env = { ...process.env, PATH: path.join(root, 'no-npm-here'), Path: path.join(root, 'no-npm-here') };
+  return require('child_process').spawnSync(
+    process.execPath, [path.join(root, 'scripts', 'publish-npm.js'), ...args],
+    { cwd: root, encoding: 'utf8', env },
   );
+}
+
+test('MUTANT m11: with the version rule satisfied, the FENCE is the only thing refusing `--tag latest`', () => {
+  // The version is a plain release, so `decide()` returns ok and contributes
+  // NOTHING. Every byte of this refusal comes from the fence. Delete the
+  // `publishBlockers` call from the shipped script and this case goes red.
+  const root = scratchPublishRoot({ version: '4.0.0', row: 'backlog' });
+  const r = spawnPublish(root, ['--tag', 'latest', '--dry-run']);
   assert.strictEqual(r.status, 1, `expected a refusal; got exit ${r.status}\n${r.stdout}${r.stderr}`);
-  assert.match(r.stderr, /publish refused:/);
+  assert.match(r.stderr, /publish refused:/, 'the script did not refuse at all');
+  assert.match(r.stderr, new RegExp(STORY_ROW), 'the refusal did not come from the fence');
+  assert.doesNotMatch(r.stderr, /pre-release/, 'the version rule refused too; this case must isolate the fence');
   assert.doesNotMatch(`${r.stdout}${r.stderr}`, /running: npm publish/, 'npm was reached anyway');
-  // The 39.7 refusal is asserted only while the live row says it is owed —
-  // see the LIVE note above. `decide()` refuses a pre-release on `latest`
-  // independently, so the exit-1 assertion above holds either way, and
-  // `main()` prints EVERY refusal rather than the first so that this one is
-  // visible behind it.
-  if (LIVE.status !== DONE) assert.match(r.stderr, new RegExp(STORY_ROW));
 });
+
+test('the shipped script lets `--tag latest` past the FENCE once the row is `done`, and then only the version rule speaks', () => {
+  // The other half of the pair, and the AC4 property Story 39.8 delivered: with
+  // the row `done` the fence contributes nothing and its story id is absent from
+  // the refusal. The pre-release version is what still refuses — correct, and
+  // Story 39.5's business, not this fence's.
+  const root = scratchPublishRoot({ version: '4.0.0-beta.1', row: DONE });
+  const r = spawnPublish(root, ['--tag', 'latest', '--dry-run']);
+  assert.strictEqual(r.status, 1, `expected a refusal; got exit ${r.status}\n${r.stdout}${r.stderr}`);
+  assert.match(r.stderr, /pre-release/, 'the FR281 version rule stopped refusing');
+  assert.doesNotMatch(r.stderr, new RegExp(STORY_ROW), 'the fence is still naming the 39.7 row');
+  assert.doesNotMatch(`${r.stdout}${r.stderr}`, /running: npm publish/, 'npm was reached anyway');
+});
+
+// NO CASE SPAWNS THE SCRIPT AGAINST THE LIVE REPOSITORY ROOT ANY MORE, and that
+// is the second half of the Story 39.8 fix. A live-root spawn asserting "the
+// real tree refuses a `latest` publish" is a claim with an expiry date: Story
+// 39.5 bumps `package.json` to `4.0.0`, the FR281 pre-release rule stops
+// refusing, the fence is already open — and the script falls through to a REAL
+// `npm publish --dry-run`, so a unit test reaches the registry and quietly stops
+// asserting what it was written to assert. Both cases above pin the version and
+// the row instead, so neither the bump nor the row can disarm them.
 
 // ══════════════════════════════════════════════════════════════════════ AC8
 console.log('\nAC8: no scope creep into the block texts');
