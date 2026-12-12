@@ -32,6 +32,9 @@
  *   Exemptions are named.   Every exemption below is one PATH with its reason (D3). A directory-level
  *                           exemption would hide the leak the fence exists to catch.
  *
+ * The corpus is `git ls-files`, not a directory walk — see `tracked()` for why that distinction is the whole
+ * difference between a fence that holds on a runner and one that does not.
+ *
  * The one piece of scope, as opposed to exemption: `lib/bmad-cache/` is a verbatim vendored copy of upstream
  * BMAD-METHOD and its modules, rebuilt by `npm run build:bmad-cache`. It is not ma-agents' own shipped skill
  * content and not its installer code — AC5 and AC6 govern ours — and ma-agents cannot edit it. The `scripts`
@@ -53,7 +56,6 @@ const SCAN = ['lib', 'bin', 'scripts', 'skills', '.agents', 'index.js', 'README.
 /** Read by the `scripts` fence only; see the header. */
 const VENDORED = path.join('lib', 'bmad-cache');
 
-const SKIP_DIRS = new Set(['node_modules', '.git', 'coverage']);
 const BINARY = new Set(['.png', '.jpg', '.jpeg', '.gif', '.ico', '.zip', '.tgz', '.woff', '.woff2', '.pdf',
   '.mp4', '.svg']);
 
@@ -95,36 +97,39 @@ const EXEMPT = new Map([
   [THIS, 'this file, which names every banned token in order to ban it'],
 ]);
 
-function* walk(dir) {
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (!SKIP_DIRS.has(entry.name)) yield* walk(full);
-    } else if (entry.isFile() && !BINARY.has(path.extname(entry.name).toLowerCase())) {
-      yield full;
-    }
-  }
+/**
+ * The repository's TRACKED files: exactly what it ships and authors.
+ *
+ * Not a directory walk. `.agents/` is both a committed source tree and the folder the installer fills, and on
+ * CI it also holds the upstream BMAD modules a build step installs — `bmad-tea`'s testing knowledge alone
+ * carries dozens of `GET /api/...` lines. A walk makes the fence depend on what happens to be on disk, which
+ * is how a fence passes locally and fails on a runner (or, worse, the other way). `git ls-files` is the same
+ * set everywhere. There is no fallback: a fence that cannot determine its own corpus must fail, not pass.
+ */
+function tracked() {
+  const out = require('child_process').spawnSync('git', ['-C', ROOT, 'ls-files', '-z'],
+    { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  assert.strictEqual(out.status, 0,
+    `git ls-files failed (${out.status}): the fence cannot read its corpus\n${out.stderr || ''}`);
+  return out.stdout.split('\0').filter(Boolean).map((p) => p.split('/').join(path.sep));
 }
 
 /** Every scanned file as [relative path, text]; `includeVendored` decides whether the cache is read. */
 function corpus(includeVendored) {
+  const prefixes = SCAN.map((top) => ({ top, dir: top + path.sep }));
   const out = [];
-  for (const top of SCAN) {
-    const full = path.join(ROOT, top);
-    if (!fs.existsSync(full)) continue;
-    const found = fs.statSync(full).isDirectory() ? walk(full) : [full];
-    for (const file of found) {
-      const rel = path.relative(ROOT, file);
-      if (EXEMPT.has(rel)) continue;
-      if (!includeVendored && (rel === VENDORED || rel.startsWith(VENDORED + path.sep))) continue;
-      let text;
-      try {
-        text = fs.readFileSync(file, 'utf8');
-      } catch {
-        continue;
-      }
-      out.push([rel.split(path.sep).join('/'), text]);
+  for (const rel of tracked()) {
+    if (!prefixes.some(({ top, dir }) => rel === top || rel.startsWith(dir))) continue;
+    if (EXEMPT.has(rel)) continue;
+    if (BINARY.has(path.extname(rel).toLowerCase())) continue;
+    if (!includeVendored && (rel === VENDORED || rel.startsWith(VENDORED + path.sep))) continue;
+    let text;
+    try {
+      text = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    } catch {
+      continue;
     }
+    out.push([rel.split(path.sep).join('/'), text]);
   }
   return out;
 }
@@ -238,9 +243,11 @@ test('AC4-AC7 all four fences are in the npm test chain', () => {
 });
 
 test('AC4-AC7 the scanned scope still exists (a renamed root must not silently empty a fence)', () => {
+  const files = corpus(false);
   for (const top of SCAN) {
-    assert.ok(fs.existsSync(path.join(ROOT, top)), `${top} is in SCAN but not in the repository`);
+    assert.ok(files.some(([rel]) => rel === top || rel.startsWith(top.split(path.sep).join('/') + '/')),
+      `${top} is in SCAN but no tracked file of the repository is under it`);
   }
-  assert.ok(corpus(false).length > 200, 'the scanned corpus collapsed; a fence over nothing is not a fence');
+  assert.ok(files.length > 200, 'the scanned corpus collapsed; a fence over nothing is not a fence');
   assert.ok(corpus(true).length > corpus(false).length, 'the vendored cache is no longer read by the scripts fence');
 });
