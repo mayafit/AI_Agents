@@ -229,3 +229,7 @@ Run as the story asks, against this story's own diff (the `bmad-code-review` ski
 - `ma-agents`: new `test/atlassian-return-fences.test.js`, `package.json` (the file added to the `test` chain).
 - Not touched, by instruction: the 40.5 story file's status, the sprint-status rows, and every story marked
   done.
+
+## Pointer, 2026-12-13: later stories followed this gate
+
+Stories **40.8** (`40-8-repin-extensions-v7-2-1.md`) and **40.9** (`40-9-skills-cli-drift.md`) were appended to Epic 40 after this gate closed, by Sprint Change Proposal 2026-12-13 (Decisions P5-14 and P5-15; PO condition Q2). This gate's PASS, and the PO waiver of AC1 recorded above, describe Epic 40 **as it stood at BMAD `v7.2.0`** (`c978bf85`); they do not describe the epic after 40.8 re-pins it to `v7.2.1`. Nothing above this line is changed by this pointer.
