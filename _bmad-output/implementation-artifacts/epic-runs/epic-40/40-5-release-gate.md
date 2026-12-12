@@ -26,7 +26,7 @@ not demonstrated.* That is one AC short of a pass, and the gate says so rather t
 | Item | Value | Authority |
 |---|---|---|
 | `ma-bmad-extensions` | `feat/40-5-release-gate` at `b315946`, on `main` `7a3461f` (40.4) | PR mayafit/ma-bmad-extensions#20 |
-| `ma-agents` (`AI_Agents`) | `feat/40-5-release-gate` at `8c65f68`, on `main` `e59c0ae` | PR mayafit/AI_Agents#207 |
+| `ma-agents` (`AI_Agents`) | `feat/40-5-release-gate` at `8c65f68` (the last commit that changes code; this record and the CI table follow it), on `main` `e59c0ae` | PR mayafit/AI_Agents#207 |
 | Module version | `4.0.0-beta.1` in all `skills/bmod-*/bmod.toml`; `ma-agents` `package.json` `4.0.0-beta.1` | `validate_manifests.py` |
 | `bmadRef.core` / `BMAD_CORE` | `c978bf8542c3f13f734dc70356266d40514c3a94` = BMAD-METHOD **v7.2.0** (P5-13.1) | `package.json`; `ci.yml`; `tools/test_pin.py` `pin` check |
 | `bmadRef.skillsCli` | `1.10.1` (`ma-agents`); `SKILLS_CLI: 1.7.6` (extensions `ci.yml`) | `package.json`; `ci.yml` |
