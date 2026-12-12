@@ -1,6 +1,6 @@
 # Story 40.3 — Conditional bind: every override carries the MCP-or-default conditional, so a bound project with no MCP server runs the stock BMAD flow
 
-Status: backlog
+Status: done
 Blocked on: 40.1, 40.2 (both done), **40.6** (the re-pin of `ma-bmad-extensions` to BMAD v7.2.0; this story's nine-slot table exists only at the new pin)
 Wave: 2 (Epic 40), in parallel with 40.7
 
@@ -96,4 +96,37 @@ A mutant per fence: strip one branch from one text and show AC1 goes red naming 
 
 ## Verification record
 
-Not started.
+**DONE 2026-12-12** — `ma-bmad-extensions` PR #18, merged as `c672629` (one commit, `7dd3c01`). 5 files, +247 / −55. Both CI jobs green on the push run and the pull-request run. Every command below was run locally against a BMAD tree fetched at `c978bf8542c3f13f734dc70356266d40514c3a94`, and again in CI.
+
+**What changed.** `bind-targets.toml`'s `[vars]`/`[text]` were rewritten: `confluence_access` is deleted — both of its branches were Atlassian and it named the `confluence_mcp_server` answer FR300 removes — and `mcp_branch`, `no_mcp_branch` and `local_store` replace it. `{confluence_site}` and `{jira_site}` are gone from `planning_destination`, `tickets_destination` and `jira_maps`. `publish_engine` is byte-identical. In `bind.py`, `REQUIRED` became `("jira_project_key", "planning_space")` and `derived()` no longer offers the two site answers. `workflow.md` lost the sentence listing the old required set. No insertion, bracketing, collision or validation logic was touched.
+
+Per AC:
+
+- **AC1 — every slot carries the conditional.** New `conditional` case resolves all nine slots through the shipped `bind.py` and asserts both branch markers per TEXT, not per slot: `persistent_facts` carries two of Sofia's facts, and a slot-level assertion would pass with the conditional on only one of them. Six table mutants are each caught naming the damaged slot: the fallback replaced by a bare "Otherwise, continue"; a missing with-MCP branch; a queued fallback; a fallback that does not name the local store; and a tenth slot with a non-conditional text (caught as "expected 9").
+- **AC2 — the fallback is stock BMAD.** Each no-MCP branch must name the initiative store under `core.output_folder`, checked on the text *after* the no-MCP marker. A fence over every resolved text rejects mirror, queue, retry, "comes back" and offline framings, proved by the `queued-fallback` mutant. This is D1's failure mode: both branches are complete instructions, so an agent is never left guessing whether "otherwise continue" means skip or do the local equivalent.
+- **AC3 — no deleted script.** `\.cjs\b` over every resolved text, with a `cjs-back` mutant. Confirms 40.2's work held: `publish_command` no longer exists and `publish_engine` names no script.
+- **AC4 — no credential, no endpoint.** New `no-credentials` case binds a fixture and fences the seven files bind wrote (six `<skill>.toml` plus the store file) and every resolved text against `rest/api/`, `CONFLUENCE_PERSONAL_TOKEN`, `JIRA_PERSONAL_TOKEN`, `Authorization` and `https?://`, one mutant per token. The `{jira_site}` exemption 40.1 left in `no-jira-store` was deleted; that case is now green with no exemptions at all.
+- **AC5 — unbind restores byte for byte.** The `unbind` case over a clean tree, a CRLF tree, a tree with no final newline, `bmad-facilitate` (the target with no `workflow.md`), and user store keys; plus the new tail of the `collision` case.
+- **AC6 — a user override is still a reported collision.** `collision` extended to assert the file is byte-identical to the user's after the refused bind *and* after unbind, with the personal layer untouched.
+- **AC7 — idempotence.** Second bind leaves bytes and mtimes unchanged: `0 key(s) written, 0 updated, 19 unchanged`.
+- **AC8 — the contract validator passes on every written file.** The `validator` case reads `validate_customize.py --json` over the project's real `_bmad/custom/`, and asserts each of the six targets is an override the validator opened, every owned key is classified `defined`, and no finding names the file. The `fresh` case additionally runs 40.6's `resolve_customization.py --check` per target. This matters because six of the targets have no `workflow.md` at the pin, where an undeclared key would otherwise pass silently (P5-11.4).
+- **AC9 — status under the five answers.** The `status` case was rewritten: neither destination line names a site, `jira_site`/`confluence_site` are never reported as missing answers, bind and status both work with both sites empty, and the fixture ends `status: bound`.
+- **Whole suite.** CI's bind step is green: 19 cases and 19 of 19 `bind.py` mutants red. Also green locally: `test_pin.py --mutants` (5 checks, 22 of 22), `test_atlassian_reduction.py --mutants` (4 checks, 14 mutants), `test_migrate_binding.py` 10/10 — the proof that the `REQUIRED` change does not break the 3.x migration — `validate_customize.py --render`, `sweep.py`, `lint_uv_guidance.py`, `check_assignment.py`, `check_names.py`.
+
+**40.6's tripwire, honoured.** `test_pin.py`'s `TEXT_SHA256` was re-pinned to the rewritten sections (vars `3fc52249…`, text `82eb9ee1…`) and its "a text changed" mutant anchor moved onto surviving text, because the old anchor string no longer exists and the mutant would have failed to apply rather than failing the test. The check is not weakened: both its mutants are still red.
+
+**Self-review findings, all fixed before the commit:**
+
+1. **The AC8 case validated the wrong thing (high).** The first version copied each written file into an isolated directory and ran the validator there; the validator resolves against `--project-root`, so every lifted file reported four `resolver-lost` findings and the case went red on `bmad-agent-po`. A test that fails for a reason it created is one step from a test that passes for one. Rewritten to read the validator's report over the real custom directory.
+2. `overrides[].owned` holds dicts, not dotted strings, so `set()` on it raised `TypeError: unhashable type: 'dict'`. Changed to a `(table, key) → classification` map.
+3. The `.cjs` mutant named `confluence_publish.cjs`, which `test_atlassian_reduction.py` bans repo-wide — that fence caught the mutant itself. Changed to a generic `publish_pages.cjs`, with a comment saying why.
+4. A `test_pin.py` mutant anchor died with the old text (see the tripwire note above).
+5. The `collision` case label and the module docstring did not describe the new assertions. Updated.
+
+**Decisions taken in implementation, for the PO to confirm or reverse:**
+
+1. **`bind.py`'s `REQUIRED` and `status` were changed here, ahead of 40.4.** AC9 demands status under five questions, and with no text naming a site, requiring `jira_site`/`confluence_site` would refuse a bind over answers nothing consumes. Removing them from `derived()` too turns any future `{jira_site}` in the table into a hard "unknown placeholder" stop — a fence, not a loosening. `ANSWER_KEYS` still reads all nine answers; deleting the questions remains 40.4's.
+2. **`migration-1.toml` and `migrate_binding.js` were deliberately not touched**, and this story hands them to 40.4: migration-1 still asks a 3.x migrator for `confluence_site`, and `migrate_binding.js` carries its own `REQUIRED` set of four that now disagrees with `bind.py`'s two. P5-12.8 and this story's "Out of scope" both assign the repair to 40.4.
+3. **40.7's files were left alone** — `config/jira-onprem-ticketing.toml`, the Jira store starter and `tools/test_jira_starter.py` needed no change.
+
+**Environment note.** The `bmad-dev-story` and `bmad-code-review` skills are not registered in this environment (`SearchSkills` returns nothing for either). The implementer followed the story file directly and ran the repo's own `code-review` skill for the self-review. The process was followed; the skill mechanism was not available.
