@@ -32,6 +32,13 @@
  *   Exemptions are named.   Every exemption below is one PATH with its reason (D3). A directory-level
  *                           exemption would hide the leak the fence exists to catch.
  *
+ * AC4 says "anywhere in either repository", and in `ma-bmad-extensions` the scan is literally the whole
+ * repository. Here it is not, for one reason: `_bmad-output/` is this project's planning history, and the
+ * decisions and stories that REMOVED those six files have to name them in order to say what they removed
+ * (P5-12.1 names five of them in one sentence). AC5 makes planning history an exemption for the same reason.
+ * It is outside the scanned roots rather than exempted file by file, because the set grows with every story
+ * and a stale list would be worse than a stated boundary.
+ *
  * The corpus is `git ls-files`, not a directory walk — see `tracked()` for why that distinction is the whole
  * difference between a fence that holds on a runner and one that does not.
  *
