@@ -25,8 +25,8 @@ not demonstrated.* That is one AC short of a pass, and the gate says so rather t
 
 | Item | Value | Authority |
 |---|---|---|
-| `ma-bmad-extensions` | `feat/40-5-release-gate` at `3f1e62d`, on `main` `7a3461f` (40.4) | PR mayafit/ma-bmad-extensions#20 |
-| `ma-agents` (`AI_Agents`) | `feat/40-5-release-gate` at this commit, on `main` `e59c0ae` | PR mayafit/AI_Agents#207 |
+| `ma-bmad-extensions` | `feat/40-5-release-gate` at `b315946`, on `main` `7a3461f` (40.4) | PR mayafit/ma-bmad-extensions#20 |
+| `ma-agents` (`AI_Agents`) | `feat/40-5-release-gate` at `8c65f68`, on `main` `e59c0ae` | PR mayafit/AI_Agents#207 |
 | Module version | `4.0.0-beta.1` in all `skills/bmod-*/bmod.toml`; `ma-agents` `package.json` `4.0.0-beta.1` | `validate_manifests.py` |
 | `bmadRef.core` / `BMAD_CORE` | `c978bf8542c3f13f734dc70356266d40514c3a94` = BMAD-METHOD **v7.2.0** (P5-13.1) | `package.json`; `ci.yml`; `tools/test_pin.py` `pin` check |
 | `bmadRef.skillsCli` | `1.10.1` (`ma-agents`); `SKILLS_CLI: 1.7.6` (extensions `ci.yml`) | `package.json`; `ci.yml` |
@@ -133,10 +133,19 @@ setup-time flag a human passes. Recorded here as a known deviation for the PO ra
 
 ## CI runs
 
-| Repository | Run | Result |
-|---|---|---|
-| `ma-bmad-extensions` | `ci` on `feat/40-5-release-gate` (push) and PR #20 | *(the orchestrator pastes the final run; the first push failed on `test_pin.py`'s `flat-paths` and was fixed in `3f1e62d` — see the self-review below)* |
-| `ma-agents` | `Test Chain (Linux, uv)`, `Offline Install Gate`, `Bundle Drift Guard`, `Multi-tool Smoke` on PR #207 | *(pasted below)* |
+AC11: green on both repositories at the gate commits. The three earlier red runs are kept here, because each of
+them caught a defect in this story's own diff and that is the evidence that the gates work.
+
+| Repository | Commit | Workflow / job | Result |
+|---|---|---|---|
+| `ma-bmad-extensions` | `b315946` (gate commit) | `ci` — `gates` + `offline`, push 48999945766 and PR #20 48999947776 | **success** |
+| `ma-bmad-extensions` | `3f1e62d` | `ci` 48999356442 / 48999358421 | failure — the README paragraph tripped three of its own fences |
+| `ma-bmad-extensions` | `5323278` | `ci` 48999061482 / 48999140264 | failure — `test_pin.py` `flat-paths` on the new runner's `tree / "skills"` |
+| `ma-agents` | `8c65f68` (gate commit) | `Test Chain (Linux, uv)`, `Offline Install Gate`, `Bundle Drift Guard`, PR #207 | **success** |
+| `ma-agents` | `efbd445` | `Test Chain (Linux, uv)` 48999167988 | failure — the fence walked directories and read CI-installed upstream modules under `.agents/` |
+
+Both `main` lines are unchanged by this story; neither PR is merged, and neither may be while AC1 stands at
+FAIL.
 
 ## Waiver
 
