@@ -530,4 +530,94 @@ test('the contract validator matches the ma-bmad-extensions copy (cross-reposito
     'here AND the same constant in that repo\'s tools/test_validate_customize.py, in the same cycle.');
 });
 
+// ──────────────────────────────────────────────── Story 39.7 AC2
+//
+// The override the installer writes (lib/v7-install/managed-blocks-fact.js),
+// through the REAL pinned `resolve_customization.py --check` (P5-13.4) and the
+// Story 36.4 contract validator. The pure write/collision/idempotence/uninstall
+// half lives in test/adoption-block-protection.test.js, which needs no tree.
+console.log('\nStory 39.7 AC2: the managed-blocks override through the real resolver and the validator');
+
+const mfact = require('../lib/v7-install/managed-blocks-fact');
+
+/** A project holding the written override and a copy of the pinned skill. */
+function factProject(name) {
+  const root = path.join(scratch, name);
+  fs.mkdirSync(root, { recursive: true });
+  const outcome = mfact.writeFactOverride({ projectRoot: root }).outcome;
+  assert.strictEqual(outcome, 'wrote', `fixture setup: writeFactOverride returned ${outcome}`);
+  fs.cpSync(upstream(mfact.FACT_SKILL), path.join(root, mfact.FACT_SKILL), { recursive: true });
+  return root;
+}
+
+test('AC1 against the TREE, not only the committed snapshot: the key is declared there too', () => {
+  const file = upstream(mfact.FACT_SKILL, 'customize.toml');
+  assert.ok(fs.existsSync(file), `no customize.toml for ${mfact.FACT_SKILL} in the pinned tree`);
+  const text = fs.readFileSync(file, 'utf8');
+  assert.match(text, new RegExp(`^\\[${mfact.FACT_TABLE}\\]$`, 'm'));
+  assert.match(text, new RegExp(`^${mfact.FACT_KEY}\\s*=`, 'm'),
+    `${mfact.FACT_FULL_KEY} is not declared at the pinned tree; Story 39.7 writes nothing to that file`);
+});
+
+test('D5 against the TREE: bmad-project-context ships no workflow.md', () => {
+  assert.ok(!fs.existsSync(upstream(mfact.FACT_SKILL, 'workflow.md')),
+    'the skill now ships a workflow.md; render_skill.py would become a guard and the record must say so');
+});
+
+test('the written override passes `resolve_customization.py --check` (exit 0, no errors)', () => {
+  const root = factProject('p39-7-check');
+  const r = uvScript(upstream('bmad', 'scripts', 'resolve_customization.py'),
+    ['--skill', path.join(root, mfact.FACT_SKILL), '--check'], { cwd: root });
+  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+  const json = JSON.parse(r.stdout);
+  assert.strictEqual(json.ok, true, r.stdout);
+  assert.deepStrictEqual(json.errors, []);
+  assert.deepStrictEqual(json.warnings, []);
+  assert.ok(json.checked_files.some((f) => f.replace(/\\/g, '/').endsWith(`${mfact.FACT_SKILL}.toml`)),
+    `--check did not look at our file: ${r.stdout}`);
+});
+
+test('the real resolver returns our fact, verbatim, under the declared key', () => {
+  const root = factProject('p39-7-resolve');
+  const r = uvScript(upstream('bmad', 'scripts', 'resolve_customization.py'),
+    ['--skill', path.join(root, mfact.FACT_SKILL), '--key', mfact.FACT_FULL_KEY], { cwd: root });
+  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+  const value = JSON.parse(r.stdout)[mfact.FACT_FULL_KEY];
+  assert.ok(Array.isArray(value), `expected an array, got ${JSON.stringify(value)}`);
+  assert.deepStrictEqual(value, [mfact.factText()],
+    'the fact that reaches the skill is not the fact this installer wrote');
+});
+
+test('the written override passes the Story 36.4 contract validator with no findings', () => {
+  const root = factProject('p39-7-validator');
+  const r = validate(['--custom-dir', path.join(root, '_bmad', 'custom')]);
+  assert.strictEqual(r.status, 0, findingsText(r.json) || r.stderr);
+  assert.strictEqual(r.json.findings.length, 0, findingsText(r.json));
+  const entry = r.json.overrides.find((o) => path.basename(o.file) === `${mfact.FACT_SKILL}.toml`);
+  assert.ok(entry, `the validator did not read our file: ${r.stdout}`);
+  // KNOWN GAP, recorded not closed. `validate_customize.py` MARKER_PREFIX is the
+  // literal "ma-atlassian", so our `# ma-agents:start …` pair is read as an
+  // ordinary comment and the bracketed key is classified as owned by nobody.
+  // Teaching it a second prefix means editing a file Story 39.6 pins by sha256
+  // in ma-bmad-extensions too, which Story 39.7 is out of scope for.
+  assert.deepStrictEqual(entry.owned, [],
+    'the validator now classifies our pair as owned — if MARKER_PREFIX gained `ma-agents`, this ' +
+    'assertion and the Story 39.7 record\'s known-gap note both need updating');
+  assert.strictEqual(entry.resolved[mfact.FACT_FULL_KEY], true,
+    'the validator\'s own resolver call did not return our key');
+});
+
+test('AC2 MUTANT: a `--check` error is not swallowed \u2014 a malformed override is caught here', () => {
+  const root = factProject('p39-7-check-mutant');
+  const file = mfact.factOverridePath(root);
+  // The defect the fence exists for: something writes a second `persistent_facts`
+  // into the same file. tomllib refuses the whole layer and the fact is silently lost.
+  fs.appendFileSync(file, `\n${mfact.FACT_KEY} = ["a second one"]\n`);
+  const r = uvScript(upstream('bmad', 'scripts', 'resolve_customization.py'),
+    ['--skill', path.join(root, mfact.FACT_SKILL), '--check'], { cwd: root });
+  assert.notStrictEqual(r.status, 0, `--check accepted a duplicate key: ${r.stdout}`);
+  const v = validate(['--custom-dir', path.join(root, '_bmad', 'custom')]);
+  assert.strictEqual(v.status, 1, 'the contract validator accepted a duplicate key');
+});
+
 finish();

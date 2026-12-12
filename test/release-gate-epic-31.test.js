@@ -2208,11 +2208,39 @@ test('AC7.5h [harness] the scan population includes shipped NON-MARKDOWN agent-r
   // developmental docs, and the three build-only files under `scripts/` stop
   // reaching a customer. Nothing was deleted; this population is "tracked AND
   // shipped", so it follows the allowlist down: 2057 -> 2046.
+  //
+  // ─── STORY 39.7: 2,046 -> 2,047 AND 444 -> 445, WITH THE REASON
+  //
+  // Story 39.7 (adoption must not take our managed blocks apart) adds 25
+  // tracked files and exactly ONE of them reaches the `files` roots:
+  // `lib/v7-install/managed-blocks-fact.js`, the writer for the
+  // `workflow.persistent_facts` override. Of the other 24:
+  //
+  //   · `scripts/release-fence.js` and `scripts/run-39-7-mutants.js` do NOT
+  //     ship. `scripts/` is not a root — Story 39.4 narrowed it to two exact
+  //     paths, `scripts/build-plugin.js` and `scripts/build-wheelhouse.py` —
+  //     so a mutant runner cannot reach a customer. Checked, not assumed; it
+  //     would have been its own finding.
+  //   · the remaining 22 are under `test/`, which is not a root either: the
+  //     new suite, and the fixtures under
+  //     `test/fixtures/adoption-block-protection/` (the two scratch projects,
+  //     the post-adopt fixture, the pinned upstream snapshot and the mutant
+  //     set).
+  //
+  // The one shipped file is JavaScript, so NEITHER the markdown population
+  // (1,277, AC7.5c) NOR the structured population (325) moves, and the whole
+  // +1 lands in the UNSCANNED remainder: `all` 2,046 -> 2,047 and the
+  // remainder 444 -> 445. Its text is an fs/TOML writer — marker offsets,
+  // collision kinds and `writeFileSync` — carrying no FR266 vocabulary:
+  // checked by running MIRROR_VOCABULARY over the file, 0 of 23 terms hit.
+  // Found by this suite in CI on PR #209. Verifiable:
+  //
+  //     git diff --name-status --diff-filter=A b43fdae..HEAD -- docs/ lib/ scripts/ skills/ bin/
   const all = shippedFilesWithExtensions(['']); // '' matches every filename
-  assert.strictEqual(all.length, 2046,
+  assert.strictEqual(all.length, 2047,
     `the shipped tracked population must be what the record says: found ${all.length}`);
-  assert.strictEqual(all.length - md.size - structured.length, 444,
-    'and the UNSCANNED remainder must be the 444 files item 16 enumerates');
+  assert.strictEqual(all.length - md.size - structured.length, 445,
+    'and the UNSCANNED remainder must be the 445 files item 16 enumerates');
 });
 
 test('AC7.5i [end-to-end] a TOML external_handoffs mirror directive is REPORTED, and was NOT before', () => {

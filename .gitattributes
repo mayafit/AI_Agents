@@ -45,3 +45,12 @@ test/project-layout-confluence-page-tree.test.js text eol=lf
 # pair Story 31.10 recorded as a live failure mode.
 lib/confluence-publish-hook.js text eol=lf
 test/project-layout-confluence-publish-hook.test.js text eol=lf
+
+# Story 39.7: every file under test/fixtures/adoption-block-protection/ is
+# compared BY BYTE — the committed upstream customize.toml by git blob sha1
+# (it must stay byte-identical to the pinned blob), the post-adopt CLAUDE.md by
+# sha256 (`@AGENTS.md\n`, 336cc4fb…, the hash Stories 36.5 and 36.7 both
+# recorded), and the control/mitigated projects because D3 forbids the adopt
+# fixture drifting between runs. Without eol=lf a Windows checkout rewrites
+# them to CRLF and every one of those comparisons fails on a fresh clone.
+test/fixtures/adoption-block-protection/** text eol=lf

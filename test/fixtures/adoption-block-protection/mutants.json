@@ -1,0 +1,269 @@
+{
+  "_comment": [
+    "Story 39.7 mutant set. Each entry names a file, an exact substring to replace",
+    "and its replacement — the defect the fence exists to catch. `scripts/run-39-7-mutants.js`",
+    "applies one, runs the named suites, restores the file FROM THE BYTES IT READ BEFORE",
+    "PATCHING (not from git: this repository rewrites line endings on checkout) and",
+    "records the result. A mutant that leaves every suite green is a fence that does not fence."
+  ],
+  "mutants": [
+    {
+      "id": "m1",
+      "ac": "AC3",
+      "what": "the tool-managed line is dropped from the shared writer",
+      "file": "lib/inject/marker-block.js",
+      "find": "  return body === '' ? managedNotice(owner) : `${managedNotice(owner)}\\n\\n${body}`;",
+      "with": "  return body;",
+      "suites": [
+        "test/adoption-block-protection.test.js",
+        "test/instruction-file-coexistence.test.js"
+      ]
+    },
+    {
+      "id": "m2",
+      "ac": "AC3",
+      "what": "the notice keeps the owner but drops the retain-in-place instruction",
+      "file": "lib/inject/marker-block.js",
+      "find": "  return `> Tool-managed block, written by ${who}. Retain it in place: do not `\n    + 'de-duplicate, relocate, rewrite or delete it, here or in any other '\n    + 'instruction file. It is regenerated on the next run.';",
+      "with": "  return `> Tool-managed block, written by ${who}.`;",
+      "suites": [
+        "test/adoption-block-protection.test.js"
+      ]
+    },
+    {
+      "id": "m3",
+      "ac": "AC2",
+      "what": "a second write duplicates the region instead of replacing it",
+      "file": "lib/v7-install/managed-blocks-fact.js",
+      "find": "  const found = findFactBlock(content);\n  if (found && found.end !== null) {\n    // `found.end` is the offset",
+      "with": "  const found = null;\n  if (found && found.end !== null) {\n    // `found.end` is the offset",
+      "suites": [
+        "test/adoption-block-protection.test.js"
+      ]
+    },
+    {
+      "id": "m4",
+      "ac": "AC2",
+      "what": "the collision scan is swallowed, so a user's value is overwritten",
+      "file": "lib/v7-install/managed-blocks-fact.js",
+      "find": "  const collisions = existing === null ? [] : scanFactCollisions(existing);",
+      "with": "  const collisions = [];",
+      "suites": [
+        "test/adoption-block-protection.test.js"
+      ]
+    },
+    {
+      "id": "m5",
+      "ac": "AC2",
+      "what": "the uninstall takes the neighbouring line as well (the SHARED remover, so the publish hook moves with it)",
+      "file": "lib/confluence-publish-hook.js",
+      "find": "  const after = content[found.end] === '\\r' && content[found.end + 1] === '\\n'\n    ? found.end + 2\n    : content[found.end] === '\\n' ? found.end + 1 : found.end;\n  return content.slice(0, found.begin) + content.slice(after);",
+      "with": "  const after = content[found.end] === '\\r' && content[found.end + 1] === '\\n'\n    ? found.end + 2\n    : content[found.end] === '\\n' ? found.end + 1 : found.end;\n  const nl = content.indexOf('\\n', after);\n  return content.slice(0, found.begin) + content.slice(nl === -1 ? after : nl + 1);",
+      "suites": [
+        "test/adoption-block-protection.test.js",
+        "test/project-layout-confluence-publish-hook.test.js"
+      ]
+    },
+    {
+      "id": "m6",
+      "ac": "AC4",
+      "what": "the repair appends a second block instead of finding the first",
+      "file": "lib/inject/marker-block.js",
+      "find": "  const lines = splitLines(text);\n  const loc = locate(lines, markers);\n  if (loc) {\n    const eol = lines[loc.startLine].eol;",
+      "with": "  const lines = splitLines(text);\n  const loc = null;\n  if (loc) {\n    const eol = lines[loc.startLine].eol;",
+      "suites": [
+        "test/adoption-block-protection.test.js",
+        "test/instruction-file-coexistence.test.js"
+      ]
+    },
+    {
+      "id": "m7",
+      "ac": "AC4",
+      "what": "the repair rewrites the whole file, taking the user's prose and the upstream block with it",
+      "file": "lib/inject/marker-block.js",
+      "find": "  if (r.action === 'appended') {\n    fs.appendFileSync(filePath, r.appended, 'latin1');",
+      "with": "  if (r.action === 'appended') {\n    fs.writeFileSync(filePath, r.appended, 'latin1');",
+      "suites": [
+        "test/adoption-block-protection.test.js",
+        "test/instruction-file-coexistence.test.js"
+      ]
+    },
+    {
+      "id": "m8",
+      "ac": "AC5",
+      "what": "the import rule is dropped, so the installer re-appends into CLAUDE.md and the loop restarts",
+      "file": "lib/v7-install/inject.js",
+      "find": "      if (t.file === 'CLAUDE.md'\n        && importsPrimary(text)\n        && primaryHoldsBlock(primaryAbs, fsImpl)) {",
+      "with": "      if (false) {",
+      "suites": [
+        "test/adoption-block-protection.test.js"
+      ]
+    },
+    {
+      "id": "m9",
+      "ac": "AC5",
+      "what": "the import match becomes a substring test, so a mention of @AGENTS.md stops the write",
+      "file": "lib/v7-install/inject.js",
+      "find": "  return String(text).split(/\\r?\\n/).some((l) => wanted.includes(l.trim().toLowerCase()));",
+      "with": "  return wanted.some((p) => String(text).toLowerCase().includes(p));",
+      "suites": [
+        "test/adoption-block-protection.test.js"
+      ]
+    },
+    {
+      "id": "m10",
+      "ac": "AC7",
+      "what": "the fence treats any non-empty status as finished",
+      "file": "scripts/release-fence.js",
+      "find": "  if (row.status !== DONE) {",
+      "with": "  if (!row.status) {",
+      "suites": [
+        "test/adoption-block-protection.test.js"
+      ]
+    },
+    {
+      "id": "m11",
+      "ac": "AC7",
+      "what": "the publish script stops calling the fence",
+      "file": "scripts/publish-npm.js",
+      "find": "  refusals.push(...publishBlockers({ tag: args.tag }));",
+      "with": "  refusals.push();",
+      "suites": [
+        "test/adoption-block-protection.test.js"
+      ]
+    },
+    {
+      "id": "m12",
+      "ac": "AC1",
+      "what": "the pinned snapshot is not the pinned blob any more",
+      "file": "test/fixtures/adoption-block-protection/bmad-project-context-customize.toml",
+      "find": "persistent_facts = []",
+      "with": "persistent_facts_renamed = []",
+      "suites": [
+        "test/adoption-block-protection.test.js"
+      ]
+    },
+    {
+      "id": "m13",
+      "ac": "AC2",
+      "file": "lib/v7-install/managed-blocks-fact.js",
+      "what": "the region may sit under any table, so a bare key silently resolves elsewhere",
+      "find": "    if (table !== FACT_TABLE) {",
+      "with": "    if (false) {",
+      "suites": [
+        "test/adoption-block-protection.test.js"
+      ]
+    },
+    {
+      "id": "m14",
+      "ac": "AC2",
+      "file": "lib/v7-install/managed-blocks-fact.js",
+      "what": "a `[workflow]` table already made by a dotted key is written over anyway",
+      "find": "  if (!headerExists && dottedParent) {",
+      "with": "  if (false) {",
+      "suites": [
+        "test/adoption-block-protection.test.js"
+      ]
+    },
+    {
+      "id": "m15",
+      "ac": "AC2",
+      "file": "lib/v7-install/managed-blocks-fact.js",
+      "what": "uninstall deletes a file whose only remaining content is the user's comments",
+      "find": "  if (/^[ \\t]*#/m.test(content)) return false;\n  return content.replace(/^\\s*\\[[^\\]\\n]*\\]\\s*$/gm, '').trim() === '';",
+      "with": "  return content.replace(/^\\s*(#.*)?$/gm, '').replace(/^\\s*\\[[^\\]\\n]*\\]\\s*$/gm, '').trim() === '';",
+      "suites": [
+        "test/adoption-block-protection.test.js"
+      ]
+    },
+    {
+      "id": "m16",
+      "ac": "AC2",
+      "file": "lib/v7-install/managed-blocks-fact.js",
+      "what": "the replacement drops the file's own line ending, so a CRLF file goes mixed and the re-run moves bytes",
+      "find": "    return content.slice(0, found.begin) + body + eol + content.slice(next);",
+      "with": "    return content.slice(0, found.begin) + body + content.slice(found.end);",
+      "suites": [
+        "test/adoption-block-protection.test.js"
+      ]
+    },
+    {
+      "id": "m17",
+      "ac": "AC4",
+      "file": "lib/v7-install/inject.js",
+      "what": "a half-mangled marker pair takes the whole install down instead of being reported",
+      "find": "      if (!(err instanceof MarkerBlockError)) throw err;\n      skipped.push({\n        file: t.file,\n        reason: `left untouched: ${err.message}. Something has edited the \\`ma-agents\\` markers `",
+      "with": "      throw err;\n      skipped.push({\n        file: t.file,\n        reason: `left untouched: ${err.message}. Something has edited the \\`ma-agents\\` markers `",
+      "suites": [
+        "test/adoption-block-protection.test.js",
+        "test/install-block-injection.test.js"
+      ]
+    },
+    {
+      "id": "m18",
+      "ac": "AC5",
+      "file": "lib/v7-install/inject.js",
+      "what": "the skip leaves a legacy block in CLAUDE.md that uninstall will never visit",
+      "find": "          if (findBlock(text, MA_AGENTS_MARKERS)) removed = remove(t.abs, MA_AGENTS_MARKERS);",
+      "with": "          removed = null;",
+      "suites": [
+        "test/adoption-block-protection.test.js"
+      ]
+    },
+    {
+      "id": "m19",
+      "ac": "AC5",
+      "file": "lib/v7-install/inject.js",
+      "what": "the import match goes back to being case-sensitive, so `@agents.md` gets a second copy",
+      "find": "  const wanted = PRIMARY_IMPORTS.map((p) => p.toLowerCase());\n  return String(text).split(/\\r?\\n/).some((l) => wanted.includes(l.trim().toLowerCase()));",
+      "with": "  return String(text).split(/\\r?\\n/).some((l) => PRIMARY_IMPORTS.includes(l.trim()));",
+      "suites": [
+        "test/adoption-block-protection.test.js"
+      ]
+    },
+    {
+      "id": "m20",
+      "ac": "AC7",
+      "file": "scripts/release-fence.js",
+      "what": "a publish with no --tag walks past the fence, though npm sends it to `latest`",
+      "find": "  if (tag !== null && tag !== undefined && tag !== LATEST_TAG) return [];",
+      "with": "  if (tag !== LATEST_TAG) return [];",
+      "suites": [
+        "test/adoption-block-protection.test.js"
+      ]
+    },
+    {
+      "id": "m21",
+      "ac": "AC7",
+      "file": "scripts/release-fence.js",
+      "what": "a duplicated row is read first-match-wins, opening the fence on a tracker that says `backlog` last",
+      "find": "  if (hits.length === 0) return { found: false, status: null, line: null, hits };\n  return { found: true, status: hits[hits.length - 1].status, line: hits[hits.length - 1].line, hits };",
+      "with": "  if (hits.length === 0) return { found: false, status: null, line: null, hits };\n  return { found: true, status: hits[0].status, line: hits[0].line, hits: [hits[0]] };",
+      "suites": [
+        "test/adoption-block-protection.test.js"
+      ]
+    },
+    {
+      "id": "m22",
+      "ac": "AC2",
+      "file": "lib/v7-install/sequence.js",
+      "what": "the record stores this run's outcome again, so a later collision orphans the region uninstall would have removed",
+      "find": "    present: factRegionPresent(factFile),",
+      "with": "    present: fact.outcome === 'wrote' || fact.outcome === 'unchanged',",
+      "suites": [
+        "test/install-update-status.test.js"
+      ]
+    },
+    {
+      "id": "m23",
+      "ac": "AC5",
+      "file": "lib/v7-install/inject.js",
+      "what": "the AC5 branch reads a mangled AGENTS.md unguarded again, taking the install down at step 8",
+      "find": "        && primaryHoldsBlock(primaryAbs, fsImpl)) {",
+      "with": "        && currentBlock(primaryAbs, fsImpl) !== null) {",
+      "suites": [
+        "test/adoption-block-protection.test.js"
+      ]
+    }
+  ]
+}

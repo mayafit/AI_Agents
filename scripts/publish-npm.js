@@ -30,6 +30,8 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
+const { publishBlockers } = require('./release-fence');
+
 const ROOT = path.join(__dirname, '..');
 
 /** True for `4.0.0-beta.1`, false for `4.0.0`. */
@@ -95,9 +97,18 @@ function main(argv) {
   }
 
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  // EVERY reason, not the first one. The FR281 version rule and Story 39.7's
+  // release fence are independent, and a caller told only about the version
+  // would fix the version, re-run, and meet the other one as a surprise.
+  //
+  // The fence is checked for `--dry-run` too: a dry run that passes a fence the
+  // real run would fail teaches the wrong thing about what will happen.
+  const refusals = [];
   const verdict = decide({ version: pkg.version, tag: args.tag });
-  if (!verdict.ok) {
-    console.error(`publish refused: ${verdict.reason}`);
+  if (!verdict.ok) refusals.push(verdict.reason);
+  refusals.push(...publishBlockers({ tag: args.tag }));
+  if (refusals.length > 0) {
+    for (const r of refusals) console.error(`publish refused: ${r}`);
     return 1;
   }
 
