@@ -1,6 +1,6 @@
 # Story 40.4 — Config questions and the installer's required set: nine questions become five, and already-bound projects are carried forward
 
-Status: backlog
+Status: done
 Blocked on: 40.3
 Wave: 3 (Epic 40)
 
@@ -106,4 +106,51 @@ And across both: the AC4 fence, with its exemptions enumerated in the test body 
 
 ## Verification record
 
-Not started. Must record: the merge order of the two repositories (D1), and the exemption list AC4's fence carries.
+**DONE 2026-12-12**, in both repositories:
+
+- `ma-bmad-extensions` PR #19, merged as `7a3461f` (commit `7c11d3e`; 22 files, +1601 / −117). Both CI jobs green.
+- `AI_Agents` PR #204, merged as `54b8c29` (commit `4083f1d`; 5 files, +244 / −19). All six CI checks green.
+
+**D1 — the merge order, as required.** The installer PR merged FIRST, the module PR second. With the new two-member required set against the old nine-question module, `--yes` proceeds and the four unused questions take their empty defaults, so nothing becomes impossible; the other way round, `--yes` would demand two answers the module no longer has. **A finding worth keeping:** `ma-agents` bundles the extensions at a release tag (`bmadRef.extensions = v4.0.0-beta.1`), so neither merge reaches an installed project until that tag moves. The real D1 deadlock window is the tag bump, not the merges.
+
+Per AC, every line a command that was run:
+
+- **AC1 — five questions declared.** `tools/test_questions.py --mutants`: 3 checks green (record, user scope, agreement — 5 questions, 2 required, 0 user-scoped), 9 mutants red.
+- **AC2 — nothing user-scoped.** The same `user scope` check, plus `test_bind.py` case `unbind`: `config.user.toml` is absent before and after unbind, and a personal `bmad-build.user.toml` survives byte for byte. The validator's expectation moved 8 → 7 override files for the same reason. P5-12.6's consequence holds: both user-scoped questions were the MCP server names, so after this story the module writes nothing to `_bmad/custom/config.user.toml`.
+- **AC3 — the required set is the two.** `bind.py`'s `REQUIRED` is read from the shipped script by `test_questions.py`; on the installer side `node --test test/install-answers.test.js` passes 23, including an equality assertion on `MA_ATLASSIAN_REQUIRED` and a new case where only one of the two is supplied.
+- **AC4 — no live reference to the four removed answers.** `tools/test_atlassian_reduction.py --mutants`: 5 checks green, 19 mutants red. `node --test test/atlassian-removed-answers.test.js`: 7/7. `tools/sweep.py --tree` now lists exactly the five surviving module keys as the ones named anywhere.
+- **AC5, AC7, AC10 — migration-2.** `tools/test_migrate_answers.py --tree --mutants`: 6 passed, 9 of 9 mutants red, over the cases fresh, idempotent, untouched, damaged, dry-run and unreadable. Idempotence is byte-and-mtime exact; backups are byte-compared.
+- **AC6 — the migration-1 repair.** `tools/test_migrate_binding.py --tree`: 10 passed. Its `fresh` case now runs with no `--answer` at all and writes five answers. This closes the live hazard the story named: migration-1 asked a 3.x migrator for `confluence_site`, and `migrate_binding.js` carried its own required set of four that disagreed with `bind.py`'s two.
+- **AC8 — the installer refuses a removed key.** `node --test test/install-flow-parity.test.js`: 13 pass, including a wizard/`--answers` parity test asserting the wizard asks exactly the five declared keys, in order.
+- **AC9 — status wording.** `test_bind.py` `c_status`: the destination lines name no site, nine slots, `status: unbound` → `bound`.
+- **D5 — an empty `tickets_space` means the planning space.** `c_status` asserts the destination line says so; `tools/test_store_workspace.py --tree` passes with the five-answer set.
+
+**Other gates re-run green:** `test_pin.py --mutants` (6 checks, 25 of 25 mutants, including a new `sources` check), `test_sweep.py --tree` (25), `sweep.py --tree`, `test_jira_starter.py --tree --mutants`, upstream `validate_manifests.py` (73 skills, 4 records), `validate_customize.py --render`, `lint_uv_guidance.py`, `check_assignment.py --complete`, `check_names.py`, `check_unique_names.py --tree`. `bind-targets.toml`'s `[vars]`/`[text]` were not touched, so no `TEXT_SHA256` re-pin was needed — confirmed by 40.6's `texts` check passing.
+
+**AC10 — what was actually found.** 40.6 already made `bind` clear the ma-atlassian lines from the five removed skills' override files (`bind.py` `orphans()`/`cmd_bind`, `test_bind.py::c_orphaned`), so migration-2 does not duplicate that: it backs those files up before bind runs, reports each one, and guarantees idempotence. **A real gap nobody had listed was found here:** the Epic 38 store file `_bmad/custom/ticketing-store-config.toml` still holds `tickets.site` and `tickets.mcp_server` marker pairs — 40.1 (`478b9c4`) removed those rows from `[store.answers]`, and `bind` passes an empty stale-list for the store file, so it would never remove them. `migrate_answers.py` removes them explicitly. Without this, every Epic 38 project would carry two dead keys forever.
+
+**AC4's exemption list, as the story requires it be recorded.** The retired keys are declared once, in the new `tools/retired_answers.py`, and imported by `sweep.py`, `test_jira_starter.py` and `test_atlassian_reduction.py`; `test_sweep.py` derives from it rather than spelling the keys. Exemptions are five named files, enumerated by path, never globbed — honouring D3, since the migration files must name the removed answers in order to remove them. Sweep's widened exemption is by enumerated set (`RETIRED_MODULE_KEYS`, `RETIRED_UPSTREAM_SKILLS`), not by file class, so a typo inside a migration is still a finding; two paired cases in `test_sweep.py` prove exactly that.
+
+**Self-review findings and their fixes.** Three layers ran. The acceptance auditor returned two "not satisfied" verdicts, AC4 and D7, both now closed.
+
+1. **AC4 was red** — `test_sweep.py` and then `sweep.py` spelled the retired keys themselves. Fixed by the single declaration in `tools/retired_answers.py`.
+2. **D2's fence was by file class**; it is now by enumerated set (above).
+3. **AC7 was partial** — files that *bind* rewrites mid-migration had no backup. `migrate()` now copies every still-targeted override file and the store file before running bind, with an `OSError` path that aborts before bind. A new mutant goes red.
+4. **Bind could run on a nothing-to-migrate project** when a file had merely been refused as unreadable. Restructured: a refusal with nothing found prints and exits 1, and bind never runs. New case and mutant.
+5. Non-UTF-8 content escaping a `try` (a crash) — the read moved inside the guard in both removal paths.
+6. A new `write()` helper re-validates TOML after removal, uses `write_bytes` so an emptied file is not unlinked, catches `OSError`, and records the change only on success. Inline `ma-atlassian = { … }` tables are refused rather than mangled.
+7. Smaller: the store sample is taken before the pairs are dropped; backup folder names can no longer collide within a second; stale usage text removed; the orphan report distinguishes "removed upstream" from "no longer targeted"; dead code removed.
+8. **A harness defect the implementer introduced and then caught:** a mutant whose anchor had gone stale was being counted as red — that is, a test that could no longer fail was being scored as proof. It is now counted with the failures, and the stale anchor was repointed.
+9. Fixture hygiene: byte-in/byte-out so CRLF is not silently normalised; a dead parameter removed; three control cases moved onto a migration that does not already contain the text. The JS fence now blanks the declaration block instead of deleting it, so offender line numbers stay correct.
+
+**D7 — acted on, wider than the story named.** At the pin, `bmad` lives in `skills/core-tools/` and the method skills in `skills/method/`, while all four module records still said `…/BMAD-METHOD/skills`. Every `required_skills` source in all four records was repointed, not just the two D7 names — leaving one stale would be drift of the same fact — and a `sources` check was added to `tools/test_pin.py` that reads the folder from `bmad_tree.HOME`, so it cannot rot again. Three new mutants, all red.
+
+**Reported, deliberately not changed, for the PO:**
+
+1. **Every record still declares `{ skill = "bmad", version = "6.13.0" }`** while the pinned `bmod-method` version is `7.2.0`. No AC covers the version constraint, and the records do not say whether it is a floor or an exact match. Repo-wide and already present on `main`. This is the L3 question 36.7 also left open.
+2. **`migration-2.toml` says `from = "4.0.0-beta.1"`, `to = "4.0.0"`** while the record's `[bmod] version` is still `4.0.0-beta.1`. This story does not bump the module version; the migration describes the shape the 4.0.0 tag will carry. Nothing validates the pair, and upstream's `validate_manifests.py` passes.
+3. **The installer's update path needs a follow-up story.** `lib/v7-install` re-records answers from `.ma-agents/install.json` without going through `parseAnswersToml`, so an existing install carrying the four removed keys would re-record them on update rather than being refused. No AC covers the update path, and fixing it touches code this story does not name.
+
+**Story 39.2 was not reopened** and its refusal behaviour is unchanged — only `MA_ATLASSIAN_REQUIRED`'s membership.
+
+**Local-only caveat, recorded honestly:** `test/release-gate-epic-36.test.js` and `test/customize-contract-v7.test.js` fail on the implementer's Windows machine identically on `main` (pre-existing); both pass in CI on the PR. An `npm ci` in the worktree regenerated `lib/knowledge-atlas/dist/atlas.cjs`, which was restored before committing.
