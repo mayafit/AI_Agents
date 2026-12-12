@@ -99,7 +99,14 @@ const CREDENTIALS = new Map([
   ['a basic-authentication clause', /Authorization:\s*Basic|\bbasic[\s-]auth|\bcurl\s+(?:-\w+\s+)*-u\b/i],
 ]);
 
-/** Exempt by PATH, with the reason. Never by directory. */
+/**
+ * Exempt by PATH, with the reason. Never by directory.
+ *
+ * Redundant today: `test/` is not one of the scanned roots, so this file is already outside the corpus. It is
+ * written down anyway, because the day someone adds `test/` to SCAN the fence would otherwise go red on its
+ * own banned-token list and the quickest fix would be to widen the exemption to the whole folder. Stating it
+ * here costs one line and removes that temptation.
+ */
 const EXEMPT = new Map([
   [THIS, 'this file, which names every banned token in order to ban it'],
 ]);
