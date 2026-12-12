@@ -1,6 +1,6 @@
 # Story 40.7 — Jira store at GA: the `program` type key, the `tickets.py body` payload, and the workspace-merged store file
 
-Status: backlog
+Status: done
 Blocked on: 40.6
 Wave: 2 (Epic 40; in parallel with 40.3)
 
@@ -74,4 +74,49 @@ In `ma-bmad-extensions`:
 
 ## Verification record
 
-Not started.
+**DONE 2026-12-12** — `ma-bmad-extensions` PR #17, merged as `0a51b0c` (two commits, `f9613d4` and `6960d68`). 6 files, +710 / −35. All four CI jobs green (`gates` and `offline`, on both the push and the pull-request triggers).
+
+**The three deltas were verified against real v7.2.0 source before any code was written**, rather than trusted from the story's summary. All three held:
+
+- `tickets.py:72-73` — `CONTAINER_TYPES = ("program", "initiative", "epic")`. Every upstream starter maps `program`: `""` in the github, jira, linear, notion and trello starters, `"program"` only in `repo-ticketing.toml`. `board.md:34` says a type mapped to `""` is never sent — which covers an empty value, not an absent key.
+- `board.md:32` — a publish sends the `title`/`body` that `tickets.py body [<folder>] <ref>` prints, or `tickets.py body <file>` for a container.
+- `read_store.py:48-99` with `config_utils.py:667` — `find_bmad_roots()` returns `(workspace_root, repo_root)`, merged outer-first and then laid over the starter; `--no-workspace` returns `(project_root,)`.
+
+Per AC:
+
+- **AC1 — `program` in the type map.** Added as the first key of `[tickets.types]` with upstream's wording and position, `program = ""`, no other type key touched. 40.6's exemption in `tools/test_jira_starter.py` is removed.
+- **AC2 — the fence was updated, not deleted.** `FROZEN_MAPS` still holds the literal `8c7dbad` text, so the git cross-check still proves the frozen tables equal `git show 8c7dbad:…`; `GA_MAPS` derives the expected block from it and raises at import if the insert ever becomes a no-op. The comparison is equality, not containment. Five mutants red, including a seventh key added — Dev Note D1's "an added key other than `program` must still fail", which had no mutant before this story.
+- **AC3 — the `write` verb names the `tickets.py body` output.** Both the verb and the record's section name the `title`/`body` of the installed `_bmad/method/scripts/tickets.py body` (D4), give the leaf `<ref>` and container `<file>` branches, say it is never the ticket file as it stands on disk, and restate nothing the body drops or adds (D3). The fence is not prose-matching: it reads `LEAF_TYPES`/`CONTAINER_TYPES` out of the pinned `tickets.py` and compares them with the two branch lists, and runs `tickets.py body --help` against the tree. Eight mutants red, including one that keeps the command but flips the instruction back to the file.
+- **AC4 — no credential, no endpoint.** `test_jira_verbs.py --mutants` and `test_atlassian_reduction.py --mutants` both exit 0 (14 mutants red), and the starter's own REST and credential fences are green.
+- **AC5 — bind writes only the repository's file.** New `tools/test_store_workspace.py`, `untouched` case: a fixture with a real outer BMad root holding its own store file, and the project beneath it. Every file of the outer root is hashed before and after `status`, `bind --jira-store`, `status` and `unbind` — byte-identical throughout, nothing added or removed. `status` is in that list deliberately: it is the only command that reaches outside the repository at all.
+- **AC6 — status and the docs state what else applies.** Exactly one status line names the outer file by absolute path and states the merge, `--no-workspace` and bind's one-file scope; the verdict line is unchanged by it; a project with no outer root is told none of it. The record's new section is fenced with DIRECTION checks, so a record that denies the merge or inverts which file wins fails rather than passing on keywords. **This test was proved non-vacuous**: with the outer-file lookup stubbed to return nothing, the run fails with `status: 0 line(s) name the outer store file …, expected 1`; reverted after.
+- **AC7 — unbind restores byte for byte.** Every project file hashed before `bind --jira-store` and compared after `unbind`; all equal, nothing added or missing, with the new starter. It also asserts the written store file maps `program` to `""` and that its `write` verb carries `tickets.py body`. Separately, 40.3's `tools/test_bind.py` ran unmodified: 17 passed, 19 of 19 mutants red.
+- **AC8 — the 40.1 and 40.2 records are untouched.** `git status --short` in AI_Agents shows only the pre-existing untracked `_bmad-output/party-mode/`, and the diff over the two story files is empty.
+- **Whole-suite check.** All 15 Python gate steps of `ci.yml` were run locally, every one exit 0, plus upstream's `validate_manifests.py`.
+
+**Self-review findings.** Three adversarial reviewer layers ran. Fifteen were fixed before the PR; the ones that mattered:
+
+1. **A real bug the edge-case reviewer reproduced on CPython 3.12.** The new workspace lookup used `module_from_spec` without registering the module in `sys.modules`, so a `config_utils.py` containing a dataclass raised `AttributeError`, which a broad `except` then swallowed — silently killing the whole AC6 line while the check still reported success. Now registered under a private name and popped in a `finally`.
+2. `except Exception` does not catch `SystemExit`, so an import-time guard in the project's own config file would have killed `status` after it had printed half its report, contradicting the function's own docstring. Now `except KeyboardInterrupt: raise` / `except BaseException: return []`.
+3. Import-time stdout from that file would have corrupted a line-read report; wrapped in `redirect_stdout`.
+4. A BMad root *inside* the repository was reported as "outer", because only exact equality with the project path was excluded. Now any ancestor relationship counts, with the path resolved first (symlink, 8.3 short path, drive-letter case).
+5. **The `--no-workspace` half of a check passed vacuously**, because an unknown option also exits 2. It now tells argparse's "unrecognized arguments" apart from the documented `exit 2 missing: tickets.key`, which is the actual proof the outer file was left out. The first strict version failed immediately and taught the implementer the real single-root behaviour.
+6. A word-boundary regex was satisfied by `--no-workspace` itself (a hyphen is a word boundary), collapsing two of five claims into one. Tightened.
+7. The workspace claims had no direction, so a record saying the outer file is *not* merged, or that it wins over the repository's, passed every keyword. Denial patterns and a "which file wins" claim were added, with mutants. The first denial regex was too greedy and matched the shipped text; the mutant caught it.
+8. A payload fence allowed a realistic regression (command still named, instruction flipped back to the file). Closed, with a mutant.
+9. `GA_MAPS` was built by a silent `str.replace`; it now raises at import if the insert no-ops.
+10. Success lines printed unconditionally even when the same function had just appended findings; now guarded.
+11. `tomllib.loads` sat outside any `try` in `main`, turning a broken starter into a traceback instead of the designed `parse:` finding.
+12. Two fences broke on a plain reflow; rebuilt as bounded-distance patterns.
+13. `shutil.rmtree(..., ignore_errors=True)` could silently leave hundreds of MB per run on Windows; replaced with a handler that clears the read-only bit and warns if the tree survives.
+14. The `untouched` case never ran `status` — the one command that reaches outside the repository. Added.
+
+**Deferred or dismissed, with reasoning:** multi-line mutant literals are CRLF-fragile in principle, but `.gitattributes` is `* text=auto eol=lf`, pre-existing mutants already use the same shape, and a mismatch fails loudly rather than silently. The decision to have `status` execute the project's own `config_utils.py` in-process was kept and hardened (items 1–3): it is exactly how upstream's `read_store.py` loads that file, so the two agree on what a root is by construction, and bind already runs sibling scripts from the same folder — a subprocess would add a `uv` launch to every `status` and still execute the same code. Flagged as a judgement call. `status` says nothing when the lookup is unavailable, by design: AC6 says "where one exists", and a diagnostic line is not worth a guess or a crash.
+
+**Decisions taken in implementation, for the PO to confirm or reverse:**
+
+1. **AC3's "both branches of the conditional (P5-12.2)" is ambiguous.** P5-12.2 literally defines *the* conditional as MCP-available / no-MCP, which already lives in `[tickets] access` and is fenced separately. The implementer read the clause as P5-12.2's completeness rule applied to the conditional the payload sentence introduces — the leaf/container split of `tickets.py body` — and gave both branches as complete instructions. Its own acceptance reviewer called that defensible but an interpretation. **Worth a PO confirmation.**
+2. **AC5, AC6 and AC7 needed bind tests, but `tools/test_bind.py` belongs to 40.3**, which was in flight. Rather than touch it, a self-contained `tools/test_store_workspace.py` was added with its own fixture builder and a new CI step. Some fixture-building code is duplicated from `test_bind.py` on purpose: importing it would couple this file to one 40.3 was actively rewriting.
+3. **One CI failure, fixed honestly.** `tools/sweep.py`'s config-reads rule read a backticked `core.standalone` in a new docstring as a configuration key a skill names, though it is an internal flag of `config_utils.py`, not a core config question. The fence was right and the wording was wrong, so the prose was reworded rather than the fence weakened (`6960d68`).
+
+**Environment note.** The `bmad-dev-story` and `bmad-code-review` skills are not registered in this environment; their skill files were read from `.agents/skills/` and followed directly. The process was followed; the skill mechanism was not available.
