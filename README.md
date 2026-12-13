@@ -388,16 +388,6 @@ is not part of the npm package.
   moved into the skill's own `<!-- bmad:context -->` block (Story 36.7). The
   next ma-agents install or update writes the blocks back, and the next refresh
   flags them again. 37.2 and 39.2 are done, so the fix needs a new story (Story 36.7 verdict).
-- **Online, the update check reported a newer upstream; being re-measured.**
-  At the `v7.2.0` pin, online `setup.py --status` reported `core-tools` and
-  `method` as `newer-available` `7.2.1` with `"current": false` and
-  `"next": "npx skills update"`. Story 39.9 re-pinned to `v7.2.1`, so this
-  entry stands only until Story 39.10 re-measures it against the new pin; it is
-  not yet known to be resolved. That command needs network access and moves the
-  skills off the bundled pin; on an on-prem install, do not run it until
-  ma-agents re-pins. Offline every module reports `could-not-check` with
-  `"current": true`, which does not fail the command (Story 36.1 AC7, re-run in
-  Story 36.7).
 - **Offline token counting falls back.** `bmad-toolsmith` `count_tokens.py`
   reports `"method": "fallback"` offline, because `tiktoken` downloads its
   encoding at first use (Story 36.2).

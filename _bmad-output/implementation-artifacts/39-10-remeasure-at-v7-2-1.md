@@ -1,6 +1,6 @@
 # Story 39.10 — Re-measure at BMAD v7.2.1 and hand the evidence to Story 36.7
 
-Status: review
+Status: done
 Blocked on: 39.9 (merged: the pin and the tag have both moved). 40.9 should be merged before this story begins, so the record names one Skills CLI version across both repositories (proposal §3.6).
 Wave: 6 (Epic 39; after 39.9, before 39.5)
 

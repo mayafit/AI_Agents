@@ -30,6 +30,12 @@ package. It records what the 4.x line targets and what is known not to work yet.
   repository went public and the Epic 36 gate passed (tag `v4-gate-e734d3a`).
   Nothing is published to npm at either version: the bump moves the artefact the
   Story 39.5 gate will run on, and is not a release decision.
+- **The update check now agrees with the pin.** At `v7.2.1`, online
+  `setup.py --status` reports `core-tools` and `method` as `current` with
+  `"current": true` and `"next": null`, on both linux-x64 and win-x64 —
+  no `npx skills update` advice to walk an on-prem install off the bundled
+  pin. At `v7.2.0` it reported `newer-available 7.2.1`. Measured in Story
+  39.10; this closes Story 36.7's fifth blocking item.
 - **Requirements.** Node.js ≥ 22.20.0, the floor the bundled Skills CLI declares
   (`engines.node`). The v7 skills run with `uv run --no-cache`, so a machine
   needs uv, a Python 3.11 interpreter and the wheelhouse of the skill scripts'
@@ -51,16 +57,6 @@ package. It records what the 4.x line targets and what is known not to work yet.
   moved into the skill's own `<!-- bmad:context -->` block (Story 36.7). The
   next ma-agents install or update writes the blocks back, and the next refresh
   flags them again. 37.2 and 39.2 are done, so the fix needs a new story (Story 36.7 verdict).
-- **Online, the update check reported a newer upstream; being re-measured.**
-  At the `v7.2.0` pin, online `setup.py --status` reported `core-tools` and
-  `method` as `newer-available` `7.2.1` with `"current": false` and
-  `"next": "npx skills update"`. Story 39.9 re-pinned to `v7.2.1`, so this
-  entry stands only until Story 39.10 re-measures it against the new pin; it is
-  not yet known to be resolved. That command needs network access and moves the
-  skills off the bundled pin; on an on-prem install, do not run it until
-  ma-agents re-pins. Offline every module reports `could-not-check` with
-  `"current": true`, which does not fail the command (Story 36.1 AC7, re-run in
-  Story 36.7).
 - **Offline token counting falls back.** `bmad-toolsmith` `count_tokens.py`
   reports `"method": "fallback"` offline, because `tiktoken` downloads its
   encoding at first use (Story 36.2).
