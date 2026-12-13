@@ -19,9 +19,9 @@
     "fixtures must agree, and the gate compares them."
   ],
   "repo": "bmad-code-org/BMAD-METHOD",
-  "commit": "c978bf8542c3f13f734dc70356266d40514c3a94",
+  "commit": "5b9138e610fb5f9d16e302b4be3f5f031f440864",
   "path": "skills/method/bmad-project-context",
-  "recorded": "2026-12-12",
+  "recorded": "2026-12-13",
   "entries": [
     { "type": "file", "name": "SKILL.md", "sha": "24a5466666c8d86bb2f35e57f6732a25d19d7463" },
     { "type": "file", "name": "bmod.toml", "sha": "7f308032c57bca640146486acb05af2acc4c7cf6" },

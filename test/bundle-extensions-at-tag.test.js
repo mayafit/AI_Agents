@@ -180,7 +180,11 @@ if (!hasGit()) {
 
   test('package.json records the tag this story bundles', () => {
     const ref = require('../package.json').bmadRef;
-    assert.strictEqual(ref.extensions, 'v4.0.0-beta.1');
+    // A deliberate tripwire, not a derived value: moving the bundled extension
+    // tree is a release decision, so the literal is edited by the story that
+    // moves it and by nothing else. Story 39.1 wrote `v4.0.0-beta.1`; Story
+    // 39.9 moved it to the tag carrying Epics 38-40 and the v7.2.1 re-pin.
+    assert.strictEqual(ref.extensions, 'v4.0.0-beta.2');
     assert.deepStrictEqual(bundle.validateBmadRef(ref), []);
   });
 }

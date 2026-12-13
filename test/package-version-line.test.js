@@ -49,6 +49,17 @@ function versionLineProblems(manifest) {
   return problems;
 }
 
+/**
+ * One version, moved by one, for the mutant to bump to. Takes the last run of
+ * digits in the string (`4.0.0-beta.1` -> `4.0.0-beta.2`, `4.1.0` -> `4.1.1`)
+ * so it stays a version of the same shape and is never the one in place.
+ */
+function bumpOne(version) {
+  const m = /^(.*?)(\d+)(\D*)$/.exec(String(version));
+  if (!m) throw new Error(`cannot bump ${version}: it ends in no digits`);
+  return `${m[1]}${Number(m[2]) + 1}${m[3]}`;
+}
+
 console.log('Story 39.4 — the version line and engines.node');
 
 check('AC4 engines.node is >=22.20.0', () => {
@@ -72,15 +83,23 @@ check('AC4 the version is the 4.x pre-release series (FR281)', () => {
 });
 
 check('MUTANT bumping one side of the version line turns it red', () => {
-  const bumpedVersion = { ...pkg, version: '4.0.0-beta.2' };
+  // Derived from the CURRENT version, never written out. A literal here goes
+  // stale the moment the real version reaches it: the mutant then "bumps" to
+  // the value already in place, both sides still agree, and the check passes
+  // while testing nothing. Story 39.9 found exactly that, with the literal
+  // `4.0.0-beta.2` and the version line arriving at `4.0.0-beta.2`.
+  const bumped = bumpOne(pkg.version);
+  assert.notStrictEqual(bumped, pkg.version, `bumpOne did not move ${pkg.version}`);
+
+  const bumpedVersion = { ...pkg, version: bumped };
   assert.ok(
     versionLineProblems(bumpedVersion).length > 0,
-    'bumping `version` alone was accepted'
+    `bumping \`version\` alone to ${bumped} was accepted`
   );
-  const bumpedTag = { ...pkg, bmadRef: { ...pkg.bmadRef, extensions: 'v4.0.0-beta.2' } };
+  const bumpedTag = { ...pkg, bmadRef: { ...pkg.bmadRef, extensions: `v${bumped}` } };
   assert.ok(
     versionLineProblems(bumpedTag).length > 0,
-    'bumping `bmadRef.extensions` alone was accepted'
+    `bumping \`bmadRef.extensions\` alone to v${bumped} was accepted`
   );
 });
 

@@ -1,6 +1,6 @@
 # Story 40.9 — Close the Skills CLI drift: `ci.yml` `SKILLS_CLI` `1.7.6` against `bmadRef.skillsCli` `1.10.1`
 
-Status: backlog
+Status: done
 Blocked on: none. Runs in parallel with 40.8 and does not block it, 39.9 or the chain; it should merge **before 39.10 begins**.
 Wave: 5 (Epic 40; 40.8 ∥ 40.9)
 
@@ -66,4 +66,11 @@ In `ma-bmad-extensions`:
 
 ## Verification record
 
-Not started.
+Delivered 2026-12-13 in `ma-bmad-extensions` PR #22, squash-merged as `65232f0`. Implemented by the same background agent as 40.8, then **rebased onto 40.8's merge and re-verified in the parent session before the merge** — the two stories edit `ci.yml` two lines apart, so 40.9 was deliberately run after 40.8 rather than in parallel.
+
+- **`SKILLS_CLI` `1.7.6` → `1.10.1`**, matching `bmadRef.skillsCli` in `ma-agents` `package.json`. The per-module NFR84 gate had been proving the modules against a CLI two minor versions behind the one the installer ships.
+- **The divergence check fails closed (AC1, AC4).** `tools/test_skills_cli.py` reads `bmadRef.skillsCli` from `raw.githubusercontent.com/mayafit/AI_Agents/<ref>/package.json`, `<ref>` defaulting to `main`, or from a local checkout with `--package-json`. Network error, `HTTPError`, TLS or socket error, timeout, `IncompleteRead`, empty body, captive-portal HTML, bad JSON, a missing `bmadRef` or `skillsCli`, or an inexact version each exits 1 — **no fallback, no skip-when-offline, no cache**. A fence that goes green while blind to the thing it compares against is not a fence. `--ma-agents-ref` is validated, so the source of truth cannot be redirected by an argument.
+- **`main` rather than a pinned SHA is deliberate** (story D3/D4): when Story 39.9 re-picks the value, this is what forces `ci.yml` to follow in the same change. The accepted cost — this repository goes red until it does — is recorded in the PR.
+- **AC3 finding:** nothing in `tools/` or `.github/` reads an install lock at all, so the new `commit` field, the new vendored dependencies and Story 37.6 D2's tag-clone assumption required no change.
+- **Mutants, run in the parent session:** `uv run tools/test_skills_cli.py --mutants` → **4 checks, 17 of 17 mutants red**, including two that exercise the HTTPS path CI actually uses. Re-run after the rebase, still 17/17.
+- **CI:** `gates` and `offline` green on the rebased commit before the merge.
