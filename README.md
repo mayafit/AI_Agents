@@ -379,10 +379,6 @@ is not part of the npm package.
   carries a v7 module record, so `bmadRef.cis` is empty and the bundle records
   cis as omitted; tea is bundled at `v4.10.3` (Story 36.1 AC12, FALLBACK;
   re-picked at the GA tag by Story 36.7).
-- **The extension modules are still on the preview pin.** `bmadRef.extensions`
-  (`ma-bmad-extensions` `v4.0.0-beta.1`) declares `bmad` `6.13.0` from the flat
-  `skills/` source of `e734d3a`; at `v7.2.0` `bmad` sits in `skills/core-tools`
-  and `bmad-agent-po` and `bmad-build` in `skills/method`. Story 40.6 re-pins it.
 - **v7 project-context adoption removes the ma-agents blocks.** When
   `bmad-project-context` adopts a project, its default proposal deletes the
   `ma-agents` and `ma-standards` blocks from `CLAUDE.md` as duplicates and
@@ -392,14 +388,16 @@ is not part of the npm package.
   moved into the skill's own `<!-- bmad:context -->` block (Story 36.7). The
   next ma-agents install or update writes the blocks back, and the next refresh
   flags them again. 37.2 and 39.2 are done, so the fix needs a new story (Story 36.7 verdict).
-- **Online, the update check reports a newer upstream.** Upstream `main` is at
-  BMAD `7.2.1`, so online `setup.py --status` reports `core-tools` and `method`
-  as `newer-available` with `"current": false` and `"next": "npx skills update"`.
-  That command needs network access and moves the skills off the bundled pin;
-  on an on-prem install, do not run it until ma-agents re-pins. Offline every
-  module reports
-  `could-not-check` with `"current": true`, which does not fail the command
-  (Story 36.1 AC7, re-run in Story 36.7).
+- **Online, the update check reported a newer upstream; being re-measured.**
+  At the `v7.2.0` pin, online `setup.py --status` reported `core-tools` and
+  `method` as `newer-available` `7.2.1` with `"current": false` and
+  `"next": "npx skills update"`. Story 39.9 re-pinned to `v7.2.1`, so this
+  entry stands only until Story 39.10 re-measures it against the new pin; it is
+  not yet known to be resolved. That command needs network access and moves the
+  skills off the bundled pin; on an on-prem install, do not run it until
+  ma-agents re-pins. Offline every module reports `could-not-check` with
+  `"current": true`, which does not fail the command (Story 36.1 AC7, re-run in
+  Story 36.7).
 - **Offline token counting falls back.** `bmad-toolsmith` `count_tokens.py`
   reports `"method": "fallback"` offline, because `tiktoken` downloads its
   encoding at first use (Story 36.2).
