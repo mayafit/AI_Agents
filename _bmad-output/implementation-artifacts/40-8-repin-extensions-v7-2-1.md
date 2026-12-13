@@ -1,6 +1,6 @@
 # Story 40.8 — Re-pin `ma-bmad-extensions` to BMAD v7.2.1 and write the L3 `required_skills` version
 
-Status: backlog
+Status: done
 Blocked on: none. (Appended to Epic 40 after its gate closed; the 40.5 gate record carries the pointer, see Context.) Runs in parallel with 40.9. 39.9 is blocked on this story.
 Wave: 5 (Epic 40; 40.8 ∥ 40.9)
 
@@ -79,4 +79,23 @@ In `ma-bmad-extensions`:
 
 ## Verification record
 
-Not started.
+Delivered 2026-12-13 in `ma-bmad-extensions` PR #21, squash-merged as `a13df3a`. Implemented by a background agent; every figure below was re-verified independently in the parent session before the merge, not taken on report.
+
+| AC | Verdict | Evidence |
+|---|---|---|
+| 1 the pin moves everywhere | PASS | `git ls-remote --tags … 'v7.2.1*'` gives tag object `1ef2d16b`, peeling to `5b9138e610fb5f9d16e302b4be3f5f031f440864`. `ci.yml` `BMAD_CORE` and `tools/test_pin.py` `PIN` are both that SHA. |
+| 2 the fence is re-aimed | PASS | `grep -rn c978bf85 .` over the repository: no match. See the `OLD_PIN` decision below. |
+| 3 the four records at `7.2.1` | PASS | One changed line per record, `version = "6.13.0"` → `"7.2.1"` in the `bmad` `required_skills` entry; `test_pin.py` `record-version`. |
+| 4 one commit | PASS | `git log --stat` on the branch: a single commit `95d3f52` carrying `ci.yml` and the four records together. CI green on that commit (runs `49039964787`, `49040056247`) **before** the squash. |
+| 5 drift check | PASS | New `record-version` and `core-version` checks, 8 added mutants. |
+| 6 `[bmod] version` untouched | PASS | Still `4.0.0-beta.1` in all four (Story 39.9 moves that line). A mutant proves the two fields are not conflated. |
+| 7 the grouped layout re-read | PASS | `git diff --name-status c978bf85 5b9138e6 -- skills/` is exactly the 12 files P5-14.2 names, all `M`; no `customize.toml` and no `retired.toml` in the delta, so the nine-slot bind table, `bmad_tree.HOME`, `MODULES` and `REMOVED` all still hold and no fixture moved. `validate_customize.py --render` at v7.2.1: `OK: 73 member file(s), 0 finding(s)`. |
+| 8 CI green | PASS | `gates` and `offline` on both the push and the PR; both install gates report `current,ahead`, no module `outdated`. |
+| 9 README | PASS | Names v7.2.1 / `5b9138e6` and the re-pin coupling; no `c978bf85`. |
+| 10 no story edits | PASS | The change is confined to `ma-bmad-extensions`. |
+
+**The `OLD_PIN` decision: the fence holds BOTH superseded SHAs.** `OLD_PIN` became an append-only `OLD_PINS` tuple. Re-aiming a single constant at `c978bf85` would have left `e734d3a` unguarded with nothing noticing — the silent un-fencing this project has hit three times (Story 40.4's stale anchor, 39.7's m8, 39.8's m11). Two consequences were handled rather than exempted: the two dated Story 40.7 provenance rows in `jira-onprem-verbs.md` now read `BMAD v7.2.0` without the SHA (the tag dates the measurement just as well, so **no exemption was needed** and AC2's literal grep holds), and the fence's scope now includes root `README.md`, which was outside it. An exemption naming a vanished path, or a pin that is not fenced, is now itself a failure.
+
+**Mutants, run in the parent session:** `uv run tools/test_pin.py --mutants` → **8 checks, 42 of 42 mutants red** (was 7 checks / 26 mutants; 16 added). Without `--tree` the new `core-version` check reports NOT RUN and exits 1 rather than passing silently; CI supplies the checkout it already fetches, so `REQUIRED_BMAD` is read from the pinned tree's `bmod-core-tools` and cannot drift from `PIN`.
+
+**Carried forward, pre-existing from Story 40.6 and out of scope** (listed in the PR): three `slot-set` mutants are red for the same reason, so `check_slot_set`'s `REMOVED`, `on_complete` and `dupes` branches are never a sole cause; its final `!= 6` branch is unreachable; `"references"` in `FENCED` matches no top-level directory; a SHA prefix of six or fewer hex digits escapes the old-pin fence.

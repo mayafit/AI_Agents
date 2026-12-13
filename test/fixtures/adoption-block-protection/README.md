@@ -7,10 +7,19 @@ Story 36.7 disagreed about `AGENTS.md`; it must not drift again.
 ## `bmad-project-context-customize.toml`, `bmad-project-context-listing.json`
 
 AC1. A verbatim copy of upstream's `skills/method/bmad-project-context/customize.toml`
-at `package.json` `bmadRef.core` (`c978bf85…`, BMAD-METHOD v7.2.0), and the
+at `package.json` `bmadRef.core` (`5b9138e6…`, BMAD-METHOD v7.2.1), and the
 directory listing it came from. `test/adoption-block-protection.test.js`
 recomputes the copy's git blob sha1 and asserts it is the one the listing
 records, so the copy cannot drift from the pin.
+
+Re-recorded on 2026-12-13 for the v7.2.1 re-pin (Story 39.9). Story 39.7 first
+recorded it at `c978bf85…` (v7.2.0). **Every blob sha is identical at the two
+commits** — `SKILL.md`, `bmod.toml`, `customize.toml`, the `help` and
+`references` trees, `best-practices.md` and `template.md` — so upstream did not
+touch this skill between v7.2.0 and v7.2.1 and the committed `customize.toml`
+copy did not change. Only the `commit` and `recorded` fields of the listing
+moved. The assertion is deliberately written to send you here rather than to be
+edited: re-record from the new pin, never relax the check.
 
 ## `project-control/`, `project-mitigated/`
 

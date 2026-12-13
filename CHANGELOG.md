@@ -10,19 +10,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ma-agents 4.x is not released, and nothing in this section is in a published
 package. It records what the 4.x line targets and what is known not to work yet.
 
-- **Target.** BMAD v7 at BMAD-METHOD `v7.2.0`, commit
-  `c978bf8542c3f13f734dc70356266d40514c3a94` (`package.json` `bmadRef.core`),
-  the upstream GA tag (Story 36.7, Decision P5-13); Skills CLI `skills@1.10.1`,
-  tea `v4.10.3`, no cis. Epic 36 first qualified the preview-alpha commit
-  `e734d3ac3c0f4ea31cc2c2bbbe79e86e54f2cae6`.
+- **Target.** BMAD v7 at BMAD-METHOD `v7.2.1`, commit
+  `5b9138e610fb5f9d16e302b4be3f5f031f440864` (`package.json` `bmadRef.core`),
+  re-pinned from the GA tag `v7.2.0` (`c978bf85`) by Story 39.9 under Decision
+  P5-14 so the qualification runs on the tag upstream's own update check points
+  at; Skills CLI `skills@1.10.1`, tea `v4.10.3`, no cis — all three re-picked at
+  the new pin and all three unchanged. Epic 36 first qualified the preview-alpha
+  commit `e734d3ac3c0f4ea31cc2c2bbbe79e86e54f2cae6`, then the GA tag `v7.2.0`
+  (Story 36.7, Decision P5-13). Under P5-14.5 the pin freezes at the tag Story
+  39.10 measures; a later upstream tag is post-GA work.
 - **Support line.** Until Story 39.5 qualifies 4.x on an upstream GA tag, the
   3.x line is the supported on-prem release (FR281), maintained from branch
   `maint/3.x` (cut at `v3.18.1`). 4.x packages, from Story 39.4 on, are
   pre-releases (`4.0.0-next.N`) on npm dist-tag `next`.
-- **Version.** `package.json` carries `4.0.0-beta.1` from 2026-11-15, when the
-  repository went public and the Epic 36 gate passed (tag `v4-gate-e734d3a`);
-  the extension repository `ma-bmad-extensions` carries the same version on
-  every module record. Nothing is published to npm at this version.
+- **Version.** `package.json` carries `4.0.0-beta.2` from 2026-12-13 (Story
+  39.9); the extension repository `ma-bmad-extensions` carries the same version
+  on every module record (NFR86), and `bmadRef.extensions` is the tag
+  `v4.0.0-beta.2` cut on it. `4.0.0-beta.1` dated from 2026-11-15, when the
+  repository went public and the Epic 36 gate passed (tag `v4-gate-e734d3a`).
+  Nothing is published to npm at either version: the bump moves the artefact the
+  Story 39.5 gate will run on, and is not a release decision.
 - **Requirements.** Node.js ≥ 22.20.0, the floor the bundled Skills CLI declares
   (`engines.node`). The v7 skills run with `uv run --no-cache`, so a machine
   needs uv, a Python 3.11 interpreter and the wheelhouse of the skill scripts'
@@ -35,10 +42,6 @@ package. It records what the 4.x line targets and what is known not to work yet.
   carries a v7 module record, so `bmadRef.cis` is empty and the bundle records
   cis as omitted; tea is bundled at `v4.10.3` (Story 36.1 AC12, FALLBACK;
   re-picked at the GA tag by Story 36.7).
-- **The extension modules are still on the preview pin.** `bmadRef.extensions`
-  (`ma-bmad-extensions` `v4.0.0-beta.1`) declares `bmad` `6.13.0` from the flat
-  `skills/` source of `e734d3a`; at `v7.2.0` `bmad` sits in `skills/core-tools`
-  and `bmad-agent-po` and `bmad-build` in `skills/method`. Story 40.6 re-pins it.
 - **v7 project-context adoption removes the ma-agents blocks.** When
   `bmad-project-context` adopts a project, its default proposal deletes the
   `ma-agents` and `ma-standards` blocks from `CLAUDE.md` as duplicates and
@@ -48,14 +51,16 @@ package. It records what the 4.x line targets and what is known not to work yet.
   moved into the skill's own `<!-- bmad:context -->` block (Story 36.7). The
   next ma-agents install or update writes the blocks back, and the next refresh
   flags them again. 37.2 and 39.2 are done, so the fix needs a new story (Story 36.7 verdict).
-- **Online, the update check reports a newer upstream.** Upstream `main` is at
-  BMAD `7.2.1`, so online `setup.py --status` reports `core-tools` and `method`
-  as `newer-available` with `"current": false` and `"next": "npx skills update"`.
-  That command needs network access and moves the skills off the bundled pin;
-  on an on-prem install, do not run it until ma-agents re-pins. Offline every
-  module reports
-  `could-not-check` with `"current": true`, which does not fail the command
-  (Story 36.1 AC7, re-run in Story 36.7).
+- **Online, the update check reported a newer upstream; being re-measured.**
+  At the `v7.2.0` pin, online `setup.py --status` reported `core-tools` and
+  `method` as `newer-available` `7.2.1` with `"current": false` and
+  `"next": "npx skills update"`. Story 39.9 re-pinned to `v7.2.1`, so this
+  entry stands only until Story 39.10 re-measures it against the new pin; it is
+  not yet known to be resolved. That command needs network access and moves the
+  skills off the bundled pin; on an on-prem install, do not run it until
+  ma-agents re-pins. Offline every module reports `could-not-check` with
+  `"current": true`, which does not fail the command (Story 36.1 AC7, re-run in
+  Story 36.7).
 - **Offline token counting falls back.** `bmad-toolsmith` `count_tokens.py`
   reports `"method": "fallback"` offline, because `tiktoken` downloads its
   encoding at first use (Story 36.2).

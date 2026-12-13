@@ -14,6 +14,8 @@ Everything below was recorded on 2026-11-14 against BMAD-METHOD `e734d3ac3c0f4ea
 
 It was re-run on 2026-12-11 against BMAD-METHOD `v7.2.0`, commit `c978bf8542c3f13f734dc70356266d40514c3a94` (Story 36.7). The activation and checking commands below, and their expected output, stayed the same. The source tree moved: the skills now sit in `skills/<module>/<skill>/`, but they install side by side as before.
 
+The pin moved again on 2026-12-13, to BMAD-METHOD `v7.2.1`, commit `5b9138e610fb5f9d16e302b4be3f5f031f440864` (Story 39.9, Decision P5-14), with the bundled extension tree moving to `ma-bmad-extensions` `v4.0.0-beta.2`. The wheelhouse was rebuilt from that snapshot as part of the bundle build — both platforms, uv 0.13.8, CPython 3.11.18 (`python-build-standalone` 20261110) — and the bundles verified: win-x64 6057 files, linux-x64 6949 files. **The activation timings and error messages below have not been re-measured at this pin**; Story 39.10 re-measures what the re-pin touches.
+
 One step changed, for a project set up by hand (`ma-agents v7 install` does it for you). At `v7.2.0`, `setup.py` asks two questions of its own: `core-tools.design_system` (default `""`) and `method.repo_topology` (default `"monorepo"`). It refuses to create the project while either is unanswered. List the questions, write the answers, then pass them:
 
 ```bash

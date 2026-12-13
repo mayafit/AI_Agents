@@ -159,6 +159,15 @@ Before publishing anything:
       sign something is being included that should not be)
 - [ ] `package.json` `version` and `bmadRef.extensions` agree (NFR86), which
       `test/package-version-line.test.js` asserts
+- [ ] a move of `bmadRef.core` has moved all four `ma-bmad-extensions`
+      `bmod.toml` records' `required_skills` `bmad` version too, **in the same
+      commit as `BMAD_CORE`** in that repository (Decision P5-15.3(b), P5-15.5).
+      That number is the `[bmod] version` of `bmod-core-tools` in the pinned
+      tree — the number `setup.py` compares an installed core against — not
+      upstream's floor and not the records' own shared `[bmod] version`, which
+      is the NFR86 line above. `tools/test_pin.py`'s `record-version` and
+      `core-version` checks are the fence; a commit that moves the pin without
+      the records makes every module report `outdated`
 - [ ] the PO has decided that THIS beta publishes; `4.0.0-beta.1` is deliberately
       unpublished
 

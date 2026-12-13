@@ -1,6 +1,6 @@
 # Story 39.9 — Move the target and cut the extensions tag: `bmadRef` to `v7.2.1` and `v4.0.0-beta.2`, the version line, the bundle
 
-Status: backlog
+Status: review
 Blocked on: 40.8 (merged to `ma-bmad-extensions` `main`). 40.9 should be merged before 39.10 begins, not before this story.
 Wave: 5 (Epic 39; after 40.8, before 39.10)
 
@@ -75,4 +75,105 @@ so that the artifact Story 39.5 gates is the one that carries Epic 40 and the `v
 
 ## Verification record
 
-Not started.
+Measured 2026-12-13. Two repositories, in the order AC1 requires.
+
+### AC1 — the version line, and the order
+
+The `[bmod] version` of all four `ma-bmad-extensions` `skills/bmod-*/bmod.toml` records and `ma-agents` `package.json` `version` read `4.0.0-beta.2`.
+
+The extension bump merged **before** the tag was cut: `ma-bmad-extensions` PR #23, squash-merged to `main` as `82ee46b`; the tag was then cut on that same commit. `setup.py --status` reads the records from `main`, so a tag ahead of `main` would report `newer-available` and fail NFR84's `current` rule (37.6 D3).
+
+Two things were deliberately **not** moved, and both are recorded in the PR: `required_skills` `bmad = "7.2.1"`, written by 40.8 in the same commit as `BMAD_CORE` (P5-15.3(b)); and `migration-2.toml` `from = "4.0.0-beta.1"`, which names the version a project is migrated *from* — bumping it would stop offering the migration to the beta.1 projects that need it. `tools/test_pin.py`'s "the shared `[bmod] version` mistaken for the required version" mutant names the current shared version, so it moved with the line; left at `4.0.0-beta.1` it would have been testing against a version no record carries.
+
+**No red window between the merge and the tag:** the tag-install CI step takes its default tag from the records' own version (`install_test.py --tag` defaults to `v<records' version>`), so it stayed skipped on `main` until `v4.0.0-beta.2` existed, rather than installing a stale tag and reporting `newer-available`.
+
+### AC2 — the tag
+
+`git ls-remote --tags origin 'refs/tags/v4.0.0-beta.2*'`: annotated tag object `af82ebb0`, peeling (`^{}`) to `82ee46bfcdceef959105a947f6bac2c2e5a39aa1` — the bump commit itself. Cut in the 37.6 form (annotated, with a message naming the story).
+
+- `git merge-base --is-ancestor a13df3a v4.0.0-beta.2^{}` → true (40.8's merge commit).
+- `git merge-base --is-ancestor 82ee46b v4.0.0-beta.2^{}` → true (the bump commit).
+- `git rev-list --count v4.0.0-beta.1..v4.0.0-beta.2^{}` → **22**.
+
+Read from the tag's own tree: `ci.yml` `BMAD_CORE: 5b9138e6…864`, `SKILLS_CLI: 1.10.1`, `bmod-ma-ops/bmod.toml` `version = "4.0.0-beta.2"` and `{ skill = "bmad", version = "7.2.1" }`.
+
+The 22 commits are every Epic 38 story (38.1–38.6), Story 39.6, every Epic 40 story (40.1–40.7), 40.8, 40.9 and the bump. `v4.0.0-beta.1` (`15021a1`, Story 37.6) carried none of it: until this tag moved, the MCP-only Jira store, the retired Confluence engine, the conditional bind, the five config questions and both re-pins were invisible to an installed project.
+
+### AC3 — `bmadRef`
+
+`package.json`: `bmadRef.core` = `5b9138e610fb5f9d16e302b4be3f5f031f440864`, `bmadRef.extensions` = `v4.0.0-beta.2`, `version` = `4.0.0-beta.2` (equal to the tag, modulo the `v`). `git ls-remote --tags` for `v7.2.1` gives tag object `1ef2d16b`, peeling to that SHA.
+
+### AC4 — `skillsCli`, `tea`, `cis` re-picked
+
+All three re-picked at the new pin; **all three unchanged**, and recorded as AC4 requires even so.
+
+| Key | Value | Source, this run |
+|---|---|---|
+| `skillsCli` | `1.10.1` | `npm view skills dist-tags` → `latest: 1.10.1` (`snapshot: 1.5.23-snapshot.2`). Equals `ci.yml` `SKILLS_CLI` in `ma-bmad-extensions`, as AC4 requires now that 40.9 has merged. |
+| `tea` | `v4.10.3` | `gh api repos/bmad-code-org/bmad-method-test-architecture-enterprise/tags` → `v4.10.3` is still the latest tag. Its `required_skills` floor `bmad >= 7.0.2` is satisfied by `7.2.1`. |
+| `cis` | `""` | `gh api …/bmad-module-creative-intelligence-suite/tags` → latest is still `v0.3.2`; no tag carries a v7 module record. FALLBACK stays; the bundle records cis as omitted with that reason. |
+
+### AC5 — the bundles
+
+Built on Node 24.15.0 (host) / Node 22.24.0 (container), uv 0.13.8, CPython 3.11.18 (`python-build-standalone` 20261110).
+
+| Build | 36.7 at `v7.2.0` | **This story at `v7.2.1`** | Δ |
+|---|---|---|---|
+| `--skip-runtime` | 1955 files, manifest `ea29f458…` | **1987 files, manifest `17d0e141…`** | +32 |
+| win-x64 (host) | 6025 files, manifest `4c41fd91…` | **6057 files, manifest `6e262526…`** | +32 |
+| linux-x64 (container, Docker volume) | 6917 files | **6949 files, manifest `19bf91d2…`** | +32 |
+
+**The +32 is explained and is the same 32 in all three builds**: it is the extension tree growing from the `v4.0.0-beta.1` snapshot to `v4.0.0-beta.2` (Epics 38, 39.6 and 40). Nothing else moved: the runtime artefact counts, the Skills CLI tree and the core snapshot are otherwise unchanged. No figure is left unexplained.
+
+linux-x64 is built in a container on a Docker volume for the reason 36.7 records: the Windows host cannot unpack CPython's symlinks (`tar` fails on `share/terminfo/…`). Both bundles verified: `bundle verify` → "6057 files match manifest.json" and "6949 files match manifest.json".
+
+Read from the new manifest: `skillsCli.treeSha256` = `65cf6f4792a2eede010f07b6731dae755335d9c686853fca19c41cfce0f81d30`, 8 vendored dependencies (`nostics@1.4.0` included), `enginesNode >=22.20.0`; `bmadSkill` = `bmad-method/skills/core-tools/bmad/SKILL.md`; **`bmodMethod` = `skills/method/bmod-method/bmod.toml`, version `7.2.1`** (36.7 read `7.2.0` — this is the re-pin showing up in the artefact); `bmadRequiredSkillsSource` = `github:bmad-code-org/BMAD-METHOD/skills/core-tools`.
+
+**The 39.1 rule (byte-identical):** `git archive v4.0.0-beta.2 | tar -x` compared with `bundle/ma-bmad-extensions` by `diff -r` → **no differences, 500 files on each side**.
+
+### AC6 — the tests
+
+Every test file of the `npm test` chain was run **individually** on the branch and on a clean `main` worktree with the same bundle copied in, because `npm test` is an `&&` chain and halts at the first failure. 139 files each.
+
+- **Branch: 123 pass, 16 fail. Base (`main`): 122 pass, 17 fail.**
+- **14 failures are common to both trees** and are the known environment set (no `uv`/`BMAD_V7_TREE` for the v7 contract tests, the sandbox refusing local-path git clones, the locally installed `bmad-method` 6.9.0 against the 6.10.0 pin, `git merge-base` against a branch no worktree has): `bmad-version-bump`, `build-plugin`, `custom-marketplace-registry`, `custom-marketplace-surface-drift`, `customize-contract-v7`, `knowledge-atlas-render`, `knowledge-atlas-smoke`, `migration-validation`, `project-layout-artifact-routing`, `project-layout-confluence-publish-hook`, `project-layout-staleness-guard`, `release-gate-epic-36`, `staging-6-10-0-regression`, `v68-pluginresolver-enumeration-passthrough`.
+- **Base-only failures (3)** are artefacts of the comparison itself, not of `main`: `package-version-line` and `bundle-snapshot` fail on `main` because the bundle copied in was built at the NEW refs while `main`'s `package.json` still names the old ones; `yes-flag` is the first file in the chain and did not reproduce on a direct run.
+- **Branch-only failures (2), both chased down:**
+  - `knowledge-atlas-packaging` — **does not reproduce.** Run directly on the branch: 23 passed, 0 failed. It shells out to `npm pack --dry-run`, and the sweep had two of those running; transient.
+  - `adoption-block-protection` — **a real consequence of the re-pin, and fixed.** See below.
+
+`test/package-version-line.test.js` (NFR86) and `test/package-files-allowlist.test.js` (the Story 39.4 `files` allowlist) both pass on the branch; the allowlist records `entries=1784 packed=8230115 bytes unpacked=31253576 bytes`.
+
+**The pre-existing `npm test` halt is reported as such, not as a result of this story.** The chain stops at `test/staging-6-10-0-regression.test.js` with `'6.9.0' !== '6.10.0'` — the locally installed `bmad-method` against the pinned version. It halts at the same file on `main`.
+
+#### Two stale fences found by this story
+
+Both are the failure class this project has now hit five times (40.4's stale anchor, 39.7's m8, 39.8's m11, and these two): a check that silently stops checking.
+
+1. **`test/package-version-line.test.js` — a mutant that had gone inert.** Its MUTANT case bumped the version to the *literal* `4.0.0-beta.2` and asserted the version line then disagreed. The moment the real version reached `4.0.0-beta.2` — this story — the mutant "bumped" to the value already in place, both sides still agreed, and **the check passed while testing nothing**. Fixed by deriving the bumped value from the current version (`bumpOne()`, last run of digits + 1) and asserting it actually moved, so it can never go stale again. This is why the literal was caught at all: the check went red before it went inert.
+2. **`test/adoption-block-protection.test.js` — the committed upstream snapshot.** Story 39.7 committed `test/fixtures/adoption-block-protection/bmad-project-context-listing.json` recorded at `c978bf85` (v7.2.0); the assertion compares `listing.commit` with `package.json` `bmadRef.core` and says in terms *"re-record it from the new pin rather than editing this assertion"*. Re-recorded from `5b9138e6` via `gh api .../contents/skills/method/bmad-project-context?ref=5b9138e6…`. **Every blob sha is identical at the two commits** — `SKILL.md` `24a54666`, `bmod.toml` `7f308032`, `customize.toml` `bc9fe78a`, the `help` `389de832` and `references` `d2899ead` trees, `best-practices.md` `fa8745ea`, `template.md` `f83ed82b` — so upstream did not touch this skill between v7.2.0 and v7.2.1 and the committed `customize.toml` copy did not change. Only `commit` and `recorded` moved; the fixture README records the re-recording and why the assertion must not be relaxed. The suite is **51 passed, 0 failed** after it.
+
+`test/bundle-extensions-at-tag.test.js` asserts the bundled tag as a literal. That one is a **deliberate** tripwire — moving the bundled extension tree is a release decision — so it was moved to `v4.0.0-beta.2` and a comment now says why it is a literal and not derived. Making it self-deriving would have quietly deleted a fence.
+
+#### One more change the bump forces
+
+`lib/bmad-extension-plugin/.claude-plugin/marketplace.json` carries the version, so `npm run build:plugin` was re-run and the regenerated file is in this change. Without it the "Bundle Drift Guard" CI job fails.
+
+### AC7 — the documents
+
+- `CHANGELOG.md`: **Target** now names `v7.2.1` / `5b9138e6…`, the re-pin from `v7.2.0`, the three re-picked keys and the P5-14.5 freeze. **Version** now names `4.0.0-beta.2` and says in terms that it is not a publication decision. The "extension modules are still on the preview pin" limitation is struck through and resolved, with the 22-commit span named. The "online update check reports a newer upstream" limitation is **not** claimed fixed: it is marked as standing until Story 39.10 re-measures it, because this story did not measure it.
+- `docs/on-prem-runtime.md`: the wheelhouse/runtime note is re-dated to 2026-12-13 at `v7.2.1` with the bundle figures, and states explicitly that **the activation timings and error messages below have not been re-measured at this pin** (39.10 does that).
+- `DEVELOPMENT.md`: the release checklist gains the P5-15.3(b) line — a move of `bmadRef.core` moves all four records' `required_skills` `bmad` version **in the same commit as `BMAD_CORE`** — with the distinction from the NFR86 line spelled out and `test_pin.py`'s `record-version` / `core-version` named as the fence.
+
+### AC8 — nothing published, no verdict
+
+No `npm publish` was run, no dist-tag set. `git diff` over `scripts/release-fence.js`, `scripts/publish-npm.js`, `_bmad-output/implementation-artifacts/39-5-*.md` and `36-7-ga-re-gate.md` is empty. The `36-7-ga-re-gate` tracker row stays `review`.
+
+### AC9 — no `done` story edited
+
+`git diff main --name-only` touches no story file other than this one and the 40.8 / 40.9 records, which this change moves from `backlog` to `done` with their verification records — they were delivered in this same sprint and were never `done` before. No closed epic's delivered story, and no `done` story file, is in the diff.
+
+### Open / carried forward
+
+- Story 39.10 re-measures what the re-pin touches and states a recommendation; Story 36.7 issues GO-39.5.
+- Stories 37.7 and 37.8 re-base onto `v7.2.1` and get a later `bmadRef.extensions` move after `4.0.0` (PO answer Q3). Neither is edited here.
