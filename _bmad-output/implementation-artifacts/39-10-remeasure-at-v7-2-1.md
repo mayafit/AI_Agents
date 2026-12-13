@@ -1,6 +1,6 @@
 # Story 39.10 — Re-measure at BMAD v7.2.1 and hand the evidence to Story 36.7
 
-Status: backlog
+Status: review
 Blocked on: 39.9 (merged: the pin and the tag have both moved). 40.9 should be merged before this story begins, so the record names one Skills CLI version across both repositories (proposal §3.6).
 Wave: 6 (Epic 39; after 39.9, before 39.5)
 
@@ -47,14 +47,14 @@ Also re-measured because the tag moved: `test/instruction-file-coexistence.test.
 
 ## Tasks / Subtasks
 
-- [ ] T1 Read Decision P5-14, proposal §2.2 and §3.3, `epic-runs/epic-36/36-7-ga-regate.md` (AC3 figures, AC7 and the "Not run" table), `epic-runs/epic-37/37-6-release-gate.md` (the record form), and 39.7 / 39.8
-- [ ] T2 Re-verify the target and the freeze point; write the plan (AC1, AC2)
-- [ ] T3 Contract and coexistence tests (AC3, AC6)
-- [ ] T4 `setup.py` contract on linux-x64 and win-x64 (AC4)
-- [ ] T5 Re-read `tickets.py`, `migrate_v6.py`, `knowledge.py` (AC5)
-- [ ] T6 Two real adopt runs (AC7)
-- [ ] T7 Recommendation and 39.5 precondition list; the record file (AC8–AC10)
-- [ ] T8 Tracker row; this file; PR; notify 36.7's owner that the evidence is ready
+- [x] T1 Read Decision P5-14, proposal §2.2 and §3.3, `epic-runs/epic-36/36-7-ga-regate.md` (AC3 figures, AC7 and the "Not run" table), `epic-runs/epic-37/37-6-release-gate.md` (the record form), and 39.7 / 39.8
+- [x] T2 Re-verify the target and the freeze point; write the plan (AC1, AC2)
+- [x] T3 Contract and coexistence tests (AC3, AC6)
+- [x] T4 `setup.py` contract on linux-x64 and win-x64 (AC4)
+- [x] T5 Re-read `tickets.py`, `migrate_v6.py`, `knowledge.py` (AC5)
+- [x] T6 Two real adopt runs (AC7)
+- [x] T7 Recommendation and 39.5 precondition list; the record file (AC8–AC10)
+- [x] T8 Tracker row; this file; PR; notify 36.7's owner that the evidence is ready
 
 ## Dev Notes
 
@@ -81,4 +81,38 @@ Also re-measured because the tag moved: `test/instruction-file-coexistence.test.
 
 ## Verification record
 
-Not started.
+Worktree `D:\Code\AI_Agents-39-10`, branch `feat/39-10-remeasure`, cut from `main` at `a5e3090`
+(the merge of Story 39.9, PR #216). Measurement opened **2026-12-13 19:30:53 UTC**.
+
+**The record of AC9 lives at
+`_bmad-output/implementation-artifacts/epic-runs/epic-39/39-10-remeasure-at-v7-2-1.md`.**
+That path is stated here because AC9 requires it.
+
+**No verdict is issued by this story (D2, PO Q6).** The record states a **recommendation** —
+**GO-39.5** — and says in terms that **Story 36.7 issues the line** on its own AC7. The GO-39.5
+line itself is not written in either file.
+
+**Nine ACs PASS; AC7 passes on everything it asks for except the tool version string, which could
+not be obtained and is recorded as unmet rather than waived.**
+
+| AC | Result | Evidence (in the record) |
+|---|---|---|
+| AC1 | **PASS** | `ls-remote` re-verified at 19:30:53 UTC: `v7.2.1` tag object `1ef2d16b…` → `5b9138e610fb5f9d16e302b4be3f5f031f440864`; extensions `v4.0.0-beta.2` → `82ee46b…`; Skills CLI `1.10.1` (npm latest), **40.9 merged**, so one CLI version across both repositories; all three 39.9 bundle figures reproduced by rebuilding (1987 / 6057 / 6949 files; manifests `17d0e141…`, `6e262526…`, `19bf91d2…`); `bmodMethod` version `7.2.1`. **No upstream tag newer than `v7.2.1` exists at that moment**, so P5-14.5 has nothing to record as post-GA work |
+| AC2 | **PASS** | The plan (AC3–AC8) is written before the results; the "Not re-run (2026-12-13)" table follows them in 36.7's form, with every 36.7 AC7 line either re-measured or given a reason |
+| AC3 | **PASS** | `test/customize-contract-v7.test.js` against the `v7.2.1` tree: **70 passed, 0 failed**. **No fixture diff** — `git status --porcelain` empty after the run |
+| AC4 | **PASS** | `setup.py` run on **linux-x64** and **win-x64**. Online `--status`: **`current`** for both modules on both platforms, `"current": true`, **`"next": null`** (36.7 at `v7.2.0`: `newer-available 7.2.1`, `next: npx skills update`). Offline: all `could-not-check`, exit 0, with the per-module times and the parallel-check finding. `--list-config-questions`: the same two questions, output compared (36.7 left it unchecked). `--module-answers`: **`stored_module_answers` is a behaviour change** — a re-run with the same values is now accepted, a changed value still rejected. **Windows**: an existing `_bmad` is updated in place, a `_bmad/custom` junction **survives** `setup.py` with its target intact, so removing `create_junction` is not a regression |
+| AC5 | **PASS** | `top_level_containers()` returns `program-*` / `initiative-*` / `epic-*` (`tickets.py:73`, `:1455-1463`); `active_initiative`'s set-value path is identical after the split, with an additive sole-container fallback and a new `active_initiative_source` key; `migrate_v6.py` report **run**, identical to 36.1 AC9 (9 leftovers, 4 stale keys, nothing written); `knowledge.py` moved to `[core.knowledge_sources.<id>]` but **nothing in either of our repositories declares knowledge sources in either shape**, so the Atlas inputs are unaffected. 37.7 and 37.8 are **not edited**; the consequence for them (none required) is recorded |
+| AC6 | **PASS** | `test/instruction-file-coexistence.test.js` at the new pin: **46 passed, 0 failed** |
+| AC7 | **PASS except one clause** | Two real `adopt` runs at `v7.2.1` on the **committed** mitigated fixture; **neither terminated**, no prompt reworded (D5). Both left all four managed blocks byte-identical in both files (`ma-agents` `29805ee3…`, `ma-standards` `caa23b11…`), markers 4/4, measured by the parent session from disk. 39.7's AC4 repair was not needed. **The skill tree is byte-identical between `v7.2.0` and `v7.2.1` (`cfc5095e…`).** Per **D4** this is evidence about the mitigation at the new pin and is **not** offered as converting 39.7 AC6's INCONCLUSIVE to a PASS. **Not delivered:** AC7's "including the version string 39.7's record said it lacked" — no version is exposed to this session, so that clause is **unmet**, not waived |
+| AC8 | **PASS** | The record ends with **"This story recommends GO-39.5"**, a five-row table of 36.7's blocking items with the evidence, four stated counterweights, and the sentence that this is a recommendation and that Story 36.7 issues the line. The GO-39.5 line itself is absent |
+| AC9 | **PASS** | The record is at `epic-runs/epic-39/39-10-remeasure-at-v7-2-1.md`, in the 37.6 form. `git diff main` over `36-7-ga-re-gate.md`, `epic-runs/epic-36/`, `epic-runs/epic-37/`, `epic-runs/epic-38/`, `epic-runs/epic-40/`, `37-7-*`, `37-8-*` and every `done` 39.x story is **empty**. The `36-7-ga-re-gate` tracker row **stays `review`** |
+| AC10 | **PASS** | The 39.5 precondition table: BMAD GA upstream MET; 39.7 `done` by acceptance MET; 39.1–39.4 and 39.6 merged MET; Epics 37 and 38 released MET; 39.9 merged MET; 40.8 and 40.9 merged MET; **36.7's GO-39.5 OPEN — the only one open** |
+
+**Unverified / not measured**, each with its reason, in the record's "Not re-run (2026-12-13)" table.
+The two that matter: the AC7 **tool version string** (still not captured), and the offline `--status`
+timing, which is a **floor** rather than a worst case because both platforms fail immediately
+instead of dropping packets.
+
+**Files this story changed:** the record above; this file (status, tasks, this section); and the
+`39-10-remeasure-at-v7-2-1` row of `sprint-status.yaml`. No other tracker row, no `done` story, no
+closed epic's story, and neither 36.7 record.
