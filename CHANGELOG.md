@@ -22,7 +22,11 @@ package. It records what the 4.x line targets and what is known not to work yet.
 - **Support line.** Until Story 39.5 qualifies 4.x on an upstream GA tag, the
   3.x line is the supported on-prem release (FR281), maintained from branch
   `maint/3.x` (cut at `v3.18.1`). 4.x packages, from Story 39.4 on, are
-  pre-releases (`4.0.0-next.N`) on npm dist-tag `next`.
+  pre-releases (`4.0.0-beta.N`) on npm dist-tag `beta` — which is what
+  `scripts/publish-npm.js` and `test/package-publish-tag.test.js` enforce, and
+  what FR281 permits. This bullet said `4.0.0-next.N` on `next` until
+  2026-12-13; no package was ever published under that scheme, and the
+  mechanism never implemented it.
 - **Version.** `package.json` carries `4.0.0-beta.2` from 2026-12-13 (Story
   39.9); the extension repository `ma-bmad-extensions` carries the same version
   on every module record (NFR86), and `bmadRef.extensions` is the tag

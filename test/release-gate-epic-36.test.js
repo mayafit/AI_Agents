@@ -393,7 +393,15 @@ test('CHANGELOG has an "Unreleased (4.x)" section stating the commit, the suppor
   assert.ok(unreleased.includes(pkg.bmadRef.core), 'names bmadRef.core from package.json');
   assert.ok(unreleased.includes(`Node.js ${pkg.engines.node.replace(/^>=\s*/, '≥ ')}`), `states the floor engines.node (${pkg.engines.node})`);
   assert.match(unreleased, /3\.x line is the supported on-prem release/);
-  assert.match(unreleased, /dist-tag `next`/);
+  // `beta`, not `next`. The `next` scheme came from F29's original product-line
+  // table; the 2026-11-08 adversarial review flagged that it contradicted Epic
+  // 39, and the plan settled on `4.0.0-beta.N` on dist-tag `beta` from Story
+  // 39.4, the PO deciding per beta (epics.md, Epic 39 goal and the Product line
+  // note). The mechanism only ever implemented `beta`:
+  // `scripts/publish-npm.js` documents it and `test/package-publish-tag.test.js`
+  // asserts it. Nothing was ever published under `next`. This assertion was the
+  // last place still naming the superseded scheme.
+  assert.match(unreleased, /dist-tag `beta`/);
   assert.match(unreleased, /docs\/on-prem-runtime\.md/);
   assert.ok(fs.existsSync(path.join(ROOT, 'docs', 'on-prem-runtime.md')), 'docs/on-prem-runtime.md exists');
 });

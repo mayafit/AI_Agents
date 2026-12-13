@@ -28,7 +28,8 @@
 - [README.md](../README.md) — Full project documentation with usage, skills list, and structure
 - [CONTRIBUTING.md](../CONTRIBUTING.md) — Contribution guidelines for skills, agents, PRs
 - [DEVELOPMENT.md](../DEVELOPMENT.md) — Development guide with versioning, testing, and publish checklist
-- [QUICK_START.md](../QUICK_START.md) — 2-minute getting started guide
+- [QUICK_START.md](../QUICK_START.md) — 2-minute getting started guide (3.x)
+- [INSTALL.md](./INSTALL.md) — installing the 4.x beta and the `ma-*` extension modules
 - [SKILLS_STRUCTURE.md](../SKILLS_STRUCTURE.md) — Skill authoring specification and agent output formats
 - [LICENSE](../LICENSE) — MIT License
 
