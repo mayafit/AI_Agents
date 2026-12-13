@@ -1,6 +1,6 @@
 # Story 39.9 — Move the target and cut the extensions tag: `bmadRef` to `v7.2.1` and `v4.0.0-beta.2`, the version line, the bundle
 
-Status: review
+Status: done
 Blocked on: 40.8 (merged to `ma-bmad-extensions` `main`). 40.9 should be merged before 39.10 begins, not before this story.
 Wave: 5 (Epic 39; after 40.8, before 39.10)
 
@@ -75,7 +75,7 @@ so that the artifact Story 39.5 gates is the one that carries Epic 40 and the `v
 
 ## Verification record
 
-Measured 2026-12-13. Two repositories, in the order AC1 requires.
+Measured 2026-12-13. Two repositories, in the order AC1 requires. Merged as `ma-agents` PR #216 (`a5e3090`), full CI green.
 
 ### AC1 — the version line, and the order
 
