@@ -2019,14 +2019,25 @@ test('AC7.5c [harness] the scan reaches shipped instruction text OUTSIDE the thr
   // SSS, STD. Verifiable in one command:
   //
   //     git show HEAD:package.json | node -p 'JSON.parse(require("fs").readFileSync(0,"utf8")).files'
-  assert.strictEqual(outside.length, 958,
+  // ─── 2026-12-14: 958 -> 959, ONE NEW SHIPPED DOC
+  //
+  // `docs/INSTALL.md` — how to install the 4.x beta and the four ma-* extension
+  // modules. Same shape as Story 36.2's `docs/on-prem-runtime.md` above: one
+  // markdown file, under the `docs/` `files` root, OUTSIDE the skills/ roots.
+  // So the widening and the markdown total each move by exactly 1, the OLD
+  // scope (319) does not move, and the UNSCANNED remainder (445, AC7.5h) does
+  // not move either, because the +1 lands in `md` as well as in `all`.
+  // Verifiable:
+  //
+  //     git diff --name-status --diff-filter=A 0a48c4a..HEAD -- docs/ lib/ scripts/ skills/ bin/
+  assert.strictEqual(outside.length, 959,
     `the widening must actually widen: ${outside.length} tracked shipped .md now scanned that ` +
-    `the skills/-roots scope missed (expected 958, of which 723 reach the npm tarball — ` +
+    `the skills/-roots scope missed (expected 959, of which 724 reach the npm tarball — ` +
     `663 lib/bmad-cache, 26 lib/bmad-workflows, 8 lib/mil498-templates, ` +
     `7 lib/bmad-extension/workflows, 6 lib/templates, and the root/docs documentation; ` +
     `root mil498/ left the allowlist in Story 39.4 — lib/mil498-templates is the shipped copy)`
   );
-  assert.strictEqual(shipped.length, 1277,
+  assert.strictEqual(shipped.length, 1278,
     `and the total scanned markdown population is pinned: found ${shipped.length}`);
 });
 
@@ -2237,7 +2248,9 @@ test('AC7.5h [harness] the scan population includes shipped NON-MARKDOWN agent-r
   //
   //     git diff --name-status --diff-filter=A b43fdae..HEAD -- docs/ lib/ scripts/ skills/ bin/
   const all = shippedFilesWithExtensions(['']); // '' matches every filename
-  assert.strictEqual(all.length, 2047,
+  // 2,047 -> 2,048: `docs/INSTALL.md` (see AC7.5c above). It is markdown, so it
+  // lands in `md` too and the remainder below stays at 445.
+  assert.strictEqual(all.length, 2048,
     `the shipped tracked population must be what the record says: found ${all.length}`);
   assert.strictEqual(all.length - md.size - structured.length, 445,
     'and the UNSCANNED remainder must be the 445 files item 16 enumerates');
