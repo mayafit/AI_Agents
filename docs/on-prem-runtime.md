@@ -35,7 +35,7 @@ uv run --no-cache $SETUP --module-answers /tmp/answers.toml
 
 | Install | You need |
 |---|---|
-| Offline (air-gapped, from the ma-agents 4.x package) | Node.js ≥ 22.20 and npm (the bundled Skills CLI 1.10.1 declares `engines.node >=22.20.0` and fails on Node 20). Git. uv, Python 3.11 and the wheelhouse come from the bundle. |
+| Offline (air-gapped, from the ma-agents 4.x package) | Node.js ≥ 22.20 and npm (the bundled Skills CLI 1.10.1 declares `engines.node >=22.20.0` and fails on Node 20). Git. **Python 3.11** — that exact minor version, provided by the machine (see below). uv and the wheelhouse come from the bundle. |
 | Online | Node.js ≥ 22.20, npm, Git, uv, Python ≥ 3.11 (uv can download a managed Python on first use). |
 
 ## Runtime folder
@@ -45,26 +45,38 @@ The installer copies the runtime for the host platform to `<project-root>/.ma-ag
 ```
 <runtime>/
   bin/uv                      uv 0.13.8 (uv.exe, uvx.exe, uvw.exe on Windows)
-  python/
-    cpython-3.11.18-linux-x86_64-gnu/      python-build-standalone 20261110
-    cpython-3.11-linux-x86_64-gnu          minor-version link created by uv (see Troubleshooting)
   wheelhouse/
     wheelhouse-manifest.json  scripts, dependency set, pins, wheels with SHA-256, snapshot commit
     linux-x64/  or  win-x64/  one wheel per pinned package
 ```
 
-| Platform | uv | Python | Wheelhouse | Total |
-|---|---|---|---|---|
-| linux-x64 | `uv-x86_64-unknown-linux-gnu.tar.gz`, 37 MB | `cpython-3.11.18-linux-x86_64-gnu`, 89 MB | 10 wheels, 3.6 MB | 129 MB |
-| win-x64 | `uv-x86_64-pc-windows-msvc.zip`, 32 MB | `cpython-3.11.18-windows-x86_64-none`, 77 MB | 10 wheels, 2.1 MB | 111 MB |
+There is **no `python/` directory**. Story 39.11 (2026-12-14) removed the
+vendored interpreter: npm strips symbolic links from a published tarball, and a
+python-build-standalone CPython contains 1,049 of them, so `4.0.0-beta.2`
+reached customers with those files missing and `v7 install` refused. uv and the
+wheelhouse contain none, which is why they still ship.
 
-The interpreter is installed with uv into the runtime folder, never into the user's default location:
+The interpreter is now the machine's own, and it must be **3.11**: the
+wheelhouse carries `cp311` wheels and `pyyaml` and `tiktoken` are compiled C
+extensions, with no network to fall back to. `uv.toml` says
+`python-preference = "only-system"`; `python-downloads = "never"` still
+applies, and matters more than before — a uv permitted to download an
+interpreter would turn an air-gapped failure into a silent network call.
+
+`v7 install` locates it with `uv python find 3.11` **before writing anything**
+and refuses, quoting what uv said, when there is none.
+
+| Platform | uv | Wheelhouse | Total shipped |
+|---|---|---|---|
+| linux-x64 | `uv-x86_64-unknown-linux-gnu.tar.gz`, 37 MB | 10 wheels, 3.6 MB | 41 MB |
+| win-x64 | `uv-x86_64-pc-windows-msvc.zip`, 32 MB | 10 wheels, 2.1 MB | 34 MB |
+
+Python is not in the table because it is not shipped. Check the machine has it:
 
 ```bash
-UV_PYTHON_INSTALL_DIR=<runtime>/python uv python install 3.11 --no-bin --no-registry
+python3 --version        # 3.11.x
+<runtime>/bin/uv python find 3.11    # what the installer itself asks
 ```
-
-`--no-bin` keeps uv from adding `python3.11` to `~/.local/bin`, and `--no-registry` keeps it from registering the interpreter in the Windows registry (`HKCU\Software\Python\Astral`).
 
 Wheelhouse at `e734d3a`: the scripts declare `jinja2>=3.1` (`render_skill.py`), `pyyaml>=6.0.2,<7` (`tickets.py`, `scan_legacy_module.py`) and `tiktoken` (`count_tokens.py`, `prepass.py` in `bmad-toolsmith`). Resolved for CPython 3.11 they give `jinja2`, `markupsafe` (platform wheels), `pyyaml` (platform wheels), `tiktoken`, `regex`, `requests`, `charset-normalizer`, `certifi`, `idna` and `urllib3`. At `v7.2.0` more scripts declare `pyyaml` (33 of 69, against 3 of 50 at `e734d3a`), but the requirement lines and the resolved wheel set are the same.
 
@@ -75,21 +87,20 @@ Wheelhouse at `e734d3a`: the scripts declare `jinja2>=3.1` (`render_skill.py`), 
 The installer writes `<project-root>/.ma-agents/uv.toml`:
 
 ```toml
-python-preference = "only-managed"
+python-preference = "only-system"
 python-downloads = "never"
 find-links = ["<runtime>/wheelhouse/<platform>"]
 offline = true
 no-cache = true
 ```
 
-Skill activations select that file through `UV_CONFIG_FILE`, and also need `UV_PYTHON_INSTALL_DIR`, because uv has no `uv.toml` key for the managed-Python directory: uv 0.13.8 rejects `python-install-dir` in `uv.toml` (`unknown field 'python-install-dir'`). The injected `ma-agents` instruction block tells the coding tool to set both:
+Skill activations select that file through `UV_CONFIG_FILE`. Since Story 39.11 there is no managed-Python directory to name as well: the interpreter is the machine's own, and `python-preference = "only-system"` is how uv is told to use it. The injected `ma-agents` instruction block names the one variable:
 
 ```bash
 UV_CONFIG_FILE=<project-root>/.ma-agents/uv.toml
-UV_PYTHON_INSTALL_DIR=<project-root>/.ma-agents/runtime/python
 ```
 
-With `UV_CONFIG_FILE` alone uv finds no interpreter (see Troubleshooting). For global scope, the installer writes the same keys to the uv user configuration file (`~/.config/uv/uv.toml` on Linux and macOS, `%APPDATA%\uv\uv.toml` on Windows) and the activation environment still needs `UV_PYTHON_INSTALL_DIR`.
+For global scope, the installer writes the same keys to the uv user configuration file (`~/.config/uv/uv.toml` on Linux and macOS, `%APPDATA%\uv\uv.toml` on Windows).
 
 ### Manual install (environment only)
 
@@ -97,8 +108,7 @@ The installer exports these for its own uv calls. Set the same six variables to 
 
 ```bash
 # Linux
-export UV_PYTHON_INSTALL_DIR="<runtime>/python"
-export UV_PYTHON_PREFERENCE=only-managed
+export UV_PYTHON_PREFERENCE=only-system
 export UV_PYTHON_DOWNLOADS=never
 export UV_FIND_LINKS="<runtime>/wheelhouse/linux-x64"
 export UV_OFFLINE=1
@@ -108,8 +118,7 @@ export PATH="<runtime>/bin:$PATH"
 
 ```powershell
 # Windows (PowerShell)
-$env:UV_PYTHON_INSTALL_DIR = "<runtime>\python"
-$env:UV_PYTHON_PREFERENCE = "only-managed"
+$env:UV_PYTHON_PREFERENCE = "only-system"
 $env:UV_PYTHON_DOWNLOADS = "never"
 $env:UV_FIND_LINKS = "<runtime>\wheelhouse\win-x64"
 $env:UV_OFFLINE = "1"
@@ -121,7 +130,7 @@ Do not set `UV_PYTHON`. `UV_OFFLINE=1` (or `offline = true`) is required, not op
 
 ## Checking an installation
 
-Run from the project root, with the environment or `UV_CONFIG_FILE` + `UV_PYTHON_INSTALL_DIR` set. Each command exits 0 offline:
+Run from the project root, with the environment or `UV_CONFIG_FILE` set. Each command exits 0 offline:
 
 ```bash
 uv run --no-cache _bmad/scripts/render_skill.py --project-root "$PWD" --skill "$PWD/.claude/skills/bmad-build"
@@ -142,8 +151,8 @@ Each activation takes about 1–2.5 s (container on a Windows bind mount: median
 |---|---|---|
 | `error: No solution found when resolving script dependencies` / `cause: Because jinja2 was not found in the cache and you require jinja2>=3.1, …` / `hint: Packages were unavailable because the network was disabled.` (1) | No wheelhouse: `UV_FIND_LINKS` (or `find-links`) is not set, or it points to an empty folder. A warm uv cache does not help: `--no-cache` ignores it. The same message names `pyyaml` for `tickets.py`. | Set `UV_FIND_LINKS` / `find-links` to `<runtime>/wheelhouse/<platform>`, and check that the folder holds the wheels listed in `wheelhouse-manifest.json`. |
 | ``error: Failed to read `--find-links` directory: <path>`` / `cause: No such file or directory (os error 2)` (2) | `find-links` names a folder that does not exist (runtime not copied, or moved). | Copy the runtime again or correct the path. |
-| `error: No interpreter found for Python >=3.11 in virtual environments or managed installations` / `hint: A managed Python download is available for Python >=3.11, but Python downloads are set to 'never'` (2) | uv cannot find the bundled interpreter: `UV_PYTHON_INSTALL_DIR` is not set in the activation environment (common with `UV_CONFIG_FILE` alone, since `uv.toml` cannot carry it), or `<runtime>/python` is empty. uv does not try to download. | Set `UV_PYTHON_INSTALL_DIR=<runtime>/python`; check that `<runtime>/python/cpython-3.11.*` exists. |
-| `error: Failed to parse: …uv.toml` / `unknown field 'python-install-dir'` (2) | `python-install-dir` written to `uv.toml`. | Remove the key; use `UV_PYTHON_INSTALL_DIR`. |
+| `error: No interpreter found for Python >=3.11 in virtual environments or managed installations` / `hint: A managed Python download is available for Python >=3.11, but Python downloads are set to 'never'` (2) | **This machine has no Python 3.11.** Since Story 39.11 ma-agents does not ship one. uv does not try to download, by design. | Install Python 3.11 — that exact minor version, the wheels are `cp311`. Confirm with `<runtime>/bin/uv python find 3.11`. |
+| `error: Failed to parse: …uv.toml` / `unknown field 'python-install-dir'` (2) | `python-install-dir` written to `uv.toml`; uv has no such key. | Remove it. Nothing should write one: there is no managed interpreter since Story 39.11. |
 | `error: Request failed after 3 retries in 8.8s` / `cause: Failed to fetch: https://pypi.org/simple/jinja2/` / `… dns error` (2, after about 9 s) | `UV_OFFLINE` / `offline = true` missing: uv also queries the index, even with every wheel in `find-links`. On a network that stalls instead of refusing, this can take longer. | Set `UV_OFFLINE=1` (or `offline = true`). |
 | `bmad-toolsmith` `count_tokens.py` returns `"method": "fallback"` | `tiktoken` is installed from the wheelhouse but downloads its `cl100k_base` encoding file at first use, which fails offline; the script falls back to `len(text) // 4`. | See [Known limitations](#known-limitations): seed `TIKTOKEN_CACHE_DIR`, or accept estimated counts. |
 | `setup.py --status` shows `could-not-check` for every module | The update check fetches `bmod.toml` from GitHub with a 10 s timeout per module. | Expected offline. |

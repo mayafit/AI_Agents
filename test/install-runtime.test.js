@@ -72,7 +72,8 @@ console.log('\nStory 39.2 AC3: the offline runtime and the uv configuration (FR2
 const toml = rt.uvTomlText({ runtimeDir: '/p/.ma-agents/runtime', platform: 'linux-x64' });
 
 test('uv.toml carries the five keys the offline runtime needs', () => {
-  assert.match(toml, /^python-preference = "only-managed"$/m);
+  // only-system since Story 39.11: the interpreter is the machine's own.
+  assert.match(toml, /^python-preference = "only-system"$/m);
   assert.match(toml, /^python-downloads = "never"$/m);
   assert.match(toml, /^find-links = \[.+\]$/m);
   assert.match(toml, /^offline = true$/m);
@@ -96,17 +97,23 @@ test('find-links points at the platform wheelhouse, escaped for TOML', () => {
 
 // ─── the installer's own environment ─────────────────────────────────────────
 
-test('the installer exports all six uv variables, including the one uv.toml cannot hold', () => {
+test('the installer exports the five uv variables, and no interpreter directory', () => {
   const env = rt.installerEnv({ runtimeDir: '/p/.ma-agents/runtime', platform: 'linux-x64' });
   assert.deepStrictEqual(Object.keys(env).sort(), [
     'UV_FIND_LINKS', 'UV_NO_CACHE', 'UV_OFFLINE',
-    'UV_PYTHON_DOWNLOADS', 'UV_PYTHON_INSTALL_DIR', 'UV_PYTHON_PREFERENCE',
+    'UV_PYTHON_DOWNLOADS', 'UV_PYTHON_PREFERENCE',
   ]);
-  assert.strictEqual(env.UV_PYTHON_PREFERENCE, 'only-managed');
+  // Story 39.11. UV_PYTHON_INSTALL_DIR is GONE, not renamed: there is no
+  // managed interpreter to point at. Asserted as an absence because a stale
+  // one would name a directory the install never creates, and uv would look
+  // there, find nothing, and report a miss that reads like a packaging fault.
+  assert.ok(!('UV_PYTHON_INSTALL_DIR' in env), 'no managed-interpreter directory may be exported');
+  assert.strictEqual(env.UV_PYTHON_PREFERENCE, 'only-system');
+  // Matters MORE without a bundled interpreter: a uv allowed to download one
+  // would turn an air-gapped failure into a silent network call.
   assert.strictEqual(env.UV_PYTHON_DOWNLOADS, 'never');
   assert.strictEqual(env.UV_OFFLINE, '1');
   assert.strictEqual(env.UV_NO_CACHE, '1');
-  assert.ok(env.UV_PYTHON_INSTALL_DIR.endsWith(path.join('runtime', 'python')), env.UV_PYTHON_INSTALL_DIR);
   assert.ok(env.UV_FIND_LINKS.endsWith(path.join('wheelhouse', 'linux-x64')), env.UV_FIND_LINKS);
 });
 

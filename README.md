@@ -368,8 +368,10 @@ ma-agents 4.x targets BMAD v7 at BMAD-METHOD `v7.2.1`, commit
 Until Story 39.5 qualifies the 4.x line on it, the 3.x line described in this
 README is the supported on-prem release; 4.x packages are pre-releases
 (`4.0.0-beta.N`) on npm dist-tag `beta`, never on `latest`, so `npx ma-agents`
-with no tag still gets 3.x. 4.x needs Node.js ≥ 22.20.0 and, for the v7 skills,
-uv + Python 3.11 + a wheelhouse — all three are bundled in the package
+with no tag still gets 3.x. 4.x needs **Node.js ≥ 22.20.0 and Python 3.11** —
+that exact minor version. uv and the wheelhouse are bundled; the interpreter is
+not, because an npm package cannot carry the symbolic links a CPython
+installation contains, and the bundled wheels are `cp311`
 ([docs/on-prem-runtime.md](docs/on-prem-runtime.md)).
 
 **→ [docs/INSTALL.md](docs/INSTALL.md)** — installing the 4.x beta and the four

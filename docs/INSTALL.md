@@ -17,15 +17,39 @@ and installing the four `ma-*` extension modules that ship inside it.
 |---|---|
 | **Node.js** | **≥ 22.20.0.** This is the floor the bundled Skills CLI declares, not a preference — it fails on Node 20. |
 | **git** | Needed by the Skills CLI. |
-| **Network** | Only to fetch the package itself. Everything the install needs afterwards is inside the package. |
-| **uv, Python 3.11, wheelhouse** | **Not prerequisites.** The package carries a vendored uv, a CPython 3.11.18 and a per-platform wheelhouse for linux-x64 and win-x64. See [On-prem runtime](on-prem-runtime.md). |
+| **Python** | **3.11 — that exact minor version.** See below. |
+| **Network** | Only to fetch the package itself. Everything else the install needs is inside it. |
+| **uv, wheelhouse** | **Not prerequisites.** The package carries a vendored uv and a per-platform wheelhouse for linux-x64 and win-x64. See [On-prem runtime](on-prem-runtime.md). |
 
-Check Node first — an install that gets several steps in and then fails on the
-Node floor is the most common way to waste ten minutes here:
+Check both before you start — an install that gets several steps in and then
+fails on a prerequisite is the most common way to waste ten minutes here:
 
 ```bash
-node --version   # must be >= 22.20.0
+node --version      # must be >= 22.20.0
+python3 --version   # must be 3.11.x
 ```
+
+### Why Python 3.11 specifically
+
+Every BMAD v7 skill activates by running a Python script through uv, so without
+Python there are no skills at all. ma-agents ships uv and the wheels, which are
+the parts a disconnected machine cannot obtain — but **not the interpreter**.
+
+It cannot: a published npm package cannot carry symbolic links, and a vendored
+CPython contains over a thousand of them. Version `4.0.0-beta.2` tried, and
+arrived on customers' machines with 1,049 files missing.
+
+And it must be **3.11**, not merely "Python 3": the bundled wheels are `cp311`,
+and `pyyaml` and `tiktoken` are compiled C extensions. On an air-gapped machine
+there is no falling back to a download, so 3.10 or 3.12 will not do.
+
+> **On RHEL 8 the system Python is 3.6 and on RHEL 9 it is 3.9.** On those, and
+> on any image that does not already carry 3.11, your platform team needs to
+> provide a Python 3.11 package before ma-agents can install.
+
+The installer checks for it **before writing anything**. With no 3.11 it exits
+non-zero, names the version, reports what uv said, and leaves the project
+untouched.
 
 ---
 
@@ -162,10 +186,11 @@ The package is self-contained. On a machine with no network:
 3. `npm install -g ./ma-agents-4.0.0-beta.2.tgz`
 4. `ma-agents v7 install --yes --tools claude-code --modules …`
 
-The vendored uv, CPython 3.11.18 and the per-platform wheelhouse come from
-`bundle/runtime/`; the v7 skills run with `uv run --no-cache`, which builds a
-fresh environment per run and ignores any uv cache, so the wheelhouse is the
-only source they can use. [On-prem runtime](on-prem-runtime.md) covers the
+The machine needs **Python 3.11** already installed (see §1). The vendored uv
+and the per-platform wheelhouse come from `bundle/runtime/`; the v7 skills run
+with `uv run --no-cache`, which builds a fresh environment per run and ignores
+any uv cache, so the wheelhouse is the only source of packages they can use and
+your Python 3.11 is the only interpreter. [On-prem runtime](on-prem-runtime.md) covers the
 environment variables, the expected errors and how to regenerate the
 wheelhouse.
 
