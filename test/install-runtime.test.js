@@ -97,12 +97,17 @@ test('find-links points at the platform wheelhouse, escaped for TOML', () => {
 
 // ─── the installer's own environment ─────────────────────────────────────────
 
-test('the installer exports the five uv variables, and no interpreter directory', () => {
+test('the installer exports the six uv variables, and no interpreter directory', () => {
   const env = rt.installerEnv({ runtimeDir: '/p/.ma-agents/runtime', platform: 'linux-x64' });
   assert.deepStrictEqual(Object.keys(env).sort(), [
-    'UV_FIND_LINKS', 'UV_NO_CACHE', 'UV_OFFLINE',
+    'UV_FIND_LINKS', 'UV_NO_CACHE', 'UV_OFFLINE', 'UV_PYTHON',
     'UV_PYTHON_DOWNLOADS', 'UV_PYTHON_PREFERENCE',
   ]);
+  // The version, not merely "a system Python". only-system does not say WHICH,
+  // and a machine with 3.12 ahead of 3.11 gets 3.12 - a GitHub Windows runner
+  // did exactly that, passing the 3.11 preflight and then activating 3.12.10
+  // against cp311 wheels. uv.toml has no key for this, so it must be exported.
+  assert.strictEqual(env.UV_PYTHON, '3.11');
   // Story 39.11. UV_PYTHON_INSTALL_DIR is GONE, not renamed: there is no
   // managed interpreter to point at. Asserted as an absence because a stale
   // one would name a directory the install never creates, and uv would look

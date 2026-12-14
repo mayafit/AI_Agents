@@ -94,10 +94,11 @@ offline = true
 no-cache = true
 ```
 
-Skill activations select that file through `UV_CONFIG_FILE`. Since Story 39.11 there is no managed-Python directory to name as well: the interpreter is the machine's own, and `python-preference = "only-system"` is how uv is told to use it. The injected `ma-agents` instruction block names the one variable:
+Skill activations select that file through `UV_CONFIG_FILE`, and also need `UV_PYTHON`, because uv has no `uv.toml` key for the interpreter version: uv 0.13.8 rejects `python` in `uv.toml` (`TOML parse error`), exactly as it rejects `python-install-dir`. `only-system` says use the machine's interpreters; it does not say WHICH, and a machine with 3.12 ahead of 3.11 gets 3.12 against a cp311 wheelhouse. The injected `ma-agents` instruction block tells the coding tool to set both:
 
 ```bash
 UV_CONFIG_FILE=<project-root>/.ma-agents/uv.toml
+UV_PYTHON=3.11
 ```
 
 For global scope, the installer writes the same keys to the uv user configuration file (`~/.config/uv/uv.toml` on Linux and macOS, `%APPDATA%\uv\uv.toml` on Windows).
@@ -108,6 +109,7 @@ The installer exports these for its own uv calls. Set the same six variables to 
 
 ```bash
 # Linux
+export UV_PYTHON=3.11
 export UV_PYTHON_PREFERENCE=only-system
 export UV_PYTHON_DOWNLOADS=never
 export UV_FIND_LINKS="<runtime>/wheelhouse/linux-x64"
@@ -118,6 +120,7 @@ export PATH="<runtime>/bin:$PATH"
 
 ```powershell
 # Windows (PowerShell)
+$env:UV_PYTHON = "3.11"
 $env:UV_PYTHON_PREFERENCE = "only-system"
 $env:UV_PYTHON_DOWNLOADS = "never"
 $env:UV_FIND_LINKS = "<runtime>\wheelhouse\win-x64"

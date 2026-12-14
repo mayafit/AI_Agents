@@ -58,7 +58,10 @@ package. It records what the 4.x line targets and what is known not to work yet.
   the wheelhouse carries `cp311` wheels and `pyyaml` and `tiktoken` are
   compiled, with no network to fall back to. The installer locates it with
   `uv python find 3.11` **before writing anything** and refuses, quoting uv,
-  when there is none. The bundle went from 11,019 files to 2,013.
+  when there is none, and the activation environment exports `UV_PYTHON=3.11`
+  so uv uses that version and not merely some system Python (`only-system`
+  does not say which, and a machine with 3.12 ahead of 3.11 gets 3.12; uv has
+  no `uv.toml` key for it). The bundle went from 11,019 files to 2,013.
   Nothing caught this before a customer did: every CI job built a bundle and
   verified it in place, and Story 39.4 packed a real tarball but ran
   `v7 status`, not `v7 install` — the only command that verifies the bundle.

@@ -69,7 +69,12 @@ test('the body names the modules, the entry point and the two uv settings', () =
   assert.ok(body.includes('Installed by ma-agents 4.0.0-beta.1. Modules: core-tools, method, ma-ops, ma-standards.'), body);
   assert.ok(body.includes('invoke the `bmad` skill'), body);
   assert.ok(body.includes('UV_CONFIG_FILE=.ma-agents/uv.toml'), body);
-  assert.ok(body.includes('UV_PYTHON_INSTALL_DIR=.ma-agents/runtime/python'), body);
+  // Story 39.11: the second setting is UV_PYTHON, not an install directory.
+  // uv.toml can carry neither, so both must reach the coding tool through the
+  // block - and UV_PYTHON must name the MINOR version, since `only-system`
+  // alone lets a machine with 3.12 activate it against cp311 wheels.
+  assert.ok(body.includes('UV_PYTHON=3.11'), body);
+  assert.ok(!body.includes('UV_PYTHON_INSTALL_DIR'), `no managed-interpreter directory may be named:\n${body}`);
 });
 
 test('the body carries no marker lines of its own', () => {
