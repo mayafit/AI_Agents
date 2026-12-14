@@ -186,7 +186,7 @@ test('findPython reports what uv said rather than deciding for itself', () => {
   // FR304: one uv runner. A findPython that spawned uv itself would be a
   // second one, and the install fixtures - which inject a runner - could not
   // see it at all.
-  assert.throws(() => rt.findPython({ uv: 'uv' }), /needs a uv runner/);
+  assert.throws(() => rt.findPython({ uv: 'uv' }), /needs a runner for uv/);
 });
 
 test('findPython asks uv for the REQUIRED version, not whatever it fancies', () => {

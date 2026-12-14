@@ -223,6 +223,17 @@ if (!haveBundle) {
       install.status, 0,
       `v7 install from the extracted package failed (exit ${install.status}):\n${output.slice(-1200)}`
     );
+
+    // An exit 0 alone does NOT prove the preflight ran. The first version of
+    // this test passed while the preflight was broken - it asked uv through
+    // the script runner, which prepends `run --no-cache`, so uv was told to
+    // execute an interpreter on a script named `find`. CI caught it; this
+    // assertion is what should have. A check that silently stops checking is
+    // this project's recurring defect, and here it was in the check itself.
+    assert.match(
+      output, new RegExp(`python ${REQUIRED_PYTHON.replace('.', '\\.')}: uv selected `),
+      `the install never reported locating Python ${REQUIRED_PYTHON}; the preflight was skipped, not satisfied:\n${output.slice(-1200)}`
+    );
   });
 }
 

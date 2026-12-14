@@ -174,6 +174,9 @@ function install(projectRoot, answers, opts = {}) {
     home: opts.home || projectRoot,
     now: new Date('2026-12-05T00:00:00.000Z'),
     run: opts.run || fakeUv(opts.listing),
+    // Story 39.11: the Python preflight goes through the QUERY runner, not the
+    // script runner, so it needs its own fixture. Defaults to "3.11 is here".
+    runQuery: opts.runQuery || (() => ({ status: 0, stdout: '/usr/bin/python3.11', stderr: '' })),
     spawn: recordingSpawn(opts.calls || [], projectRoot),
     yes: opts.yes === undefined ? true : opts.yes,
     log: () => {}, warn: () => {},
@@ -391,14 +394,11 @@ test('-y is --yes and nothing else is abbreviated', () => {
       scope: 'project', tools: ['claude-code'], modules: ['ma-ops'],
       moduleAnswers: {}, sources: [], inject: true,
     }, {
+      // The preflight has its own runner (runQuery) and passes by default, so
+      // this fixture governs only the POST-INSTALL check - which may warn but
+      // must never fail an install that has already written a correct project
+      // (D5). That separation is the point of this test.
       run: (argv) => {
-        // Two different `python` calls now, and the difference is the point of
-        // this test. `python find` is Story 39.11's PREFLIGHT: it decides
-        // whether the install may start at all, so it succeeds here. `python
-        // -c` is the POST-INSTALL check, which may only warn - an install that
-        // has already written a correct project must not be failed by a
-        // diagnostic (D5).
-        if (argv[0] === 'python' && argv[1] === 'find') return { status: 0, stdout: '/usr/bin/python3.11', stderr: '' };
         if (argv[0] === 'python') return { status: 1, stdout: '', stderr: 'No interpreter found' };
         if (argv.includes('--list-config-questions')) return { status: 0, stdout: '[]', stderr: '' };
         return { status: 0, stdout: '', stderr: '' };
@@ -418,12 +418,10 @@ test('-y is --yes and nothing else is abbreviated', () => {
         scope: 'project', tools: ['claude-code'], modules: ['ma-ops'],
         moduleAnswers: {}, sources: [], inject: true,
       }, {
-        run: (argv) => {
-          if (argv[0] === 'python' && argv[1] === 'find') {
-            return { status: 1, stdout: '', stderr: 'No interpreter found for Python 3.11 in managed installations or system path' };
-          }
-          if (argv.includes('--list-config-questions')) return { status: 0, stdout: '[]', stderr: '' };
-          return { status: 0, stdout: '', stderr: '' };
+        runQuery: (argv) => {
+          assert.deepStrictEqual(argv, ['python', 'find', '3.11'],
+            'the preflight must ask uv verbatim; a `run --no-cache` head would execute an interpreter on a script named `find`');
+          return { status: 1, stdout: '', stderr: 'No interpreter found for Python 3.11 in managed installations or system path' };
         },
       });
       assert.fail('the install proceeded without a Python 3.11');
