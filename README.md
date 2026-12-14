@@ -361,14 +361,23 @@ The file is version-controlled as part of `_bmad-output/` project knowledge. Com
 
 ---
 
-## 4.x line (BMAD v7) — not yet released
+## 4.x line (BMAD v7) — beta
 
-ma-agents 4.x targets BMAD v7 at BMAD-METHOD `v7.2.0`, commit
-`c978bf8542c3f13f734dc70356266d40514c3a94` (`package.json` `bmadRef.core`), the
-upstream GA tag. Until Story 39.5 qualifies the 4.x line on it, the 3.x line
-described in this README is the supported on-prem release; 4.x packages are
-pre-releases on npm dist-tag `next`. 4.x needs Node.js ≥ 22.20.0 and, for the
-v7 skills, uv + Python 3.11 + a wheelhouse ([docs/on-prem-runtime.md](docs/on-prem-runtime.md)).
+ma-agents 4.x targets BMAD v7 at BMAD-METHOD `v7.2.1`, commit
+`5b9138e610fb5f9d16e302b4be3f5f031f440864` (`package.json` `bmadRef.core`).
+Until Story 39.5 qualifies the 4.x line on it, the 3.x line described in this
+README is the supported on-prem release; 4.x packages are pre-releases
+(`4.0.0-beta.N`) on npm dist-tag `beta`, never on `latest`, so `npx ma-agents`
+with no tag still gets 3.x. 4.x needs Node.js ≥ 22.20.0 and, for the v7 skills,
+uv + Python 3.11 + a wheelhouse — all three are bundled in the package
+([docs/on-prem-runtime.md](docs/on-prem-runtime.md)).
+
+**→ [docs/INSTALL.md](docs/INSTALL.md)** — installing the 4.x beta and the four
+`ma-*` extension modules, online and air-gapped.
+
+```bash
+npx ma-agents@beta v7 install
+```
 
 ### Known limitations of the 4.x line
 

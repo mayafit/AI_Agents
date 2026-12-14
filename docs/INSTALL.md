@@ -1,0 +1,208 @@
+# Installing ma-agents 4.x (beta) and the extension modules
+
+This page covers the 4.x line: installing `ma-agents` from the `beta` dist-tag,
+and installing the four `ma-*` extension modules that ship inside it.
+
+> **4.x is a beta.** It is published as `4.0.0-beta.2` on npm dist-tag `beta`,
+> never on `latest`. `npx ma-agents` with no tag still resolves to the 3.x line,
+> which remains the supported on-prem release until the GA gate (Story 39.5)
+> says otherwise. Nothing here changes an existing 3.x install unless you ask
+> it to.
+
+---
+
+## 1. Requirements
+
+| | |
+|---|---|
+| **Node.js** | **≥ 22.20.0.** This is the floor the bundled Skills CLI declares, not a preference — it fails on Node 20. |
+| **git** | Needed by the Skills CLI. |
+| **Network** | Only to fetch the package itself. Everything the install needs afterwards is inside the package. |
+| **uv, Python 3.11, wheelhouse** | **Not prerequisites.** The package carries a vendored uv, a CPython 3.11.18 and a per-platform wheelhouse for linux-x64 and win-x64. See [On-prem runtime](on-prem-runtime.md). |
+
+Check Node first — an install that gets several steps in and then fails on the
+Node floor is the most common way to waste ten minutes here:
+
+```bash
+node --version   # must be >= 22.20.0
+```
+
+---
+
+## 2. Install ma-agents
+
+```bash
+npx ma-agents@beta v7 install
+```
+
+**The subcommand is `v7 install`, not `install`.** Bare `install` is still the
+3.x installer. The two live side by side on purpose: repointing bare `install`
+at 4.x before the gate would take the shipping release away from everyone
+depending on it. The rename happens at GA, in one change.
+
+The wizard asks six questions:
+
+1. **Install scope** — `project` (default) or `global`.
+2. **Coding tools** — `claude-code` (pre-selected), `gemini`, `copilot`,
+   `kilocode`, `cline`, `roo-code`, `cursor`, `antigravity`, `opencode`.
+3. **Modules** — see the table below.
+4. **Per-module config answers** — only for modules that declare questions.
+   Today that is `ma-atlassian` (five questions; see §4).
+5. **Additional module sources** — a local folder or a Git URL. Blank to finish.
+6. **Write the ma-agents block into this project's instruction files?**
+
+### Non-interactive
+
+Every answer has a flag, and the two paths are built to produce identical
+results — the wizard and the flag parser are the only two producers of one
+answer object, and the install sequence reads nothing else.
+
+```bash
+npx ma-agents@beta v7 install --yes \
+  --scope project \
+  --tools claude-code \
+  --modules core-tools,method,ma-ops,ma-standards,ma-knowledge
+```
+
+Other flags: `--answers <file.toml>` (answers from a file), `--source <path>`
+(repeatable), `--bundle <dir>` (use a bundle other than the package's own),
+`--no-inject` (skip question 6).
+
+> **PowerShell:** quote any comma-separated list — `--modules "a,b"`. Unquoted,
+> PowerShell splits it into separate arguments.
+
+---
+
+## 3. The modules
+
+```
+npx ma-agents@beta v7 install --modules <codes>
+```
+
+| Code | What it is | In the default selection? |
+|---|---|---|
+| `core-tools` | BMAD core. **Always installed**, not selectable. | always |
+| `method` | BMAD method skills. **Always installed**, not selectable. | always |
+| `ma-ops` | SRE, cyber, DevOps and SQA agents and their operational skills. | ✅ default |
+| `ma-standards` | Language and practice standards (C++, C#, Python, JS/TS, logging, OpenTelemetry, MIL-STD-498 …). | ✅ default |
+| `ma-knowledge` | The Knowledge Atlas generator. | ✅ default |
+| `ma-atlassian` | Jira and Confluence integration. **Not** in the default selection — it asks for project-specific values. See §4. | — |
+| `toolsmith` | BMAD toolsmith. | — |
+| `founder` | BMAD founder. | — |
+| `tea` | BMAD test architecture (bundled at `v4.10.3`). | — |
+| `cis` | **Not bundled.** No tag of the upstream repository carries a v7 module record, so the bundle records it as omitted and the installer prints the reason rather than silently hiding it. | not available |
+
+The four `ma-*` modules come from
+[`mayafit/ma-bmad-extensions`](https://github.com/mayafit/ma-bmad-extensions)
+at tag `v4.0.0-beta.2`, bundled inside the package. **You do not install them
+separately** — there is no second command and no network fetch. Selecting them
+in question 3, or naming them in `--modules`, is the whole of it.
+
+---
+
+## 4. ma-atlassian
+
+`ma-atlassian` is the one module that needs answers from you, so it is not in
+the default selection. Install it by naming it:
+
+```bash
+npx ma-agents@beta v7 install --modules core-tools,method,ma-ops,ma-standards,ma-knowledge,ma-atlassian
+```
+
+It asks five questions:
+
+| Answer | Meaning |
+|---|---|
+| `jira_project_key` | Default Jira project key. **Required.** |
+| `planning_space` | Confluence space key of the planning destination. **Required.** |
+| `planning_root_page` | Root page of the planning destination. Empty: a page named for the project. |
+| `tickets_space` | Confluence space key of the tickets destination. Empty: the planning space. |
+| `tickets_root_page` | Root page of the tickets destination. Empty: a page named for the project. |
+
+**None of these is an address or a credential**, by design. The module ships no
+Jira or Confluence client and makes no REST call. Reading and publishing are
+the agent driving an **Atlassian MCP server's** tools; the server holds the
+instance, its address and its credentials.
+
+### If you have no Atlassian MCP server
+
+The module still installs and the agents still work — they fall back to stock
+BMAD behaviour, writing tickets and planning documents to the local store
+instead of publishing them. Every bound instruction carries both branches, and
+the no-MCP branch says once that nothing was published and why. Your board and
+store changes stand either way.
+
+> **Honest status:** the MCP path has **not** been exercised against a real
+> Atlassian instance. The Epic 40 release gate closed on a PO waiver for exactly
+> that reason — no server was obtainable — and the fallback half was
+> demonstrated in full under `docker run --network none`. The per-skill tests
+> cover the MCP verb forms, but treat the first real run as a first real run.
+
+---
+
+## 5. Verify
+
+```bash
+npx ma-agents@beta v7 status
+```
+
+Reports the install scope, the bundled `bmadRef`, and each installed module
+with its update state. On this beta you should see every module `current`
+against BMAD v7.2.1.
+
+---
+
+## 6. Air-gapped and on-prem installs
+
+The package is self-contained. On a machine with no network:
+
+1. Fetch the tarball somewhere that has network:
+   `npm pack ma-agents@beta`
+2. Move it across.
+3. `npm install -g ./ma-agents-4.0.0-beta.2.tgz`
+4. `ma-agents v7 install --yes --tools claude-code --modules …`
+
+The vendored uv, CPython 3.11.18 and the per-platform wheelhouse come from
+`bundle/runtime/`; the v7 skills run with `uv run --no-cache`, which builds a
+fresh environment per run and ignores any uv cache, so the wheelhouse is the
+only source they can use. [On-prem runtime](on-prem-runtime.md) covers the
+environment variables, the expected errors and how to regenerate the
+wheelhouse.
+
+Offline, `v7 status` reports every module as `could-not-check` with
+`"current": true` — that is not a failure and does not change the exit code.
+
+---
+
+## 7. Update and uninstall
+
+```bash
+npx ma-agents@beta v7 update       # re-apply from the bundle
+npx ma-agents@beta v7 uninstall    # remove what this installer installed
+```
+
+`v7 uninstall` reads the install record and nothing else. With no record it
+refuses rather than guessing from the project tree: **a skill it did not
+install is a skill it must not delete.**
+
+A re-run of `v7 install` that would change nothing writes nothing at all —
+including the install record's timestamp — so a second install really does
+leave every file untouched.
+
+---
+
+## 8. Known limitations
+
+The current list lives in the repository's
+[CHANGELOG](../CHANGELOG.md#known-limitations) and in the
+[README](../README.md#known-limitations-of-the-4x-line); the two are held to the
+same items by the Epic 36 release gate. The ones most likely to affect a first
+install:
+
+- **v7 project-context adoption can remove the ma-agents blocks.** When
+  `bmad-project-context` adopts a project, its default proposal may delete the
+  `ma-agents` and `ma-standards` blocks as duplicates. The next install or
+  update writes them back.
+- **`cis` is not bundled** (see §3).
+- **Offline token counting falls back** — `count_tokens.py` reports
+  `"method": "fallback"`, because `tiktoken` downloads its encoding at first use.
