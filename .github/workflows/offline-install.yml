@@ -290,6 +290,16 @@ jobs:
           node-version: '22'
           cache: 'npm'
 
+      # Story 39.11: ma-agents no longer ships an interpreter, so the runner
+      # has to be the kind of machine the installer now expects - one with
+      # Python 3.11 already on it. Pinned to 3.11 exactly, not ">=3.11": the
+      # wheelhouse is cp311, and a runner that quietly moved to 3.12 would
+      # stop testing what customers run.
+      - name: Set up Python 3.11 (the prerequisite, as a customer would have)
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
       - name: Install deps (online, host)
         run: npm ci --no-audit --no-fund --ignore-scripts
 
