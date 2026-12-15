@@ -183,8 +183,11 @@ if (!hasGit()) {
     // A deliberate tripwire, not a derived value: moving the bundled extension
     // tree is a release decision, so the literal is edited by the story that
     // moves it and by nothing else. Story 39.1 wrote `v4.0.0-beta.1`; Story
-    // 39.9 moved it to the tag carrying Epics 38-40 and the v7.2.1 re-pin.
-    assert.strictEqual(ref.extensions, 'v4.0.0-beta.2');
+    // 39.9 moved it to the tag carrying Epics 38-40 and the v7.2.1 re-pin;
+    // Story 39.11 moved it to `v4.0.0-beta.3`, which carries NO module change
+    // at all - the shared version line (NFR86) moved because `4.0.0-beta.2`
+    // was deprecated as uninstallable, and the tag follows the line.
+    assert.strictEqual(ref.extensions, 'v4.0.0-beta.3');
     assert.deepStrictEqual(bundle.validateBmadRef(ref), []);
   });
 }
