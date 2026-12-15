@@ -1,6 +1,6 @@
 # Story 39.11 — Python 3.11 becomes a customer prerequisite; the bundle stops vendoring CPython
 
-**Status:** review
+**Status:** done
 **Epic:** 39 (the 4.x npm package — thin offline installer)
 **Wave:** 6
 **Blocked on:** nothing

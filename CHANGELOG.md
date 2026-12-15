@@ -27,10 +27,12 @@ package. It records what the 4.x line targets and what is known not to work yet.
   what FR281 permits. This bullet said `4.0.0-next.N` on `next` until
   2026-12-13; no package was ever published under that scheme, and the
   mechanism never implemented it.
-- **Version.** `package.json` carries `4.0.0-beta.2` from 2026-12-13 (Story
-  39.9); the extension repository `ma-bmad-extensions` carries the same version
+- **Version.** `package.json` carries `4.0.0-beta.3` from 2026-12-15 (Story
+  39.11); the extension repository `ma-bmad-extensions` carries the same version
   on every module record (NFR86), and `bmadRef.extensions` is the tag
-  `v4.0.0-beta.2` cut on it. `4.0.0-beta.1` dated from 2026-11-15, when the
+  `v4.0.0-beta.3` cut on it. Nothing in those modules changed at beta.3 — the
+  line is shared, and `4.0.0-beta.2` was deprecated on npm as uninstallable.
+  `4.0.0-beta.2` dated from 2026-12-13 (Story 39.9). `4.0.0-beta.1` dated from 2026-11-15, when the
   repository went public and the Epic 36 gate passed (tag `v4-gate-e734d3a`).
   Nothing is published to npm at either version: the bump moves the artefact the
   Story 39.5 gate will run on, and is not a release decision.
