@@ -45,7 +45,7 @@ const { spawnSync } = require('child_process');
 const repoRoot = path.resolve(__dirname, '..');
 const BUNDLE = path.join(repoRoot, 'bundle');
 const { NPM_STRIPPED_NAMES } = require('../lib/bundle');
-const { REQUIRED_PYTHON } = require('../lib/bundle-runtime');
+const { REQUIRED_PYTHON, hostPlatform } = require('../lib/bundle-runtime');
 
 let passed = 0;
 let failed = 0;
@@ -150,10 +150,31 @@ function pythonAvailable() {
 
 const NAME = 'AC6 npm pack -> extract -> `v7 install` from the extracted package';
 
+// A bundle built without `--runtime` (the test chain builds one, for speed)
+// carries no uv for this platform, so `v7 install` cannot get as far as the
+// thing this test exists to prove. Skipped rather than failed - but the skip
+// is why `.github/workflows/offline-install.yml` runs this same file against a
+// FULL bundle: a prerequisite that is never met in CI is a test that silently
+// stopped testing, which is this story's own subject.
+const hostRuntime = path.join(BUNDLE, 'runtime', hostPlatform() || 'linux-x64');
+const haveRuntime = haveBundle && fs.existsSync(hostRuntime);
+
+// MA_REQUIRE_AC6=1 turns every skip above into a failure. Set by the CI job
+// that builds a full bundle: there, a skip would mean the round trip never ran
+// anywhere, and the whole point of this file is that nobody noticed exactly
+// that about `v7 install` before a customer did.
+const required = process.env.MA_REQUIRE_AC6 === '1';
+const skipOrFail = (name, why) => {
+  if (!required) return skip(name, why);
+  return test(name, () => assert.fail(`MA_REQUIRE_AC6=1 but the round trip could not run: ${why}`));
+};
+
 if (!haveBundle) {
-  skip(NAME, 'no bundle/manifest.json');
+  skipOrFail(NAME, 'no bundle/manifest.json');
+} else if (!haveRuntime) {
+  skipOrFail(NAME, `the bundle carries no runtime for this platform (${hostRuntime}); build with --runtime`);
 } else if (!pythonAvailable()) {
-  skip(NAME, `no Python ${REQUIRED_PYTHON} on this machine (the installer now requires one)`);
+  skipOrFail(NAME, `no Python ${REQUIRED_PYTHON} on this machine (the installer now requires one)`);
 } else {
   test(NAME, () => {
     const work = tmpDir('pack');

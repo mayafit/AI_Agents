@@ -298,6 +298,16 @@ jobs:
           node bin/cli.js bundle build --platform ${{ matrix.platform }}
           node bin/cli.js bundle verify
 
+      # Story 39.11. The test chain also runs this file, but against a bundle
+      # built WITHOUT a runtime, where AC6 can only skip. Here the bundle is
+      # complete, so the npm round trip - pack, extract, install deps, run
+      # `v7 install` - actually executes. That round trip is the check that
+      # `4.0.0-beta.2` needed and did not have.
+      - name: npm round trip against the full bundle (Story 39.11 AC6)
+        run: node test/bundle-survives-npm.test.js
+        env:
+          MA_REQUIRE_AC6: '1'
+
       - name: Install with no network (Linux)
         if: matrix.os == 'ubuntu-latest'
         run: |
