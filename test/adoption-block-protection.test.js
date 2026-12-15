@@ -855,8 +855,12 @@ test('apart from AC3’s line, the installer’s block text is unchanged from th
     '',
     'Installed by ma-agents 4.0.0. Modules: core-tools, method, ma-standards, ma-ops.',
     '- Entry point: invoke the `bmad` skill for every BMAD workflow.',
+    // Story 39.11 (2026-12-14) swapped the second variable: there is no
+    // managed interpreter to point at, and UV_PYTHON pins the minor version
+    // the cp311 wheelhouse needs. The line's SHAPE is unchanged, which is
+    // what this guard protects - one setting replaced, nothing added.
     '- Skill activations read `UV_CONFIG_FILE=.ma-agents/uv.toml` and '
-      + '`UV_PYTHON_INSTALL_DIR=.ma-agents/runtime/python`.',
+      + '`UV_PYTHON=3.11`.',
   ]);
 });
 

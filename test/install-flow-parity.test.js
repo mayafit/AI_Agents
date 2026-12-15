@@ -174,6 +174,9 @@ function install(projectRoot, answers, opts = {}) {
     home: opts.home || projectRoot,
     now: new Date('2026-12-05T00:00:00.000Z'),
     run: opts.run || fakeUv(opts.listing),
+    // Story 39.11: the Python preflight goes through the QUERY runner, not the
+    // script runner, so it needs its own fixture. Defaults to "3.11 is here".
+    runQuery: opts.runQuery || (() => ({ status: 0, stdout: '/usr/bin/python3.11', stderr: '' })),
     spawn: recordingSpawn(opts.calls || [], projectRoot),
     yes: opts.yes === undefined ? true : opts.yes,
     log: () => {}, warn: () => {},
@@ -391,6 +394,10 @@ test('-y is --yes and nothing else is abbreviated', () => {
       scope: 'project', tools: ['claude-code'], modules: ['ma-ops'],
       moduleAnswers: {}, sources: [], inject: true,
     }, {
+      // The preflight has its own runner (runQuery) and passes by default, so
+      // this fixture governs only the POST-INSTALL check - which may warn but
+      // must never fail an install that has already written a correct project
+      // (D5). That separation is the point of this test.
       run: (argv) => {
         if (argv[0] === 'python') return { status: 1, stdout: '', stderr: 'No interpreter found' };
         if (argv.includes('--list-config-questions')) return { status: 0, stdout: '[]', stderr: '' };
@@ -400,6 +407,33 @@ test('-y is --yes and nothing else is abbreviated', () => {
     assert.strictEqual(r.check.ok, false);
     assert.ok(r.warnings.some((w) => /did not report a Python version/.test(w)), JSON.stringify(r.warnings));
     assert.ok(fs.existsSync(path.join(root, '.ma-agents', 'install.json')), 'the install still completed');
+  });
+
+  await atest('Story 39.11 AC3: no Python 3.11, no install, and nothing written', async () => {
+    const root = tmpDir('no-python');
+    const before = treeOf(root);
+    let message = '';
+    try {
+      install(root, {
+        scope: 'project', tools: ['claude-code'], modules: ['ma-ops'],
+        moduleAnswers: {}, sources: [], inject: true,
+      }, {
+        runQuery: (argv) => {
+          assert.deepStrictEqual(argv, ['python', 'find', '3.11'],
+            'the preflight must ask uv verbatim; a `run --no-cache` head would execute an interpreter on a script named `find`');
+          return { status: 1, stdout: '', stderr: 'No interpreter found for Python 3.11 in managed installations or system path' };
+        },
+      });
+      assert.fail('the install proceeded without a Python 3.11');
+    } catch (err) {
+      message = err.message;
+    }
+    assert.match(message, /Python 3\.11 is required/, message);
+    assert.match(message, /nothing was written/, 'the refusal must say the project is untouched');
+    assert.match(message, /No interpreter found for Python 3\.11/, "uv's own words must reach the user");
+    // The half that matters. A check that refuses AFTER a write leaves a
+    // half-installed project on a machine with no network to repair it from.
+    assert.deepStrictEqual(treeOf(root), before, 'the project tree changed despite the refusal');
   });
 
   // ─── the sequence's own order ──────────────────────────────────────────────

@@ -52,7 +52,12 @@ say "== what it wrote"
 [ -d "$P/.ma-agents/skills-cli/node_modules" ] || fail "the Skills CLI was copied without its node_modules"
 [ -f "$P/AGENTS.md" ] || fail "no AGENTS.md"
 grep -q '<!-- ma-agents:start -->' "$P/AGENTS.md" || fail "AGENTS.md carries no ma-agents block"
-grep -q 'UV_PYTHON_INSTALL_DIR' "$P/AGENTS.md" || fail "the block does not state UV_PYTHON_INSTALL_DIR"
+# Story 39.11: the block names UV_PYTHON, not a managed-interpreter directory.
+# Both halves are asserted - the new variable present AND the old one gone -
+# because a block that dropped the setting without replacing it would leave the
+# coding tool free to activate a Python the cp311 wheels do not fit.
+grep -q 'UV_PYTHON=3.11' "$P/AGENTS.md" || fail "the block does not state UV_PYTHON=3.11"
+grep -q 'UV_PYTHON_INSTALL_DIR' "$P/AGENTS.md" && fail "the block still names UV_PYTHON_INSTALL_DIR; there is no managed interpreter since Story 39.11"
 # A KEY assignment, not the substring: uv.toml carries a comment explaining why
 # `python-install-dir` is absent, and a plain `grep -q` matched that comment and
 # failed a correct file.

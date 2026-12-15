@@ -122,6 +122,18 @@ function fakeUv({ statusOut = null } = {}) {
   };
 }
 
+/**
+ * Story 39.11: the Python preflight goes through the QUERY runner (uv is asked
+ * `python find 3.11`), which is a different injection point from the script
+ * runner. Without this, these fixtures reach the real uv and the install
+ * refuses on any machine without a 3.11 - as CI did.
+ */
+function fakeUvQuery(argv) {
+  assert.deepStrictEqual(argv, ['python', 'find', '3.11'],
+    'the preflight must ask uv verbatim, with no `run --no-cache` head');
+  return { status: 0, stdout: '/usr/bin/python3.11', stderr: '' };
+}
+
 function install(root, bundleDir, modules = ['ma-ops']) {
   return sequence.runInstall({
     answers: {
@@ -130,7 +142,7 @@ function install(root, bundleDir, modules = ['ma-ops']) {
     },
     packageRoot: path.resolve(__dirname, '..'), version: '4.0.0-beta.1',
     platform: PLATFORM, projectRoot: root, home: root, yes: true,
-    run: fakeUv(), spawn: spawnInstalling(root), log: () => {}, warn: () => {},
+    run: fakeUv(), runQuery: fakeUvQuery, spawn: spawnInstalling(root), log: () => {}, warn: () => {},
   });
 }
 
@@ -172,7 +184,7 @@ test('update re-runs the sequence for the recorded modules, from the bundle', ()
   const r = sequence.runUpdate({
     packageRoot: path.resolve(__dirname, '..'), version: '4.0.0-beta.1',
     bundleDir: after, projectRoot: root, home: root,
-    platform: PLATFORM, run: fakeUv(), spawn: spawnInstalling(root),
+    platform: PLATFORM, run: fakeUv(), runQuery: fakeUvQuery, spawn: spawnInstalling(root),
     log: (m) => lines.push(m), warn: () => {},
   });
   assert.deepStrictEqual(r.moved, ['ma-ops 4.0.0-beta.1 -> 4.0.1'], JSON.stringify(r.moved));
@@ -188,7 +200,7 @@ test('update prints no migration instruction when no version moved', () => {
   const r = sequence.runUpdate({
     packageRoot: path.resolve(__dirname, '..'), version: '4.0.0-beta.1',
     bundleDir: bundle, projectRoot: root, home: root,
-    platform: PLATFORM, run: fakeUv(), spawn: spawnInstalling(root),
+    platform: PLATFORM, run: fakeUv(), runQuery: fakeUvQuery, spawn: spawnInstalling(root),
     log: (m) => lines.push(m), warn: () => {},
   });
   assert.deepStrictEqual(r.moved, []);
@@ -205,6 +217,7 @@ test('update asks only PENDING questions — it sends the recorded answers, not 
     packageRoot: path.resolve(__dirname, '..'), version: '4.0.0-beta.1',
     bundleDir: bundle, projectRoot: root, home: root, platform: PLATFORM,
     run: (argv) => { asked.push(argv); return fakeUv()(argv); },
+    runQuery: fakeUvQuery,
     spawn: spawnInstalling(root), log: () => {}, warn: () => {},
   });
   assert.ok(asked.some((a) => a.includes('--list-config-questions')),
@@ -243,6 +256,7 @@ test('AC10 offline, could-not-check is a FACT and status still succeeds', () => 
     version: '4.0.0-beta.1', projectRoot: root, home: root,
     // The real shape, as `setup.py --status` prints it at bmadRef.core.
     run: fakeUv({ statusOut: { status: 0, stderr: '', stdout: JSON.stringify({ modules: [{ module: 'ma-ops', version: '4.0.0-beta.1', skills: ['ma-agent-sre'], scripts: 'current', update: { state: 'could-not-check' } }] }) } }),
+    runQuery: fakeUvQuery,
     print: (m) => out.push(m),
   });
   const text = out.join('\n');
@@ -330,7 +344,7 @@ test('39.7 a LATER collision does not orphan the region an earlier run wrote', (
   runUninstall({
     projectRoot: root, home: root, log: () => {}, warn: () => {},
     spawn: () => ({ status: 0, stdout: '', stderr: '', error: null }),
-    run: fakeUv(), yes: true,
+    run: fakeUv(), runQuery: fakeUvQuery, yes: true,
   });
   assert.strictEqual(mf.findFactBlock(fs.readFileSync(file, 'utf8')), null,
     'ma-agents left its region in the user\'s file after a clean uninstall');

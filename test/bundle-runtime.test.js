@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Story 39.1 AC2 (FR282, P5-11.6) — the bundle carries uv and CPython 3.11 for
+ * Story 39.1 AC2 (FR282, P5-11.6), as amended by Story 39.11 — the bundle
+ * carries uv and the wheelhouse, NOT an interpreter, for
  * linux-x64 AND win-x64, each verified against a pinned SHA-256 at build time.
  *
  * The point of the SHA-256 is not tidiness. A bundle is assembled once and then
@@ -89,31 +90,34 @@ console.log('\nStory 39.1 AC2: the offline runtime is acquired and verified (FR2
 
 // ─── acquisition ─────────────────────────────────────────────────────────────
 
-test('both platforms are acquired, each with uv and a CPython, and all four verify', () => {
+// Story 39.11: uv ONLY. The fixture pins still describe a cpython so that the
+// test can prove it is NOT acquired - a fixture that stopped offering one
+// could not tell "the build ignores it" from "the fixture forgot it".
+test('both platforms are acquired, uv only, and both verify', () => {
   const out = tmpDir('ok');
   const seen = [];
   const records = rt.acquireRuntime({ out, pins: FIXTURE_PINS, fetch: fakeFetch(), extract: fakeExtract(seen) });
-  assert.strictEqual(records.length, 4, `expected 4 artefacts, got ${records.length}`);
+  assert.strictEqual(records.length, 2, `expected 2 artefacts, got ${records.length}`);
   assert.deepStrictEqual([...new Set(records.map((r) => r.platform))].sort(), ['linux-x64', 'win-x64']);
-  assert.deepStrictEqual([...new Set(records.map((r) => r.item))].sort(), ['cpython', 'uv']);
+  assert.deepStrictEqual([...new Set(records.map((r) => r.item))].sort(), ['uv'],
+    'an interpreter must NOT be acquired: npm strips the symbolic links a CPython contains');
   for (const r of records) {
     assert.ok(/^[0-9a-f]{64}$/.test(r.sha256), `${r.platform} ${r.item}: bad hash`);
     assert.ok(r.url.startsWith('https://'), `${r.platform} ${r.item}: not an https URL`);
     assert.ok(r.path.startsWith(`runtime/${r.platform}/`), `${r.platform} ${r.item}: wrong path ${r.path}`);
   }
-  assert.strictEqual(seen.length, 4, 'not everything was extracted');
+  assert.strictEqual(seen.length, 2, 'not everything was extracted');
 });
 
-test('the extracted layout is the one uv looks in', () => {
+test('the extracted layout is the one uv looks in, and holds no interpreter', () => {
   const out = tmpDir('layout');
   rt.acquireRuntime({ out, pins: FIXTURE_PINS, fetch: fakeFetch(), extract: fakeExtract([]) });
-  for (const rel of [
-    'runtime/linux-x64/bin',
-    'runtime/linux-x64/python/cpython-3.11.18-linux-x86_64-gnu',
-    'runtime/win-x64/bin',
-    'runtime/win-x64/python/cpython-3.11.18-windows-x86_64-none',
-  ]) {
+  for (const rel of ['runtime/linux-x64/bin', 'runtime/win-x64/bin']) {
     assert.ok(fs.existsSync(path.join(out, ...rel.split('/'))), `missing ${rel}`);
+  }
+  for (const rel of ['runtime/linux-x64/python', 'runtime/win-x64/python']) {
+    assert.ok(!fs.existsSync(path.join(out, ...rel.split('/'))),
+      `${rel} exists: the interpreter is the customer's since Story 39.11`);
   }
 });
 
@@ -121,12 +125,12 @@ test('MUTANT a corrupted download fails the build, naming both hashes', () => {
   const out = tmpDir('corrupt');
   let message = '';
   assert.throws(
-    () => rt.acquireRuntime({ out, pins: FIXTURE_PINS, fetch: fakeFetch('https://example.invalid/py-linux.tar.gz'), extract: fakeExtract([]) }),
+    () => rt.acquireRuntime({ out, pins: FIXTURE_PINS, fetch: fakeFetch('https://example.invalid/uv-linux.tar.gz'), extract: fakeExtract([]) }),
     (err) => { message = err.message; return true; }
   );
   assert.ok(/SHA-256 mismatch/.test(message), `not reported as a hash mismatch: ${message}`);
-  assert.ok(message.includes(FIXTURE_PINS['linux-x64'].cpython.sha256), 'the expected hash is not shown');
-  assert.ok(/py-linux\.tar\.gz/.test(message), 'the offending archive is not named');
+  assert.ok(message.includes(FIXTURE_PINS['linux-x64'].uv.sha256), 'the expected hash is not shown');
+  assert.ok(/uv-linux\.tar\.gz/.test(message), 'the offending archive is not named');
 });
 
 test('MUTANT a corrupted archive is never extracted (verification comes first)', () => {
@@ -147,10 +151,12 @@ test('an unknown platform is refused, naming the ones that exist', () => {
 
 // ─── the real pins ───────────────────────────────────────────────────────────
 
-test('the shipped pins cover both platforms with uv and CPython 3.11', () => {
+test('the shipped pins cover both platforms with uv, and no interpreter', () => {
   assert.deepStrictEqual(Object.keys(rt.RUNTIME_PINS).sort(), ['linux-x64', 'win-x64']);
   for (const p of rt.PLATFORMS) {
-    for (const key of ['uv', 'cpython']) {
+    assert.deepStrictEqual(Object.keys(rt.RUNTIME_PINS[p]).sort(), ['uv'],
+      `${p} pins something other than uv; an interpreter cannot travel in an npm tarball`);
+    for (const key of ['uv']) {
       const pin = rt.RUNTIME_PINS[p][key];
       assert.ok(pin, `${p} has no ${key} pin`);
       assert.ok(/^[0-9a-f]{64}$/.test(pin.sha256), `${p} ${key}: SHA-256 is not 64 hex characters`);
@@ -158,20 +164,35 @@ test('the shipped pins cover both platforms with uv and CPython 3.11', () => {
       assert.ok(pin.url.endsWith(pin.archive), `${p} ${key}: the URL does not end in the recorded archive name`);
       assert.ok(pin.version, `${p} ${key}: no version`);
     }
-    assert.ok(rt.RUNTIME_PINS[p].cpython.version.startsWith('3.11.'), `${p}: CPython is not 3.11`);
   }
+  // The interpreter is gone from the bundle but NOT from the requirements: the
+  // wheelhouse is cp311, so the version the customer must provide is pinned here.
+  assert.strictEqual(rt.REQUIRED_PYTHON, '3.11');
 });
 
-test('the four pinned hashes are distinct (no copy-paste between platforms)', () => {
-  const all = rt.PLATFORMS.flatMap((p) => ['uv', 'cpython'].map((k) => rt.RUNTIME_PINS[p][k].sha256));
-  assert.strictEqual(new Set(all).size, 4, 'two pins share a hash, so at least one is wrong');
+test('the pinned hashes are distinct (no copy-paste between platforms)', () => {
+  const all = rt.PLATFORMS.map((p) => rt.RUNTIME_PINS[p].uv.sha256);
+  assert.strictEqual(new Set(all).size, 2, 'two pins share a hash, so at least one is wrong');
 });
 
-test('the CPython directory is named the way uv names a managed interpreter', () => {
-  // uv builds this name from the implementation, version and target triple; an
-  // interpreter in a differently named folder is invisible to only-managed.
-  assert.strictEqual(rt.RUNTIME_PINS['linux-x64'].cpython.dir, 'python/cpython-3.11.18-linux-x86_64-gnu');
-  assert.strictEqual(rt.RUNTIME_PINS['win-x64'].cpython.dir, 'python/cpython-3.11.18-windows-x86_64-none');
+test('findPython reports what uv said rather than deciding for itself', () => {
+  const found = rt.findPython({ run: () => ({ status: 0, stdout: '/usr/bin/python3.11\n' }), uv: 'uv' });
+  assert.deepStrictEqual(found, { found: true, selected: '/usr/bin/python3.11' });
+
+  const missing = rt.findPython({ run: () => ({ status: 1, stderr: 'No interpreter found for Python 3.11' }), uv: 'uv' });
+  assert.strictEqual(missing.found, false);
+  assert.match(missing.reason, /No interpreter found/, "uv's own words must reach the refusal");
+
+  // FR304: one uv runner. A findPython that spawned uv itself would be a
+  // second one, and the install fixtures - which inject a runner - could not
+  // see it at all.
+  assert.throws(() => rt.findPython({ uv: 'uv' }), /needs a runner for uv/);
+});
+
+test('findPython asks uv for the REQUIRED version, not whatever it fancies', () => {
+  let argv = null;
+  rt.findPython({ run: (a) => { argv = a; return { status: 0, stdout: '/x' }; }, uv: 'uv' });
+  assert.deepStrictEqual(argv, ['python', 'find', '3.11']);
 });
 
 test('hostPlatform names this machine only when it is a target', () => {
@@ -181,10 +202,15 @@ test('hostPlatform names this machine only when it is a target', () => {
   if (process.platform === 'win32' && process.arch === 'x64') assert.strictEqual(h, 'win-x64');
 });
 
-test('checkHostInterpreter reports, rather than claims, when it cannot check', () => {
-  const r = rt.checkHostInterpreter(tmpDir('nointerp'));
-  assert.strictEqual(r.checked, false, 'claimed to have checked an interpreter that is not there');
-  assert.ok(r.reason && r.reason.length > 5, 'no reason given for not checking');
+test('findPython reports, rather than claims, when it cannot ask', () => {
+  // Replaces Story 39.1's checkHostInterpreter, which ran the BUNDLED
+  // interpreter. There is none to run; the equivalent honesty requirement is
+  // that a uv it cannot reach produces a reason, not a false negative dressed
+  // as a verdict.
+  const r = rt.findPython({ run: () => { throw new Error('uv is not here'); }, uv: 'uv' });
+  assert.strictEqual(r.found, false, 'claimed to have found an interpreter it never asked about');
+  assert.ok(r.reason && r.reason.length > 5, 'no reason given');
+  assert.match(r.reason, /uv is not here/, 'the underlying cause is swallowed');
 });
 
 for (const c of cleanup) { try { fs.rmSync(c, { recursive: true, force: true, maxRetries: 3 }); } catch { /* best effort */ } }

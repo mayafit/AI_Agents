@@ -37,13 +37,21 @@ if getent hosts pypi.org >/dev/null 2>&1; then fail "pypi.org resolves"; else sa
 cp -a "$RT_SRC" "$RT"
 say "== runtime"
 "$RT/bin/uv" --version
-ls "$RT/python"
 ls "$RT/wheelhouse/linux-x64"
+# Story 39.11: no interpreter is bundled (npm strips the symbolic links a
+# CPython contains). Asserted as an absence, paired with a positive check that
+# the machine's own 3.11 is reachable - so "no interpreter anywhere" cannot
+# pass for success.
+[ -e "$RT/python" ] && { echo "FAIL: $RT/python exists; the bundle must not vendor an interpreter"; exit 1; }
+"$RT/bin/uv" python find 3.11
 node --version
 
 # Every activation runs in a fresh, empty environment (the P5-11.6 env route).
 BASE=(HOME=/root "PATH=$RT/bin:/usr/local/bin:/usr/bin:/bin")
-UVENV=("UV_PYTHON_INSTALL_DIR=$RT/python" UV_PYTHON_PREFERENCE=only-managed UV_PYTHON_DOWNLOADS=never
+# UV_PYTHON pins the MINOR version: only-system says use the machine's
+# interpreters, not WHICH, and a box with 3.12 ahead of 3.11 would activate it
+# against a cp311 wheelhouse.
+UVENV=(UV_PYTHON=3.11 UV_PYTHON_PREFERENCE=only-system UV_PYTHON_DOWNLOADS=never
        "UV_FIND_LINKS=$RT/wheelhouse/linux-x64" UV_OFFLINE=1 UV_NO_CACHE=1)
 
 # run <label> <expected-exit: 0|nonzero> <grep pattern> <command...>

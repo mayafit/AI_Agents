@@ -255,8 +255,15 @@ function uvExecutionProblems(src, rel) {
     const line = text.slice(0, m.index).split('\n').length;
     if (isRunner) {
       calls++;
-      if (!/^[^,]*,\s*\[\s*(['"])run\1\s*,\s*(['"])--no-cache\2/.test(args)) {
-        problems.push(`${rel}:${line} ${m[1]}(…) does not pass an argv array starting 'run', '--no-cache'`);
+      // Two shapes are allowed, and only two. `run --no-cache ...` is the
+      // skill-script runner. `[...argv]` is runUvQuery, which spreads an argv
+      // it has ALREADY checked against the enumerated UV_QUERY_HEADS - the
+      // check below asserts that enumeration is still what gates it, so this
+      // branch cannot become a way to spawn arbitrary uv subcommands.
+      const isRun = /^[^,]*,\s*\[\s*(['"])run\1\s*,\s*(['"])--no-cache\2/.test(args);
+      const isQuery = /^[^,]*,\s*\[\s*\.\.\.argv\s*\]/.test(args);
+      if (!isRun && !isQuery) {
+        problems.push(`${rel}:${line} ${m[1]}(…) is neither \`run --no-cache\` nor a checked query spawn`);
       }
       if (/shell\s*:\s*true/.test(args)) problems.push(`${rel}:${line} ${m[1]}(…) uses a shell`);
     } else if (namesUv(args)) {
@@ -276,10 +283,34 @@ test('FR304 guard (fixtures): execSync(\'uv run x.py\') outside the runner fails
   assert.deepStrictEqual(uvExecutionProblems("/regex/.exec(line); spawnSync('node', ['--version']);\n", 'bin/x.js'), []);
 });
 
+test('FR304: the query entry point is gated by an enumeration, and only read-only subcommands are in it', () => {
+  // The query spawn passes argv straight through, so the ONLY thing standing
+  // between it and `uv pip install` is this list. Asserted here rather than
+  // left to review: the guard above deliberately permits the spawn shape.
+  const { runUvQuery, UV_QUERY_HEADS } = require('../lib/runtime/uv');
+  assert.deepStrictEqual(UV_QUERY_HEADS.map((h) => h.join(' ')), ['python find']);
+
+  const calls = [];
+  const fake = (bin, args) => { calls.push({ bin, args }); return { status: 0, stdout: '/usr/bin/python3.11', stderr: '' }; };
+  const r = runUvQuery(['python', 'find', '3.11'], { uv: '/rt/uv', spawnSync: fake });
+  assert.strictEqual(r.stdout, '/usr/bin/python3.11');
+  assert.deepStrictEqual(calls[0].args, ['python', 'find', '3.11'],
+    'the query must reach uv verbatim: a `run --no-cache` head would make uv execute an interpreter on a script named `find`');
+
+  // Anything not enumerated is refused BEFORE a spawn happens.
+  for (const argv of [['pip', 'install', 'evil'], ['run', 'x.py'], ['python', 'install', '3.11'], []]) {
+    assert.throws(() => runUvQuery(argv, { uv: '/rt/uv', spawnSync: fake }), TypeError, `${argv.join(' ')} was not refused`);
+  }
+  assert.strictEqual(calls.length, 1, 'a refused query must not spawn anything');
+});
+
 test('FR304 guard (fixtures): a runner spawn without --no-cache, or with a shell, fails', () => {
   assert.strictEqual(uvExecutionProblems("spawn(uv, ['run', ...argv], {});\n", UV_RUNNER).length, 1);
   assert.strictEqual(uvExecutionProblems("spawn(uv, ['run', '--no-cache', ...argv], { shell: true });\n", UV_RUNNER).length, 1);
   assert.strictEqual(uvExecutionProblems("spawn(uv, `run --no-cache ${a}`);\n", UV_RUNNER).length, 1);
+  // The query shape is allowed only as a bare spread of a checked argv.
+  assert.deepStrictEqual(uvExecutionProblems("spawn(uv, [...argv], { shell: false });\n", UV_RUNNER), []);
+  assert.strictEqual(uvExecutionProblems("spawn(uv, ['python', 'find', v], { shell: false });\n", UV_RUNNER).length, 1);
   assert.deepStrictEqual(uvExecutionProblems("spawn(uv, ['run', '--no-cache', ...argv], { shell: false });\n", UV_RUNNER), []);
 });
 

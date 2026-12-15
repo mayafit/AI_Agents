@@ -41,10 +41,31 @@ package. It records what the 4.x line targets and what is known not to work yet.
   pin. At `v7.2.0` it reported `newer-available 7.2.1`. Measured in Story
   39.10; this closes Story 36.7's fifth blocking item.
 - **Requirements.** Node.js ≥ 22.20.0, the floor the bundled Skills CLI declares
-  (`engines.node`). The v7 skills run with `uv run --no-cache`, so a machine
-  needs uv, a Python 3.11 interpreter and the wheelhouse of the skill scripts'
-  dependencies; offline they come from the 4.x bundle
-  (`docs/on-prem-runtime.md`).
+  (`engines.node`), **and Python 3.11 — that exact minor version, provided by
+  the machine.** The v7 skills run with `uv run --no-cache`, so they need uv,
+  an interpreter and a wheelhouse; uv and the wheelhouse come from the 4.x
+  bundle, the interpreter does not (`docs/on-prem-runtime.md`).
+- **Python is a prerequisite, from 2026-12-14 (Story 39.11, FR282 amended).**
+  The bundle shipped a CPython 3.11 until `4.0.0-beta.2`, and that package
+  could not be installed from npm at all: **npm strips symbolic links from a
+  published tarball** — one inside a tarball can point outside the package, so
+  npm refuses to carry them — and a python-build-standalone CPython contains
+  1,049 of them. npm also always excludes `.gitignore`. `4.0.0-beta.2` reached
+  customers with 1,050 files missing and `v7 install` refused at bundle
+  verification, writing nothing. `4.0.0-beta.2` is deprecated on npm.
+  uv and the wheelhouse contain no symbolic links and still ship; the
+  interpreter is now the customer's. It must be **3.11** specifically, because
+  the wheelhouse carries `cp311` wheels and `pyyaml` and `tiktoken` are
+  compiled, with no network to fall back to. The installer locates it with
+  `uv python find 3.11` **before writing anything** and refuses, quoting uv,
+  when there is none, and the activation environment exports `UV_PYTHON=3.11`
+  so uv uses that version and not merely some system Python (`only-system`
+  does not say which, and a machine with 3.12 ahead of 3.11 gets 3.12; uv has
+  no `uv.toml` key for it). The bundle went from 11,019 files to 2,013.
+  Nothing caught this before a customer did: every CI job built a bundle and
+  verified it in place, and Story 39.4 packed a real tarball but ran
+  `v7 status`, not `v7 install` — the only command that verifies the bundle.
+  `test/bundle-survives-npm.test.js` now packs, extracts and installs.
 
 ### Known limitations
 
