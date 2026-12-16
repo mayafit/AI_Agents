@@ -14,6 +14,8 @@
 const assert = require('assert');
 const { spawnSync } = require('child_process');
 const path = require('path');
+const fs = require('fs');
+const os = require('os');
 
 const CLI_PATH = path.join(__dirname, '..', 'bin', 'cli.js');
 
@@ -180,27 +182,45 @@ testInstallSkillBatchState()
 // ─── Task 6.4 — Integration: --yes with piped stdin (no interactive reads) ────
 console.log('\nTask 6.4 — Integration: --yes with piped stdin');
 
-test('--yes exits 0 with piped stdin (no interactive prompts)', () => {
-  // Note: this performs actual skill installation in the current project directory.
-  // It verifies that the process exits without hanging on interactive prompts.
-  const result = spawnSync(process.execPath, [CLI_PATH, 'install', '--yes'], {
-    timeout: 600000, // 10 min — BMAD module installation copies hundreds of files; CI can be slow
-    encoding: 'utf-8',
-    input: '',
-    stdio: ['pipe', 'pipe', 'pipe'],
-    cwd: path.join(__dirname, '..')
-  });
-
-  // Guard: if the process was killed by timeout, status is null — skip gracefully
-  if (result.status === null) {
-    console.log('    SKIP: process timed out (killed by timeout) — environment too slow for this integration test');
-    return;
+test('--yes never waits for a prompt on piped stdin', () => {
+  // Story 39.12. Two things changed here, both deliberate.
+  //
+  // 1. cwd is a TEMP DIRECTORY, not the repository. This test used to run a
+  //    real install into the project root - "performs actual skill
+  //    installation in the current project directory" - which left the working
+  //    tree dirty and made later tests depend on the leftovers. A test should
+  //    not mutate the repo it is testing.
+  //
+  // 2. The assertion is no longer `exit 0`. `install` is the 4.x command now,
+  //    and without a bundle present it exits non-zero BY DESIGN. Exit 0 was
+  //    never the property this test existed for - the comment said so: it
+  //    "verifies that the process exits without hanging on interactive
+  //    prompts". That property is asserted directly below, and it is the one
+  //    that would actually break CI if it regressed, because a prompt on
+  //    piped stdin hangs the runner until the timeout.
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ma-yes-flag-'));
+  let result;
+  try {
+    result = spawnSync(process.execPath, [CLI_PATH, 'install', '--yes'], {
+      timeout: 600000, // 10 min — a real install copies hundreds of files; CI can be slow
+      encoding: 'utf-8',
+      input: '',
+      stdio: ['pipe', 'pipe', 'pipe'],
+      cwd: tmp
+    });
+  } finally {
+    try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 3 }); } catch { /* best effort */ }
   }
 
-  assert.strictEqual(
+  // A timeout is THE failure this test exists to catch, so it is a failure -
+  // not a skip. The old code skipped on `status === null`, which is exactly
+  // the signal that `--yes` sat waiting for input: it would have reported
+  // success on the one run where the behaviour had actually broken.
+  assert.notStrictEqual(
     result.status,
-    0,
-    `Expected exit code 0, got ${result.status}.\nstdout: ${result.stdout}\nstderr: ${result.stderr}`
+    null,
+    `\`install --yes\` did not exit (signal ${result.signal}); on piped stdin that means it waited for a prompt.\n` +
+    `stdout: ${result.stdout}\nstderr: ${result.stderr}`
   );
   // Verify no interactive prompt was triggered (would hang otherwise)
   assert.ok(result.stdout !== null, 'Should have stdout output');
