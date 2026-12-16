@@ -56,13 +56,19 @@ untouched.
 ## 2. Install ma-agents
 
 ```bash
-npx ma-agents@beta v7 install
+npx ma-agents@beta install
 ```
 
-**The subcommand is `v7 install`, not `install`.** Bare `install` is still the
-3.x installer. The two live side by side on purpose: repointing bare `install`
-at 4.x before the gate would take the shipping release away from everyone
-depending on it. The rename happens at GA, in one change.
+Or with no subcommand at all — `npx ma-agents@beta` does the same thing.
+
+**A 4.x package installs 4.x.** `install`, `update`, `status` and `uninstall`
+are the 4.x commands, and so is the bare invocation. `v7 install` still works
+as an alias, so anything already scripted against it keeps running.
+
+Until Story 39.12 (2026-12-16) the bare commands ran the **3.x** installer and
+the 4.x ones lived under `v7`. That asked people who had explicitly installed
+`4.0.0-beta.N` which backend held their requirements store — a 3.x question.
+If you want the 3.x installer, install a 3.x version: `npx ma-agents@3.18.1`.
 
 The wizard asks six questions:
 
@@ -82,7 +88,7 @@ results — the wizard and the flag parser are the only two producers of one
 answer object, and the install sequence reads nothing else.
 
 ```bash
-npx ma-agents@beta v7 install --yes \
+npx ma-agents@beta install --yes \
   --scope project \
   --tools claude-code \
   --modules core-tools,method,ma-ops,ma-standards,ma-knowledge
@@ -100,7 +106,7 @@ Other flags: `--answers <file.toml>` (answers from a file), `--source <path>`
 ## 3. The modules
 
 ```
-npx ma-agents@beta v7 install --modules <codes>
+npx ma-agents@beta install --modules <codes>
 ```
 
 | Code | What it is | In the default selection? |
@@ -130,7 +136,7 @@ in question 3, or naming them in `--modules`, is the whole of it.
 the default selection. Install it by naming it:
 
 ```bash
-npx ma-agents@beta v7 install --modules core-tools,method,ma-ops,ma-standards,ma-knowledge,ma-atlassian
+npx ma-agents@beta install --modules core-tools,method,ma-ops,ma-standards,ma-knowledge,ma-atlassian
 ```
 
 It asks five questions:
@@ -167,7 +173,7 @@ store changes stand either way.
 ## 5. Verify
 
 ```bash
-npx ma-agents@beta v7 status
+npx ma-agents@beta status
 ```
 
 Reports the install scope, the bundled `bmadRef`, and each installed module
@@ -184,7 +190,7 @@ The package is self-contained. On a machine with no network:
    `npm pack ma-agents@beta`
 2. Move it across.
 3. `npm install -g ./ma-agents-4.0.0-beta.2.tgz`
-4. `ma-agents v7 install --yes --tools claude-code --modules …`
+4. `ma-agents install --yes --tools claude-code --modules …`
 
 The machine needs **Python 3.11** already installed (see §1). The vendored uv
 and the per-platform wheelhouse come from `bundle/runtime/`; the v7 skills run
@@ -194,7 +200,7 @@ your Python 3.11 is the only interpreter. [On-prem runtime](on-prem-runtime.md) 
 environment variables, the expected errors and how to regenerate the
 wheelhouse.
 
-Offline, `v7 status` reports every module as `could-not-check` with
+Offline, `status` reports every module as `could-not-check` with
 `"current": true` — that is not a failure and does not change the exit code.
 
 ---
@@ -202,15 +208,15 @@ Offline, `v7 status` reports every module as `could-not-check` with
 ## 7. Update and uninstall
 
 ```bash
-npx ma-agents@beta v7 update       # re-apply from the bundle
-npx ma-agents@beta v7 uninstall    # remove what this installer installed
+npx ma-agents@beta update       # re-apply from the bundle
+npx ma-agents@beta uninstall    # remove what this installer installed
 ```
 
-`v7 uninstall` reads the install record and nothing else. With no record it
+`uninstall` reads the install record and nothing else. With no record it
 refuses rather than guessing from the project tree: **a skill it did not
 install is a skill it must not delete.**
 
-A re-run of `v7 install` that would change nothing writes nothing at all —
+A re-run of `install` that would change nothing writes nothing at all —
 including the install record's timestamp — so a second install really does
 leave every file untouched.
 

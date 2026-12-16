@@ -6233,15 +6233,30 @@ async function main() {
   const command = args[0];
 
   switch (command) {
+    // Story 39.12 (FR298). THE BARE COMMANDS ARE THE 4.x COMMANDS. Story 39.2
+    // put them under `v7` so that repointing `install` would not take the
+    // shipping 3.x release from anyone. The dist-tag already does that, and
+    // better: `npx ma-agents` resolves `latest` to 3.18.x and gets the 3.x
+    // installer, while nobody reaches a 4.0.0-beta without typing the version
+    // or `@beta`. The namespace guarded a case that cannot happen, and created
+    // one that did - a PO running `npx ma-agents@4.0.0-beta.3` was asked which
+    // backend holds his requirements store, by an installer he had not asked
+    // for. A package versioned 4.0.0 installs 4.0.0.
+    //
+    // The 3.x handlers are UNREACHABLE here, not deleted: deletion is Story
+    // 39.5's and is gated on Story 36.7's GO. They remain unit-testable, and
+    // `lib/v7-install/legacy-3x.js` - which reads 3.x state so `install` can
+    // upgrade a 3.x project - is untouched and still needed.
+    //
+    // Anyone who wants the old installer installs the old version. npm
+    // versions are the selector; a `legacy install` alias was considered and
+    // rejected as a second, worse one (PO, 2026-12-16).
     case 'install':
-      await handleInstall(args.slice(1));
-      break;
+    case 'update':
+    case 'status':
     case 'uninstall':
     case 'remove':
-      await handleUninstall(args.slice(1));
-      break;
-    case 'status':
-      await showStatus(args.slice(1));
+      process.exitCode = await handleV7([command === 'remove' ? 'uninstall' : command, ...args.slice(1)]);
       break;
     // Story 31.13 (FR252). Story 31.4's preflight — embedded in every shipped
     // skill document — instructs the user to run this command in five separate
@@ -6317,8 +6332,9 @@ async function main() {
         process.exit(1);
       }
       break;
-    // Story 39.2 (FR298) — the v7 install flow. See handleV7 for why these sit
-    // under `v7` until Story 39.5's cutover renames them to the bare commands.
+    // Story 39.12: `v7 <cmd>` is now an ALIAS for the bare command - the same
+    // call, not a copy - so docs, CI scripts and anything already scripted
+    // against `v7 install` keep working.
     case 'v7':
       process.exitCode = await handleV7(args.slice(1));
       break;
@@ -6332,8 +6348,9 @@ async function main() {
     case '-v':
       console.log(`${NAME} v${VERSION}`);
       break;
+    // Story 39.12 AC1: no subcommand runs the 4.x install, not the 3.x menu.
     default:
-      await interactiveMode();
+      process.exitCode = await handleV7(['install', ...args.slice(command ? 1 : 0)]);
       break;
   }
 

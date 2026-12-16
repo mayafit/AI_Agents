@@ -378,7 +378,7 @@ installation contains, and the bundled wheels are `cp311`
 `ma-*` extension modules, online and air-gapped.
 
 ```bash
-npx ma-agents@beta v7 install
+npx ma-agents@beta install
 ```
 
 ### Known limitations of the 4.x line
