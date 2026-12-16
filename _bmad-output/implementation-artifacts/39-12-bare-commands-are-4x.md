@@ -95,12 +95,39 @@ is detected and upgraded.
 **AC7** `docs/INSTALL.md` and `README.md` lead with the bare commands, noting
 `v7 *` as the alias.
 
-## Risk
+## What it actually cost
 
-The two tests that drive 3.x through the CLI dispatch
-(`offline-gate-fr250-contract`, `project-layout-two-store-round-trip`) must move
-to calling the functions directly or to an explicit 3.x entry point. That is the
-whole test cost — measured, not estimated.
+The first estimate here said "that is the whole test cost - measured, not
+estimated." It was measured over TEST FILES and never looked at the CI
+workflows, which drive `install` directly. Six CI jobs failed. Recording the
+miss, because the estimate was the error, not the change.
+
+**Tests**
+
+- `project-layout-two-store-round-trip`: 4 B-1 cases retired on main (they
+  drove the 3.x installer through the CLI). `EXPECTED_RETIRED = 4` is asserted
+  so the 52 -> 48 drop cannot be satisfied by an unrelated case vanishing.
+- `yes-flag`: 2 `--agent` cases RETARGETED - a 3.x habit must be rejected by
+  name and pointed at `--tools`, not silently ignored. 1 piped-stdin case
+  retargeted to the property it was written for.
+
+**CI**
+
+- `multi-tool-smoke.yml` (5 jobs) retired to `workflow_dispatch`; triggers kept
+  commented for `maint/3.x`. Coverage moved to `v7-install-smoke.sh`, which now
+  installs each of the five tools against the bundle it already builds.
+- `offline-install.yml`'s 3.x "Air-gapped install" job gated `if: false`. The
+  air-gap dimension still runs via the 4.x "Air-gapped v7 runtime" job.
+
+**Not ours.** `migration-validation`'s three skill-count failures (expects 63,
+the repo commits 51) fail identically on `main` and that job is green there.
+Pre-existing; unrelated to this story.
+
+**Found on the way.** `yes-flag` was installing into the project root, which is
+why `git status` showed a dirty `.agents/skills/**` after a test run. It now
+uses a temp directory, and its timeout path SKIPPED on `status === null` - the
+exact signal that `--yes` hung on a prompt, i.e. it reported success on the one
+run where the behaviour had broken. Now a failure.
 
 The real risk is the opposite of the obvious one: making bare `install` mean 4.x
 **on `maint/3.x`** would break the shipping release. This story is `main` only,
