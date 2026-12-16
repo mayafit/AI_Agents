@@ -1,4 +1,26 @@
-name: Multi-Tool Smoke
+name: Multi-Tool Smoke (3.x - retired on main)
+
+# ===========================================================================
+# RETIRED ON main BY STORY 39.12 (2026-12-16). DO NOT RE-ENABLE HERE.
+#
+# Every job below installs through bare `install --yes --force --agent <tool>`.
+# That is the 3.x installer. On main, Story 39.12 made the bare commands the
+# 4.x commands, so there is no entry point for these jobs to call and they
+# fail with `unknown flag --force`.
+#
+# This is not a gap in the 4.x line:
+#   - 3.x is FROZEN. `maint/3.x` has zero commits that are not also on main
+#     (its tip is `cut v3.18.1`), and 3.18.x ships from THERE, not from main.
+#     These jobs were testing a copy of 3.x that nobody releases.
+#   - the coverage they gave - each of the five tools gets its skills in its
+#     own directory - now runs against the installer main DOES ship, in
+#     `.github/scripts/v7-install-smoke.sh`, reusing the bundle that job has
+#     already built. One install per tool, no extra bundle build.
+#
+# The file is kept rather than deleted so `maint/3.x` keeps a working
+# tool-routing gate and so the history of why it stopped running is here.
+# Story 39.5 decides whether the 3.x code goes; that is gated on Story 36.7.
+# ===========================================================================
 
 # Story 22.10 — Multi-tool install verification (FR192, NFR52).
 #
@@ -12,36 +34,40 @@ name: Multi-Tool Smoke
 # regression broke the build).
 
 on:
+  # Story 39.12: manual only. The automatic triggers are kept below, commented,
+  # so `maint/3.x` can restore them by uncommenting.
+  workflow_dispatch:
+# RETIRED TRIGGERS (valid on maint/3.x, not on main):
   # Run on PRs that touch any file involved in the plugin install flow.
   # The path filter keeps noise down on docs-only or skill-content-only
   # PRs where multi-tool routing cannot have regressed.
-  pull_request:
-    paths:
-      - 'lib/bmad.js'
-      - 'lib/agents.js'
-      - 'lib/bmad-extension/**'
-      - 'lib/bmad-extension-plugin/**'
-      - 'scripts/build-plugin.js'
-      - 'bin/cli.js'
-      - 'lib/installer.js'
-      - '.github/workflows/multi-tool-smoke.yml'
-      - '.github/scripts/multi-tool-smoke-verify.sh'
+#   pull_request:
+#     paths:
+#       - 'lib/bmad.js'
+#       - 'lib/agents.js'
+#       - 'lib/bmad-extension/**'
+#       - 'lib/bmad-extension-plugin/**'
+#       - 'scripts/build-plugin.js'
+#       - 'bin/cli.js'
+#       - 'lib/installer.js'
+#       - '.github/workflows/multi-tool-smoke.yml'
+#       - '.github/scripts/multi-tool-smoke-verify.sh'
   # Always run on release tags — the pre-release gate.
-  push:
-    tags: ['v*']
+#   push:
+#     tags: ['v*']
   # Allow maintainers to trigger a manual run when debugging.
-  workflow_dispatch:
+#   workflow_dispatch:
 
 # Cancel in-flight runs on the same ref when a newer commit arrives. This
 # prevents matrix jobs from piling up when a PR receives rapid pushes.
-concurrency:
-  group: multi-tool-smoke-${{ github.ref }}
-  cancel-in-progress: true
+# concurrency:
+#   group: multi-tool-smoke-${{ github.ref }}
+#   cancel-in-progress: true
 
 # Harden default permissions to read-only. The workflow does not need to
 # write issues, deployments, or push packages.
-permissions:
-  contents: read
+# permissions:
+#   contents: read
 
 jobs:
   smoke:

@@ -96,13 +96,19 @@ test('--agent (missing name) exits 1 with error message', () => {
   });
   assert.strictEqual(result.status, 1, `Expected exit code 1, got ${result.status}`);
   const output = (result.stderr || '') + (result.stdout || '');
+  // Story 39.12: `install` is the 4.x command now, and 4.x has no `--agent`
+  // (it takes `--tools`). The property worth keeping is the one this test was
+  // always about: a bad flag fails loudly instead of being ignored. For a user
+  // with 3.x muscle memory that means `--agent` must be REJECTED BY NAME and
+  // the valid flags listed - silently ignoring it would start an install they
+  // did not ask for.
   assert.ok(
-    output.includes('--agent requires an agent name'),
-    `Expected "--agent requires an agent name" in output, got:\n${output}`
+    output.includes('--agent'),
+    `the error does not name the rejected flag, so a 3.x habit fails silently:\n${output}`
   );
   assert.ok(
-    output.includes('Hint'),
-    `Expected hint in output, got:\n${output}`
+    /--tools/.test(output),
+    `the error does not point at --tools, the 4.x replacement:\n${output}`
   );
 });
 
@@ -118,13 +124,16 @@ test('--yes --agent invalid-agent-name exits 1 with error', () => {
   });
   assert.strictEqual(result.status, 1, `Expected exit code 1, got ${result.status}. stdout: ${result.stdout}`);
   const output = (result.stderr || '') + (result.stdout || '');
+  // Story 39.12: same reasoning. 4.x rejects the FLAG before it ever looks at
+  // the value, so the agent name no longer appears - what must appear is the
+  // flag and the replacement.
   assert.ok(
-    output.includes("Unknown agent 'invalid-agent-xyz'"),
-    `Expected "Unknown agent 'invalid-agent-xyz'" in output, got:\n${output}`
+    output.includes('--agent'),
+    `the error does not name the rejected flag:\n${output}`
   );
   assert.ok(
-    output.includes('Hint'),
-    `Expected hint in output, got:\n${output}`
+    /--tools/.test(output),
+    `the error does not point at --tools, the 4.x replacement:\n${output}`
   );
 });
 
