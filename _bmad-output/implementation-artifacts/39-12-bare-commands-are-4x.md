@@ -102,12 +102,29 @@ estimated." It was measured over TEST FILES and never looked at the CI
 workflows, which drive `install` directly. Six CI jobs failed. Recording the
 miss, because the estimate was the error, not the change.
 
-**Tests**
+**Tests — 35 cases retired, 2 retargeted.** PO decision 2026-12-18: retire
+the 3.x coverage on main rather than keep a hidden entry point alive for it.
+
+| file | retired | why |
+|---|---|---|
+| `global-install-scope` | 14 | all downstream of the 3.x `--global` flag |
+| `project-layout-legacy-single-store` | 11 | real `install --yes` on a legacy project |
+| `project-layout-two-store-round-trip` | 4 | the B-1 committed-binding cases |
+| `project-layout-confluence-publish-hook` | 5 | the END TO END CLI runs |
+| `project-layout-two-store-wizard` | 1 | install-path divergent pair |
+| `repo-layout` | 1 | its purpose (the collectRepoLayout CI/CD path) cannot hold on main |
+
+Every retirement prints, is counted, and is pinned by `EXPECTED_RETIRED`
+alongside the file's existing `EXPECTED_TEST_COUNT`. Both guards are needed:
+the count alone is satisfied by a case that vanished for an unrelated reason.
+Three of those count guards fired during this change and were right to.
+
+**Retargeted, not retired**
 
 - `project-layout-two-store-round-trip`: 4 B-1 cases retired on main (they
   drove the 3.x installer through the CLI). `EXPECTED_RETIRED = 4` is asserted
   so the 52 -> 48 drop cannot be satisfied by an unrelated case vanishing.
-- `yes-flag`: 2 `--agent` cases RETARGETED - a 3.x habit must be rejected by
+- `yes-flag`: 2 `--agent` cases - a 3.x habit must be rejected by
   name and pointed at `--tools`, not silently ignored. 1 piped-stdin case
   retargeted to the property it was written for.
 
