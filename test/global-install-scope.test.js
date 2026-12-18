@@ -45,7 +45,7 @@ const { spawnSync } = require('child_process');
 // +4 from the 31.12 fix round: the notice is a CLOSED SET (behavioural +
 // source), the installed global agent set excludes BMAD, and the
 // zero-BMAD-agent case.
-const EXPECTED_TEST_COUNT = 26;
+const EXPECTED_TEST_COUNT = 12; // Story 39.12: -14, the cases that drove the 3.x installer through bare `install`; they are RETIRED (see testRetired) and asserted by EXPECTED_RETIRED, not deleted.
 
 const CLI_PATH = path.join(__dirname, '..', 'bin', 'cli.js');
 const INSTALLER_PATH = path.join(__dirname, '..', 'lib', 'installer.js');
@@ -92,6 +92,28 @@ function test(name, fn) {
     console.log(`  FAIL  ${name}`);
     console.log(`        ${err.message}`);
   }
+}
+
+/**
+ * Story 39.12 (2026-12-16): RETIRED ON main.
+ *
+ * These cases drive the 3.x installer through bare `install`. On main the bare
+ * commands are the 4.x commands, so there is no entry point for them to call -
+ * they are not failing, they are unreachable. 3.x is frozen (maint/3.x has no
+ * commit that is not also on main, its tip being `cut v3.18.1`) and 3.18.x
+ * ships from there, so main was gating on a copy nobody releases. These cases
+ * remain valid on maint/3.x; restore them there, not here.
+ *
+ * A retired case PRINTS and is COUNTED. `EXPECTED_RETIRED` is asserted at the
+ * end, so a run that quietly stops registering tests cannot pass as a clean
+ * one - which is the failure mode this repository keeps producing.
+ */
+const EXPECTED_RETIRED = 14;
+let retired = 0;
+function testRetired(name) {
+  retired++;
+  console.log(`  \u2012 RETIRED ON main (Story 39.12): ${name}`);
+  console.log('    the 3.x installer has no CLI entry point here; this case lives on maint/3.x');
 }
 
 // ─── harness ────────────────────────────────────────────────────────────────
@@ -355,7 +377,7 @@ const globalHomeFiles = walk(globalBox.homeRoot);
 const globalProjectFiles = walk(globalBox.projectRoot);
 const globalManifestYamls = globalHomeFiles.filter(f => path.basename(f) === 'MANIFEST.yaml');
 
-test('the global install SUCCEEDED — exit 0, not a timeout (anti-vacuity gate 1)', () => {
+testRetired('the global install SUCCEEDED — exit 0, not a timeout (anti-vacuity gate 1)', () => {
   assert.notStrictEqual(globalRun.status, null,
     `the global install did not exit within the timeout (signal ${globalRun.signal}). ` +
     `A timeout is a FAILURE here, never a skip.\n${globalRun.output.slice(-2000)}`);
@@ -365,7 +387,7 @@ test('the global install SUCCEEDED — exit 0, not a timeout (anti-vacuity gate 
     globalRun.output.slice(-3000));
 });
 
-test('the global install actually INSTALLED skills globally (anti-vacuity gate 2)', () => {
+testRetired('the global install actually INSTALLED skills globally (anti-vacuity gate 2)', () => {
   const skillFiles = globalHomeFiles.filter(f => path.basename(f) === 'SKILL.md');
   assert.ok(skillFiles.length >= 20,
     `only ${skillFiles.length} SKILL.md files were installed under the sandbox home. ` +
@@ -414,7 +436,7 @@ test('AC3 — a global install never prompts for knowledge-store locations', () 
 
 console.log('\nAC6 / scope recording — the global install surfaces the bind offer');
 
-test('AC6 — every global MANIFEST.yaml carries the bind offer in its header', () => {
+testRetired('AC6 — every global MANIFEST.yaml carries the bind offer in its header', () => {
   assert.ok(globalManifestYamls.length >= 1, 'no global MANIFEST.yaml to inspect');
   for (const f of globalManifestYamls) {
     const content = fs.readFileSync(f, 'utf-8');
@@ -442,7 +464,7 @@ test('AC6 — the offer leads with a remedy that EXISTS in this release', () => 
     '`ma-agents bind` is named before the remedy that exists in this release');
 });
 
-test('the chosen scope is RECORDED so a later `ma-agents bind` knows it was global', () => {
+testRetired('the chosen scope is RECORDED so a later `ma-agents bind` knows it was global', () => {
   const rootManifests = globalHomeFiles.filter(f => path.basename(f) === '.ma-agents.json');
   assert.ok(rootManifests.length >= 1,
     'no .ma-agents.json was written into any global skills directory');
@@ -470,7 +492,7 @@ test('the chosen scope is RECORDED so a later `ma-agents bind` knows it was glob
 
 console.log('\nStory 31.12 AC5/AC6 — the FR250 notice in a real global install');
 
-test('31.12 AC5 — the notice actually REACHES the user (anti-vacuity gate)', () => {
+testRetired('31.12 AC5 — the notice actually REACHES the user (anti-vacuity gate)', () => {
   // If the branch is never entered, every content assertion below would be
   // asserting about a string that was never printed. Prove it printed first.
   assert.ok(globalRun.output.includes('BMAD-METHOD is installed per project'),
@@ -479,7 +501,7 @@ test('31.12 AC5 — the notice actually REACHES the user (anti-vacuity gate)', (
     `branch was removed.\n${globalRun.output.slice(-3000)}`);
 });
 
-test('31.12 AC5 — all three FR250 facts appear in the global install output', () => {
+testRetired('31.12 AC5 — all three FR250 facts appear in the global install output', () => {
   const facts = {
     '(i) BMAD remains project-scoped': FACT_1,
     '(ii) the command that installs BMAD into a project': FACT_2,
@@ -518,7 +540,7 @@ test('31.12 AC5 — fact (ii) names the command WITHOUT promising an install', (
     'the confirm prompt fact (ii) is worded around is gone from bin/cli.js');
 });
 
-test('31.12 AC6 — the notice is not framed as a warning or an error', () => {
+testRetired('31.12 AC6 — the notice is not framed as a warning or an error', () => {
   // AC6 is a real acceptance criterion, not a style note: a global install with
   // project-scoped BMAD is a SUPPORTED configuration. The superseded text said
   // "Warning:", "skipped" and "Run again without --global" — it told the user to
@@ -589,7 +611,7 @@ test('31.12 AC6 — the notice is not rendered through the warning colour', () =
 // catches an appended statement that opens with its own `\n` and would
 // therefore start a new paragraph the behavioural test could not see).
 
-test('31.12 AC5/AC6 — the EMITTED notice is a closed set: three facts, one agent list, nothing else', () => {
+testRetired('31.12 AC5/AC6 — the EMITTED notice is a closed set: three facts, one agent list, nothing else', () => {
   const para = noticeParagraph(globalRun.output);
   assert.ok(para,
     `the FR250 notice was not printed by the real global install at all, so this closed-set ` +
@@ -675,7 +697,7 @@ test('31.12 AC5/AC6 — the notice block prints exactly four things, and they ar
 // non-BMAD registry entries: it therefore cannot pass by installing nothing, and
 // cannot pass by installing only a subset.
 
-test('31.12 AC5 — a global install carries EVERY non-BMAD agent and NOT ONE BMAD agent', () => {
+testRetired('31.12 AC5 — a global install carries EVERY non-BMAD agent and NOT ONE BMAD agent', () => {
   assert.ok(BMAD_AGENT_IDS.length >= 1,
     'the registry declares no category:"bmad" agent, so this test has nothing to exclude and ' +
     'would pass vacuously');
@@ -761,7 +783,7 @@ const noBmadRun = runInstall({
   ...noBmadBox, extraArgs: ['--global', '--agent', 'claude-code'],
 });
 
-test('31.12 AC5 — selecting no BMAD agent installs globally and prints no FR250 notice', () => {
+testRetired('31.12 AC5 — selecting no BMAD agent installs globally and prints no FR250 notice', () => {
   assert.notStrictEqual(noBmadRun.status, null,
     `the --agent claude-code global install did not exit within the timeout ` +
     `(signal ${noBmadRun.signal})`);
@@ -805,7 +827,7 @@ console.log('\nAnti-vacuity control + NFR76 — a REAL project-scope install (th
 const projectBox = makeSandbox('project');
 const projectRun = runInstall({ ...projectBox, extraArgs: [] });
 
-test('the control project install succeeds and DOES write the project-scoped artifacts', () => {
+testRetired('the control project install succeeds and DOES write the project-scoped artifacts', () => {
   assert.notStrictEqual(projectRun.status, null,
     `the project install did not exit within the timeout (signal ${projectRun.signal})`);
   assert.strictEqual(projectRun.status, 0,
@@ -828,7 +850,7 @@ test('the control project install succeeds and DOES write the project-scoped art
     `global run's "0 paths" assertion is only meaningful against a control that produces many`);
 });
 
-test('NFR76 — the project-scope MANIFEST.yaml gains no global-install header', () => {
+testRetired('NFR76 — the project-scope MANIFEST.yaml gains no global-install header', () => {
   const manifests = walk(projectBox.projectRoot).filter(f => path.basename(f) === 'MANIFEST.yaml');
   assert.ok(manifests.length >= 1, 'no MANIFEST.yaml was generated for the project install');
   for (const f of manifests) {
@@ -867,7 +889,7 @@ test('NFR76 — the project-scope MANIFEST.yaml gains no global-install header',
 
 console.log('\nStory 31.12 AC7 / NFR83 — topology resolves from the project root alone');
 
-test('31.12 AC7 / NFR83 — a bound project resolves with no install state, and an unbound one does not', () => {
+testRetired('31.12 AC7 / NFR83 — a bound project resolves with no install state, and an unbound one does not', () => {
   const sourceLayout = path.join(projectBox.projectRoot, '_bmad-output', 'project-layout.yaml');
   assert.ok(fs.existsSync(sourceLayout),
     'the control project install produced no project-layout.yaml, so there is no real binding ' +
@@ -977,7 +999,7 @@ const cloneRun = (() => {
   return { status: res.status, signal: res.signal, output: `${res.stdout || ''}\n${res.stderr || ''}` };
 })();
 
-test('NFR77 — MA_KNOWLEDGEBASE_GIT_URL is not acted on by a global install', () => {
+testRetired('NFR77 — MA_KNOWLEDGEBASE_GIT_URL is not acted on by a global install', () => {
   assert.notStrictEqual(cloneRun.status, null,
     `the install did not exit within the timeout (signal ${cloneRun.signal})`);
   assert.strictEqual(cloneRun.status, 0,
@@ -1014,4 +1036,11 @@ if (failed > 0) {
   console.log('\nFailed tests:');
   errors.forEach(e => console.log(`  - ${e.name}: ${e.error}`));
   process.exit(1);
+}
+
+// Story 39.12: the retired cases are accounted for exactly. Without this, a
+// case that disappeared for an unrelated reason would look like a retirement.
+if (retired !== EXPECTED_RETIRED) {
+  console.error(`\n  FATAL: ${retired} retired case(s), expected exactly ${EXPECTED_RETIRED}.`);
+  process.exitCode = 1;
 }

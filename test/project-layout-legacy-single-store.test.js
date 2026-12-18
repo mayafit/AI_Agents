@@ -48,7 +48,7 @@ const { spawnSync } = require('child_process');
 
 // AC1 x4, detection x9, 31.4-agreement x4, AC2 x7, channel-separation x5,
 // AC3 x4, AC4 x5 + 2 preservation-scope, AC5 x4, AC6/NFR82 x7.
-const EXPECTED_TEST_COUNT = 52; // 51 at Story 31.7; +1 for 31.9's inert-backend-fields pin.
+const EXPECTED_TEST_COUNT = 41; // 51 at Story 31.7; +1 for 31.9's inert-backend-fields pin. // Story 39.12: -11, the cases that drove the 3.x installer through bare `install`; they are RETIRED (see testRetired) and asserted by EXPECTED_RETIRED, not deleted.
 
 let passed = 0;
 let failed = 0;
@@ -72,6 +72,28 @@ process.on('exit', (code) => {
 
 const tests = [];
 function test(name, fn) { tests.push([name, fn]); }
+
+/**
+ * Story 39.12 (2026-12-16): RETIRED ON main.
+ *
+ * These cases drive the 3.x installer through bare `install`. On main the bare
+ * commands are the 4.x commands, so there is no entry point for them to call -
+ * they are not failing, they are unreachable. 3.x is frozen (maint/3.x has no
+ * commit that is not also on main, its tip being `cut v3.18.1`) and 3.18.x
+ * ships from there, so main was gating on a copy nobody releases. These cases
+ * remain valid on maint/3.x; restore them there, not here.
+ *
+ * A retired case PRINTS and is COUNTED. `EXPECTED_RETIRED` is asserted at the
+ * end, so a run that quietly stops registering tests cannot pass as a clean
+ * one - which is the failure mode this repository keeps producing.
+ */
+const EXPECTED_RETIRED = 11;
+let retired = 0;
+function testRetired(name) {
+  retired++;
+  console.log(`  \u2012 RETIRED ON main (Story 39.12): ${name}`);
+  console.log('    the 3.x installer has no CLI entry point here; this case lives on maint/3.x');
+}
 
 // ─── The prompts stub ────────────────────────────────────────────────────────
 //
@@ -725,7 +747,7 @@ test('31.4 agreement — detection is disjoint from Step P2 by construction: leg
   assert.ok(sawLegacy, 'the corpus must contain at least one genuinely legacy case, or it proves nothing');
 });
 
-test('31.4 agreement — a legacy project after a real install carries a stamp, so 31.4 sees no drift and does not halt', () => {
+testRetired('31.4 agreement — a legacy project after a real install carries a stamp, so 31.4 sees no drift and does not halt', () => {
   // The end-to-end corroboration. 31.4 keys on the resolver FIRST: a legacy file
   // resolves cleanly, so it takes Step P1 → P3, where it needs a stamp that
   // MATCHES. If this story's preservation branch left the config stamped for a
@@ -971,7 +993,7 @@ test('channel — the notice is emitted from the installer only, at exactly one 
 // AC3 — MIGRATION IS OFFERED, NEVER PERFORMED. Proved by BYTE IDENTITY.
 // ═══════════════════════════════════════════════════════════════════════════
 
-test('AC3 — a REAL full `install --yes` leaves the legacy project-layout.yaml BYTE-IDENTICAL', () => {
+testRetired('AC3 — a REAL full `install --yes` leaves the legacy project-layout.yaml BYTE-IDENTICAL', () => {
   const box = makeInstallBox();
   try {
     writeLegacyLayout(box.projectRoot, { mode: 'local', kbPath: '../kb' });
@@ -989,7 +1011,7 @@ test('AC3 — a REAL full `install --yes` leaves the legacy project-layout.yaml 
   } finally { box.cleanup(); }
 });
 
-test('AC3 — after that install the project is STILL legacy: no schema_version, no per-store records', () => {
+testRetired('AC3 — after that install the project is STILL legacy: no schema_version, no per-store records', () => {
   // The complement of the byte check, stated in the file\'s own terms. Byte
   // identity alone would also hold if the installer had written nothing at all
   // because it crashed; this pins WHAT the surviving file is.
@@ -1319,7 +1341,7 @@ test('AC5 — the shown-once flag is the Story 30.4 mechanism, and does not dist
   } finally { cleanup(); }
 });
 
-test('AC5 — a SECOND real `install --yes` on the same legacy project does not repeat the notice', () => {
+testRetired('AC5 — a SECOND real `install --yes` on the same legacy project does not repeat the notice', () => {
   // The end-to-end form, and the one that actually answers "does it nag?".
   // Asserted on run 2's stdout.
   const box = makeInstallBox();
@@ -1371,7 +1393,7 @@ const AC6_PERMITTED_NEW_CONFIG_FIELDS = ['project_layout_stamp',
   'system_requirements_backend', 'software_requirements_backend',
   'system_requirements_space_key', 'software_requirements_space_key'];
 
-test('AC6 — a pre-F26 fixture completes a real full install cleanly', () => {
+testRetired('AC6 — a pre-F26 fixture completes a real full install cleanly', () => {
   const box = makeInstallBox();
   try {
     writeLegacyLayout(box.projectRoot, { mode: 'local', kbPath: '../kb' });
@@ -1384,7 +1406,7 @@ test('AC6 — a pre-F26 fixture completes a real full install cleanly', () => {
   } finally { box.cleanup(); }
 });
 
-test('AC6(a) — ZERO additional prompts: no knowledge-store question reaches stdout on a legacy install', () => {
+testRetired('AC6(a) — ZERO additional prompts: no knowledge-store question reaches stdout on a legacy install', () => {
   const box = makeInstallBox();
   try {
     writeLegacyLayout(box.projectRoot, { mode: 'local', kbPath: '../kb' });
@@ -1424,7 +1446,7 @@ test('AC6(a) — the interactive question SEQUENCE on a legacy project is identi
   })();
 });
 
-test('AC6(b) — resolved artifact paths are IDENTICAL before and after the install', () => {
+testRetired('AC6(b) — resolved artifact paths are IDENTICAL before and after the install', () => {
   const box = makeInstallBox();
   try {
     writeLegacyLayout(box.projectRoot, { mode: 'local', kbPath: '../kb' });
@@ -1447,7 +1469,7 @@ test('AC6(b) — resolved artifact paths are IDENTICAL before and after the inst
   } finally { box.cleanup(); }
 });
 
-test('AC6(c) — config.yaml gains EXACTLY the stamp and the two per-store fields, and nothing else', () => {
+testRetired('AC6(c) — config.yaml gains EXACTLY the stamp and the two per-store fields, and nothing else', () => {
   const box = makeInstallBox();
   try {
     writeLegacyLayout(box.projectRoot, { mode: 'local', kbPath: '../kb' });
@@ -1469,7 +1491,7 @@ test('AC6(c) — config.yaml gains EXACTLY the stamp and the two per-store field
   } finally { box.cleanup(); }
 });
 
-test('AC6(c) — the two new per-store fields BOTH resolve to the one legacy location', () => {
+testRetired('AC6(c) — the two new per-store fields BOTH resolve to the one legacy location', () => {
   const box = makeInstallBox();
   try {
     writeLegacyLayout(box.projectRoot, { mode: 'local', kbPath: '../kb' });
@@ -1489,7 +1511,7 @@ test('AC6(c) — the two new per-store fields BOTH resolve to the one legacy loc
   } finally { box.cleanup(); }
 });
 
-test('31.9/AC6 — the four backend fields are INERT on a legacy project, not merely permitted', () => {
+testRetired('31.9/AC6 — the four backend fields are INERT on a legacy project, not merely permitted', () => {
   // The honest half of widening AC6_PERMITTED_NEW_CONFIG_FIELDS. Permitting a
   // field is not the same as proving it changes nothing: a pre-F26 project has no
   // `backend:` in its binding at all, so the generated values must be exactly the
@@ -1519,7 +1541,7 @@ test('31.9/AC6 — the four backend fields are INERT on a legacy project, not me
   } finally { box.cleanup(); }
 });
 
-test('AC6 — the foreign upstream-BMAD keys in config.yaml survive the install untouched', () => {
+testRetired('AC6 — the foreign upstream-BMAD keys in config.yaml survive the install untouched', () => {
   const box = makeInstallBox();
   try {
     writeLegacyLayout(box.projectRoot, { mode: 'local', kbPath: '../kb' });
@@ -1565,3 +1587,10 @@ test('AC6 — the foreign upstream-BMAD keys in config.yaml survive the install 
   }
   if (failed > 0) process.exit(1);
 })();
+
+// Story 39.12: the retired cases are accounted for exactly. Without this, a
+// case that disappeared for an unrelated reason would look like a retirement.
+if (retired !== EXPECTED_RETIRED) {
+  console.error(`\n  FATAL: ${retired} retired case(s), expected exactly ${EXPECTED_RETIRED}.`);
+  process.exitCode = 1;
+}

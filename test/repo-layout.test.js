@@ -211,28 +211,28 @@ async function runTests() {
   // ─── Integration: --yes mode with env vars via spawnSync ──────────────────
   console.log('\nIntegration — --yes mode processes repo layout without prompts');
 
-  test('--yes mode completes without hanging (repo layout integrated)', () => {
-    // This test verifies the wizard completes with --yes flag
-    // which exercises the collectRepoLayout CI/CD path
-    const result = spawnSync(process.execPath, [CLI_PATH, 'install', '--yes'], {
-      timeout: 600000,
-      encoding: 'utf-8',
-      input: '',
-      stdio: ['pipe', 'pipe', 'pipe'],
-      cwd: path.join(__dirname, '..')
-    });
-
-    if (result.status === null) {
-      console.log('    SKIP: process timed out');
-      return;
-    }
-
-    assert.strictEqual(
-      result.status,
-      0,
-      `Expected exit 0, got ${result.status}.\nstdout: ${(result.stdout || '').slice(0, 500)}\nstderr: ${(result.stderr || '').slice(0, 500)}`
-    );
-  });
+  // RETIRED ON main BY STORY 39.12 (2026-12-16).
+  //
+  // Its stated purpose was to exercise "the collectRepoLayout CI/CD path"
+  // through `install --yes`. On main `install` is the 4.x command and never
+  // calls collectRepoLayout, so the test could only ever have asserted that
+  // some OTHER code path exits 0 - it would have kept passing while testing
+  // nothing of what its name claims. Retargeting it at "does not hang" would
+  // have duplicated test/yes-flag.test.js and quietly dropped repo-layout
+  // coverage, so it is retired by name instead.
+  //
+  // collectRepoLayout itself is NOT uncovered: fifteen tests call it, and
+  // `config layout --yes` still round-trips a committed binding in
+  // test/project-layout-two-store-round-trip.test.js.
+  //
+  // It also ran a real install into the repository root (cwd was the project
+  // directory), which is one of the two tests that left this working tree
+  // dirty after `npm test`.
+  //
+  // On maint/3.x, where the 3.x installer still answers `install`, this case
+  // is valid - restore it there, not here.
+  console.log('  \u2012 RETIRED ON main: --yes mode completes without hanging (repo layout integrated)');
+  console.log('    the 3.x installer has no CLI entry point here (Story 39.12); this case lives on maint/3.x');
 
   // ─── Summary ──────────────────────────────────────────────────────────────
   console.log(`\n${passed} passed, ${failed} failed`);
