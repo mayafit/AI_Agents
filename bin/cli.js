@@ -6348,9 +6348,22 @@ async function main() {
     case '-v':
       console.log(`${NAME} v${VERSION}`);
       break;
-    // Story 39.12 AC1: no subcommand runs the 4.x install, not the 3.x menu.
+    // Story 39.12 AC1: NO SUBCOMMAND runs the 4.x install, not the 3.x menu.
+    //
+    // An UNRECOGNISED subcommand is a different case and must not be folded
+    // into it. The first cut of this arm sliced the unknown token off and
+    // installed anyway, so `ma-agents frobincate` silently started an install
+    // the user never asked for - the same class of defect as accepting a 3.x
+    // `--agent` flag and ignoring it. A typo gets an error and the command
+    // list; only a bare invocation installs.
     default:
-      process.exitCode = await handleV7(['install', ...args.slice(command ? 1 : 0)]);
+      if (command !== undefined) {
+        console.error(chalk.red(`Unknown command: ${command}`));
+        console.error(chalk.gray('  Commands: install, update, status, uninstall, bundle, bind, help, version'));
+        console.error(chalk.gray('  Run `npx ma-agents` with no command to install.'));
+        process.exit(1);
+      }
+      process.exitCode = await handleV7(['install', ...args]);
       break;
   }
 

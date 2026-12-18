@@ -195,5 +195,35 @@ for (const argv of [[], ['install'], ['status']]) {
   });
 }
 
+test('AC1 a mistyped command is refused, not folded into an install', () => {
+  // The first cut of the default arm sliced the unknown token off and
+  // installed anyway, so `ma-agents frobnicate` silently started an install
+  // the user never asked for. On a machine with a bundle that writes files.
+  // Same class as accepting a 3.x `--agent` and ignoring it: never act on a
+  // command you did not understand.
+  const out = runCli(['frobnicate']);
+  assert.match(out, /Unknown command: frobnicate/,
+    `a mistyped command was not refused by name:\n${out.slice(0, 400)}`);
+  // Match on what the INSTALLER prints, not on the word "bundle" - the
+  // refusal lists `bundle` as a command, so the first version of this check
+  // matched its own output and failed a correct refusal.
+  assert.ok(!/cannot read the bundle|bundle verified|Installed\.|python 3\.11:/.test(out),
+    `a mistyped command still reached the installer:\n${out.slice(0, 400)}`);
+});
+
+test('AC1 the refusal lists the real commands, and they all dispatch', () => {
+  const out = runCli(['frobnicate']);
+  const listed = (/Commands: ([^\n]+)/.exec(out) || [, ''])[1]
+    .split(',').map((c) => c.trim()).filter(Boolean);
+  assert.ok(listed.length >= 6, `the refusal lists no usable command set:\n${out}`);
+  // A list that names a command the dispatch does not handle would send the
+  // user straight back to this same error.
+  const block = dispatchBlock();
+  for (const c of listed) {
+    assert.ok(new RegExp(`case '${c}':`).test(block),
+      `the refusal offers '${c}', but the dispatch has no arm for it`);
+  }
+});
+
 console.log(`\nStory 39.12 bare commands: ${passed} passed, ${failed} failed\n`);
 process.exit(failed ? 1 : 0);
