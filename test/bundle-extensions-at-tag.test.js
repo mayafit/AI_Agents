@@ -187,7 +187,7 @@ if (!hasGit()) {
     // Story 39.11 moved it to `v4.0.0-beta.3`, which carries NO module change
     // at all - the shared version line (NFR86) moved because `4.0.0-beta.2`
     // was deprecated as uninstallable, and the tag follows the line.
-    assert.strictEqual(ref.extensions, 'v4.0.0-beta.3');
+    assert.strictEqual(ref.extensions, 'v4.0.0-beta.4');
     assert.deepStrictEqual(bundle.validateBmadRef(ref), []);
   });
 }

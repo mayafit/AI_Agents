@@ -1,6 +1,6 @@
 # Story 39.12 — a 4.x package installs 4.x
 
-**Status:** review
+**Status:** done
 **Epic:** 39 — the ma-agents v7 line
 **Created:** 2026-12-16
 **Requested by:** Alon Mayaffit (PO), from a failed install of `4.0.0-beta.3`

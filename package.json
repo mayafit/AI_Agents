@@ -1,6 +1,6 @@
 {
   "name": "ma-agents",
-  "version": "4.0.0-beta.3",
+  "version": "4.0.0-beta.4",
   "description": "NPX tool to install skills for AI coding agents (Claude Code, Gemini, Copilot, Kilocode, Cline, Cursor, Roo Code)",
   "main": "index.js",
   "bin": {
@@ -69,7 +69,7 @@
     "skillsCli": "1.10.1",
     "tea": "v4.10.3",
     "cis": "",
-    "extensions": "v4.0.0-beta.3"
+    "extensions": "v4.0.0-beta.4"
   },
   "devDependencies": {
     "@types/js-yaml": "^4.0.9",
