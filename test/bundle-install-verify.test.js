@@ -104,7 +104,16 @@ function installBundleFixture({ tamper }) {
 }
 
 function runInstall(cwd) {
-  return spawnSync(process.execPath, [CLI, 'install', 'code-review', 'dev'], {
+  // Story 39.12: `install` is the 4.x command now, so the 3.x positional form
+  // (`install code-review dev`) no longer reaches an installer that reads the
+  // bundle - the mutants below would have "passed" against a CLI that never
+  // looked at it. The 4.x flags are used instead, so the tamper and
+  // missing-file mutants are proved against the installer that actually ships.
+  return spawnSync(process.execPath, [
+    CLI, 'install', '--yes', '--scope', 'project',
+    '--tools', 'claude-code', '--modules', 'core-tools',
+    '--bundle', BUNDLE,
+  ], {
     cwd, encoding: 'utf8', shell: false, windowsHide: true,
     stdio: ['ignore', 'pipe', 'pipe'],
     env: { ...process.env, CI: '1', NO_COLOR: '1', MA_BUNDLE_DIR: BUNDLE },
@@ -164,7 +173,20 @@ test('MUTANT a tampered bundle file makes install exit non-zero and leaves the p
     const r = runInstall(project);
     assert.notStrictEqual(r.status, 0, `install exited 0 on a tampered bundle:\n${r.stdout}\n${r.stderr}`);
     const out = `${r.stdout}\n${r.stderr}`;
-    assert.ok(/bundle verification failed/.test(out), `no verification failure in the output:\n${out}`);
+    // Story 39.12: matched the 3.x string "bundle verification failed". The
+    // 4.x verifier says "does not match its manifest; nothing was written" and
+    // names the file with its expected and actual SHA-256 - strictly more than
+    // the old wording carried. Asserting the SUBSTANCE rather than either
+    // phrasing: a refusal was reported, and it promised nothing was written
+    // (the tree digest below proves that promise was kept).
+    assert.ok(
+      /does not match its manifest|bundle verification failed/.test(out),
+      `no verification failure in the output:\n${out}`
+    );
+    assert.ok(
+      /nothing was written/.test(out),
+      `the refusal does not tell the user the install wrote nothing:\n${out}`
+    );
     assert.ok(/package\.json/.test(out), `the failure does not name the offending file:\n${out}`);
     assert.strictEqual(treeDigest(project), before, 'the project changed despite a refused install');
   } finally { restore(); }

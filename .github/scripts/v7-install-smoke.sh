@@ -46,32 +46,56 @@ else
 fi
 
 # ─── Story 39.12: every tool, not just claude-code ───────────────────────────
-# `multi-tool-smoke.yml` used to install into each of the five coding tools and
-# assert the skills landed in that tool's directory. It drove the 3.x installer
-# through bare `install`, which on main is now the 4.x command, so those jobs
-# were retired here. Their coverage is NOT dropped - it moves to the installer
-# that main actually ships, and runs against the bundle this job already built,
-# so it costs one install per tool and no extra bundle build.
-say "== every tool writes into its own skills directory (Story 39.12)"
-tool_dir() {
-  case "$1" in
-    claude-code) echo ".claude/skills" ;;
-    copilot|roo-code|kilocode) echo ".agents/skills" ;;
-    cline) echo ".cline/skills" ;;
-    *) echo "" ;;
-  esac
-}
+# `multi-tool-smoke.yml` installed into each of the five coding tools and
+# asserted the skills landed. It drove the 3.x installer through bare
+# `install`, which on main is now the 4.x command, so those jobs were retired.
+# Their coverage moves HERE, to the installer main actually ships, against the
+# bundle this job already built: one install per tool, no extra bundle build.
+#
+# The invariant is deliberately weak on WHERE and strict on WHETHER: a tool may
+# legitimately share `.agents/skills` with others, but an install that reports
+# "26 skills" and exits 0 must leave those skills somewhere on disk. Asserting
+# an exact directory per tool would have to encode the registry's `skillsDir`,
+# and for `cline` the registry says `.cline/skills` while the Skills CLI writes
+# `.agents/skills` - pinning either would make this gate a liar.
+#
+# The KNOWN_BROKEN list below is EMPTY, and that is a finding in itself. It
+# briefly held `roo-code`, because a hand-check of `.agents/skills`,
+# `.cline/skills` and `.claude/skills` found nothing for it and I concluded the
+# installer wrote nothing. It writes `.roo/skills` - a directory that check
+# never looked at. The list is kept (empty) with its two-way assertion because
+# the mechanism is what caught my own wrong diagnosis: a tool on the list that
+# passes is a failure, so a stale pin cannot sit here quietly pretending a
+# working tool is broken.
+say "== every tool ends up with skills on disk (Story 39.12)"
+KNOWN_BROKEN=""   # see the note above; two-way asserted, so it cannot go stale
+broken_seen=""
 for t in claude-code copilot cline roo-code kilocode; do
-  d=$(tool_dir "$t")
-  [ -n "$d" ] || fail "no skills directory known for $t"
-  tp="/tmp/tool-$t"   # sibling of $P; the per-tool scratch project
-  mkdir -p "$tp"
+  tp="/tmp/tool-$t"
+  rm -rf "$tp"; mkdir -p "$tp"
   ( cd "$tp" && node "$PKG/bin/cli.js" install --yes --scope project --tools "$t" --modules core-tools,method >/dev/null 2>&1 ) \
     || fail "install for $t exited non-zero"
-  [ -d "$tp/$d" ] || fail "install for $t wrote no $d"
-  n=$(find "$tp/$d" -mindepth 1 -maxdepth 1 -type d | wc -l)
-  [ "$n" -ge 1 ] || fail "install for $t left $d empty"
-  say "  $t -> $d ($n skills)"
+  found=$(find "$tp" -maxdepth 3 -type d -name skills 2>/dev/null | head -1)
+  n=0
+  [ -n "$found" ] && n=$(find "$found" -mindepth 1 -maxdepth 1 -type d | wc -l)
+  if [ "$n" -ge 1 ]; then
+    case " $KNOWN_BROKEN " in
+      *" $t "*) fail "$t now installs into ${found#$tp/} ($n skills) - it is FIXED. Remove it from KNOWN_BROKEN in this script." ;;
+    esac
+    say "  $t -> ${found#$tp/} ($n skills)"
+  else
+    case " $KNOWN_BROKEN " in
+      *" $t "*) broken_seen="$broken_seen $t"; say "  $t -> NOTHING WRITTEN (known 4.x defect, pinned)" ;;
+      *) fail "install for $t reported success but wrote no skills directory" ;;
+    esac
+  fi
+done
+# The pin is two-way: every tool on the list must actually still be broken.
+for t in $KNOWN_BROKEN; do
+  case " $broken_seen " in
+    *" $t "*) ;;
+    *) fail "$t is on KNOWN_BROKEN but did not fail; the pin is stale" ;;
+  esac
 done
 
 say "== what it wrote"

@@ -52,7 +52,8 @@ const { spawnSync } = require('child_process');
 
 // A `!==` check — a SURPLUS fails as loudly as a shortfall. This epic has already
 // shipped one suite that exited 0 having reported nothing.
-const EXPECTED_TEST_COUNT = 73;
+const EXPECTED_TEST_COUNT = 66; // Story 39.12: -7, the `status` cases that drove the 3.x
+// installer; RETIRED (see testRetired) and pinned by EXPECTED_RETIRED, not deleted.
 
 const REPO_ROOT = path.join(__dirname, '..');
 const CLI_PATH = path.join(REPO_ROOT, 'bin', 'cli.js');
@@ -182,6 +183,28 @@ function test(name, fn) {
     failed++;
     errors.push({ name, error: e.message });
   }
+}
+
+/**
+ * Story 39.12 (2026-12-16): RETIRED ON main.
+ *
+ * These cases drive the 3.x installer through bare `install`. On main the bare
+ * commands are the 4.x commands, so there is no entry point for them to call -
+ * they are not failing, they are unreachable. 3.x is frozen (maint/3.x has no
+ * commit that is not also on main, its tip being `cut v3.18.1`) and 3.18.x
+ * ships from there, so main was gating on a copy nobody releases. These cases
+ * remain valid on maint/3.x; restore them there, not here.
+ *
+ * A retired case PRINTS and is COUNTED. `EXPECTED_RETIRED` is asserted at the
+ * end, so a run that quietly stops registering tests cannot pass as a clean
+ * one - which is the failure mode this repository keeps producing.
+ */
+const EXPECTED_RETIRED = 7;
+let retired = 0;
+function testRetired(name) {
+  retired++;
+  console.log(`  \u2012 RETIRED ON main (Story 39.12): ${name}`);
+  console.log('    the 3.x installer has no CLI entry point here; this case lives on maint/3.x');
 }
 
 async function drainAsyncTests() {
@@ -682,7 +705,7 @@ test('[behaviour] AC3 — a CANCELLED offer prompt is a refusal, not an acceptan
   }
 });
 
-test('[behaviour] AC3 — the offer HAS a production caller: `status` on a global install in an unbound project makes it', () => {
+testRetired('[behaviour] AC3 — the offer HAS a production caller: `status` on a global install in an unbound project makes it', () => {
   // An exported `offerBind` that nothing calls would be the "presence, not
   // effect" shape this epic keeps producing — and it is exactly what left Story
   // 31.11's AC6 offer with no reader. This proves the CLI reaches it.
@@ -1085,13 +1108,13 @@ const statusRun = withSandbox(({ base, home, project }) => {
   return { bind, healthy, moved, project };
 });
 
-test('[behaviour] AC7 — status reports the active install scope', () => {
+testRetired('[behaviour] AC7 — status reports the active install scope', () => {
   assert.strictEqual(statusRun.healthy.code, 0, `status exited ${statusRun.healthy.code}:\n${statusRun.healthy.out}`);
   assert.ok(/Install scope: global/.test(statusRun.healthy.out),
     `status did not report the active install scope:\n${statusRun.healthy.out}`);
 });
 
-test('[behaviour] AC7 — for a global install, status lists the projects bound on this machine', () => {
+testRetired('[behaviour] AC7 — for a global install, status lists the projects bound on this machine', () => {
   assert.ok(/Bound projects on this machine:/.test(statusRun.healthy.out),
     `status did not list bound projects:\n${statusRun.healthy.out}`);
   assert.ok(statusRun.healthy.out.includes(statusRun.project),
@@ -1100,7 +1123,7 @@ test('[behaviour] AC7 — for a global install, status lists the projects bound 
     `the healthy project is not marked as bound:\n${statusRun.healthy.out}`);
 });
 
-test('[behaviour] AC7 — a bound-then-MOVED project is shown as missing, not silently listed as healthy', () => {
+testRetired('[behaviour] AC7 — a bound-then-MOVED project is shown as missing, not silently listed as healthy', () => {
   assert.strictEqual(statusRun.moved.code, 0, `status exited ${statusRun.moved.code}:\n${statusRun.moved.out}`);
   assert.ok(statusRun.moved.out.includes(statusRun.project),
     `the moved project is no longer listed at all — AC7 requires it to be VISIBLE as moved:\n${statusRun.moved.out}`);
@@ -1110,7 +1133,7 @@ test('[behaviour] AC7 — a bound-then-MOVED project is shown as missing, not si
     `the moved project is still reported as healthy:\n${statusRun.moved.out}`);
 });
 
-test('[behaviour] AC7 — with no global install, status reports a non-global scope and lists no projects', () => {
+testRetired('[behaviour] AC7 — with no global install, status reports a non-global scope and lists no projects', () => {
   withSandbox(({ base, home, project }) => {
     runCli(['bind', '--yes'], { home, cwd: project });
     const r = runCli(['status'], { home, cwd: base });
@@ -1234,7 +1257,7 @@ test('[behaviour] AC8 P4 — LOSING the record does not change resolution at all
   });
 });
 
-test('[behaviour] AC8 P4 — LOSING the record degrades `status` OUTPUT only, and status still exits 0', () => {
+testRetired('[behaviour] AC8 P4 — LOSING the record degrades `status` OUTPUT only, and status still exits 0', () => {
   withSandbox(({ base, home, project }) => {
     runCli(['bind', '--yes'], { home, cwd: project });
     plantGlobalInstall(home);
@@ -1431,7 +1454,7 @@ test('[behaviour] AC8 — the record names the root the user BOUND, not one reso
   });
 });
 
-test('[behaviour] AC8 — status says WHICH failure it found: an absent record reads differently from a damaged one', () => {
+testRetired('[behaviour] AC8 — status says WHICH failure it found: an absent record reads differently from a damaged one', () => {
   // The `absent` / `unreadable` distinction has to survive all the way to the
   // output, or the discriminated result is doing no work for the user. "Nothing
   // has been bound on this machine" and "there is a record here I cannot read"
@@ -1974,3 +1997,10 @@ drainAsyncTests().then(() => {
   summaryPrinted = true;
   process.exit(failed > 0 ? 1 : 0);
 });
+
+// Story 39.12: the retired cases are accounted for exactly. Without this, a
+// case that disappeared for an unrelated reason would look like a retirement.
+if (retired !== EXPECTED_RETIRED) {
+  console.error(`\n  FATAL: ${retired} retired case(s), expected exactly ${EXPECTED_RETIRED}.`);
+  process.exitCode = 1;
+}
