@@ -74,6 +74,28 @@ process.on('exit', (code) => {
 const tests = [];
 function test(name, fn) { tests.push([name, fn]); }
 
+/**
+ * Story 39.12 (2026-12-16): RETIRED ON main.
+ *
+ * These cases drive the 3.x installer through bare `install`. On main the bare
+ * commands are the 4.x commands, so there is no entry point for them to call -
+ * they are not failing, they are unreachable. 3.x is frozen (maint/3.x has no
+ * commit that is not also on main, its tip being `cut v3.18.1`) and 3.18.x
+ * ships from there, so main was gating on a copy nobody releases. These cases
+ * remain valid on maint/3.x; restore them there, not here.
+ *
+ * A retired case PRINTS and is COUNTED. `EXPECTED_RETIRED` is asserted at the
+ * end, so a run that quietly stops registering tests cannot pass as a clean
+ * one - which is the failure mode this repository keeps producing.
+ */
+const EXPECTED_RETIRED = 1;
+let retired = 0;
+function testRetired(name) {
+  retired++;
+  console.log(`  \u2012 RETIRED ON main (Story 39.12): ${name}`);
+  console.log('    the 3.x installer has no CLI entry point here; this case lives on maint/3.x');
+}
+
 // ─── The prompts stub ────────────────────────────────────────────────────────
 //
 // Installed in the require cache BEFORE cli.js is loaded, so cli.js's own
@@ -1078,7 +1100,7 @@ function installYes(cwd) {
   return out;
 }
 
-test('INSTALL PATH — a divergent FILE-SYSTEM pair survives a real `install --yes`, and config.yaml follows both stores', async () => {
+testRetired('INSTALL PATH — a divergent FILE-SYSTEM pair survives a real `install --yes`, and config.yaml follows both stores', async () => {
   const { tmpDir, cleanup } = withTmpDir();
   try {
     const sysDir = path.join(tmpDir, 'sys-requirements');
@@ -1128,7 +1150,7 @@ test('INSTALL PATH — a divergent FILE-SYSTEM pair survives a real `install --y
 // The count is pinned in BOTH directions: a shortfall means tests that never ran
 // (and tests that never ran cannot fail), a surplus means the pin was not
 // updated deliberately.
-const EXPECTED_TEST_COUNT = 19;
+const EXPECTED_TEST_COUNT = 18; // Story 39.12: -1, the cases that drove the 3.x installer through bare `install`; they are RETIRED (see testRetired) and asserted by EXPECTED_RETIRED, not deleted.
 
 (async () => {
   for (const [name, fn] of tests) {
@@ -1163,3 +1185,10 @@ const EXPECTED_TEST_COUNT = 19;
   summaryPrinted = true;
   process.exitCode = 1;
 });
+
+// Story 39.12: the retired cases are accounted for exactly. Without this, a
+// case that disappeared for an unrelated reason would look like a retirement.
+if (retired !== EXPECTED_RETIRED) {
+  console.error(`\n  FATAL: ${retired} retired case(s), expected exactly ${EXPECTED_RETIRED}.`);
+  process.exitCode = 1;
+}

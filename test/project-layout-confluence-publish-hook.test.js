@@ -78,7 +78,8 @@ const tree = require(path.join(PROJECT_ROOT, 'lib', 'confluence-page-tree.js'));
 // marker, the two data-loss shapes 4.9's mid-line fixture does not reach) and
 // 5.15 (escape sequences in basic strings, both directions, with a
 // literal-string control).
-const EXPECTED_TEST_COUNT = 112;
+const EXPECTED_TEST_COUNT = 107; // Story 39.12: -5, the END TO END cases that drove the 3.x
+// installer through bare `install`; RETIRED (see testRetired), asserted by EXPECTED_RETIRED.
 
 let passed = 0;
 let failed = 0;
@@ -105,6 +106,28 @@ function test(name, fn) {
     failed++;
     errors.push({ name, error: err.message });
   }
+}
+
+/**
+ * Story 39.12 (2026-12-16): RETIRED ON main.
+ *
+ * These cases drive the 3.x installer through bare `install`. On main the bare
+ * commands are the 4.x commands, so there is no entry point for them to call -
+ * they are not failing, they are unreachable. 3.x is frozen (maint/3.x has no
+ * commit that is not also on main, its tip being `cut v3.18.1`) and 3.18.x
+ * ships from there, so main was gating on a copy nobody releases. These cases
+ * remain valid on maint/3.x; restore them there, not here.
+ *
+ * A retired case PRINTS and is COUNTED. `EXPECTED_RETIRED` is asserted at the
+ * end, so a run that quietly stops registering tests cannot pass as a clean
+ * one - which is the failure mode this repository keeps producing.
+ */
+const EXPECTED_RETIRED = 5;
+let retired = 0;
+function testRetired(name) {
+  retired++;
+  console.log(`  \u2012 RETIRED ON main (Story 39.12): ${name}`);
+  console.log('    the 3.x installer has no CLI entry point here; this case lives on maint/3.x');
 }
 
 const TMP_ROOTS = [];
@@ -3683,7 +3706,7 @@ test('10.8 AC12(c) the detection path is reachable from the SHIPPED `status` sur
     'and must print nothing at all on a healthy project');
 });
 
-test('10.9 AC12(c) [END TO END] a REAL `ma-agents status` run surfaces the collision', () => {
+testRetired('10.9 AC12(c) [END TO END] a REAL `ma-agents status` run surfaces the collision', () => {
   // 10.8 proves the call site exists in source and that the reporter works when
   // called. This proves the two MEET: the shipped command, spawned the way a
   // user runs it, in a project a `bmad-customize` run has just broken. "An
@@ -4307,7 +4330,7 @@ function resolveInInstalledProject(root, skill, key) {
   return { status: r.status, stderr: r.stderr || '', value };
 }
 
-test('14.1 AC1 [END TO END] a REAL `ma-agents install` writes the hook, and the project resolves it', () => {
+testRetired('14.1 AC1 [END TO END] a REAL `ma-agents install` writes the hook, and the project resolves it', () => {
   const home = tmpProject();
   const root = tmpProject();
   fs.mkdirSync(path.join(root, '_bmad-output'), { recursive: true });
@@ -4355,7 +4378,7 @@ test('14.1 AC1 [END TO END] a REAL `ma-agents install` writes the hook, and the 
     `and the install must SAY what it did:\n${run.out.slice(-1500)}`);
 });
 
-test('14.2 AC1 [END TO END] a REAL `ma-agents bind` regenerates the hook after it is deleted', () => {
+testRetired('14.2 AC1 [END TO END] a REAL `ma-agents bind` regenerates the hook after it is deleted', () => {
   assert.ok(INSTALLED, '14.1 must have produced a real installed project for this to run against');
   const { root, home } = INSTALLED;
   for (const skill of hook.AUTHORING_SKILLS) fs.rmSync(hook.customOverridePath(root, skill), { force: true });
@@ -4385,7 +4408,7 @@ test('14.2 AC1 [END TO END] a REAL `ma-agents bind` regenerates the hook after i
   }
 });
 
-test('14.3 AC1 [END TO END] a REAL `ma-agents config layout` regenerates it too', () => {
+testRetired('14.3 AC1 [END TO END] a REAL `ma-agents config layout` regenerates it too', () => {
   assert.ok(INSTALLED, '14.1 must have produced a real installed project');
   const { root, home } = INSTALLED;
   for (const skill of hook.AUTHORING_SKILLS) fs.rmSync(hook.customOverridePath(root, skill), { force: true });
@@ -4412,7 +4435,7 @@ test('14.3 AC1 [END TO END] a REAL `ma-agents config layout` regenerates it too'
   }
 });
 
-test('14.4 AC12(c)/R10 [END TO END] a REAL `ma-agents status` names BOTH silent-publish states', () => {
+testRetired('14.4 AC12(c)/R10 [END TO END] a REAL `ma-agents status` names BOTH silent-publish states', () => {
   assert.ok(INSTALLED, '14.1 must have produced a real installed project');
   const { root, home } = INSTALLED;
   const collided = hook.AUTHORING_SKILLS[0];
@@ -4460,3 +4483,10 @@ if (total !== EXPECTED_TEST_COUNT) {
   process.exit(1);
 }
 if (failed > 0) process.exit(1);
+
+// Story 39.12: the retired cases are accounted for exactly. Without this, a
+// case that disappeared for an unrelated reason would look like a retirement.
+if (retired !== EXPECTED_RETIRED) {
+  console.error(`\n  FATAL: ${retired} retired case(s), expected exactly ${EXPECTED_RETIRED}.`);
+  process.exitCode = 1;
+}

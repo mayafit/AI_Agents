@@ -33,7 +33,12 @@ const fs = require('fs');
 const os = require('os');
 const { spawnSync } = require('child_process');
 
-const EXPECTED_TEST_COUNT = 52; // 51 at Story 31.5; +1 for 31.6's contradiction absence-pin.
+const EXPECTED_RETIRED = 4; // Story 39.12's four B-1 cases; see testAsyncIf.
+const EXPECTED_TEST_COUNT = 48; // 51 at Story 31.5; +1 for 31.6's contradiction absence-pin;
+// -4 at Story 39.12, which made `install` the 4.x command: the four B-1 cases drove the 3.x
+// installer through the CLI, which no longer has an entry point on main. They are RETIRED, not
+// deleted - see testAsyncIf - and still run on maint/3.x. `retired` is asserted below so the
+// count cannot be satisfied by a case that vanished for some other reason.
 
 let passed = 0;
 let failed = 0;
@@ -82,6 +87,18 @@ function test(name, fn) {
 
 const asyncTests = [];
 function testAsync(name, fn) { asyncTests.push([name, fn]); }
+/**
+ * Story 39.12: register a case only when its entry point exists on this
+ * branch. A retired case prints a RETIRED line and is counted, so a branch
+ * that silently stops running four tests cannot look like a clean run.
+ */
+let retired = 0;
+function testAsyncIf(condition, name, fn) {
+  if (condition) return testAsync(name, fn);
+  retired++;
+  console.log(`  \u2012 RETIRED ON main: ${name} \u2014 the 3.x installer has no CLI entry point here (Story 39.12); this case lives on maint/3.x`);
+  return undefined;
+}
 async function drainAsyncTests() {
   for (const [name, fn] of asyncTests) {
     try {
@@ -1028,6 +1045,19 @@ const LAYOUT_ENV_KEYS = [
 // used rather than a shell `timeout`, which would report SIGTERM/143 and read as
 // a crash. A skip-on-timeout would make this assert nothing on exactly the runs
 // where the install misbehaves.
+// Story 39.12: on `main`, `install` IS the 4.x install - the 3.x installer is
+// no longer reachable from any CLI entry point, so this helper has no command
+// to call. The B-1 cases below are therefore RETIRED ON THIS BRANCH, not
+// quietly passing: they are 3.x-line coverage and live on `maint/3.x`, which
+// still ships the 3.x installer as 3.18.x.
+//
+// The guarantee they protected - an install does not clobber a committed
+// binding - still has to hold for the 4.x install on a 3.x project. It is
+// asserted on main by `test/bare-commands-are-4x.test.js`, which proves
+// `config.yaml` and `project-layout.yaml` are absent from the 4.x strip set.
+// Retiring these without that replacement would have dropped the guarantee.
+const THREE_X_INSTALLER_ON_MAIN = false;
+
 function installYes(cwd) {
   const env = { ...process.env };
   for (const k of LAYOUT_ENV_KEYS) delete env[k];
@@ -1041,7 +1071,7 @@ function installYes(cwd) {
   return out;
 }
 
-testAsync('(a) `install --yes` preserves a DIVERGENT confluence pair byte-identically', async () => {
+testAsyncIf(THREE_X_INSTALLER_ON_MAIN, '(a) `install --yes` preserves a DIVERGENT confluence pair byte-identically', async () => {
   const { tmpDir, cleanup } = withTmpDir();
   try {
     const before = seedDivergent(
@@ -1065,7 +1095,7 @@ testAsync('(a) `install --yes` preserves a DIVERGENT confluence pair byte-identi
   }
 });
 
-testAsync('(b) `install --yes` preserves a NON-divergent confluence pair byte-identically', async () => {
+testAsyncIf(THREE_X_INSTALLER_ON_MAIN, '(b) `install --yes` preserves a NON-divergent confluence pair byte-identically', async () => {
   const { tmpDir, cleanup } = withTmpDir();
   try {
     // The silent case: the stores AGREE, so the divergence notice never fires and
@@ -1089,7 +1119,7 @@ testAsync('(b) `install --yes` preserves a NON-divergent confluence pair byte-id
   }
 });
 
-testAsync('(c) `install --yes` keeps a LEGACY single-store project on its config.yaml path', async () => {
+testAsyncIf(THREE_X_INSTALLER_ON_MAIN, '(c) `install --yes` keeps a LEGACY single-store project on its config.yaml path', async () => {
   const { tmpDir, cleanup } = withTmpDir();
   try {
     // FR265: a project with only the FR117 single `knowledgebase_path` and NO
@@ -1125,7 +1155,7 @@ testAsync('(c) `install --yes` keeps a LEGACY single-store project on its config
   }
 });
 
-testAsync('(d) `install --yes` on a VIRGIN project still writes exactly the single-repo default', async () => {
+testAsyncIf(THREE_X_INSTALLER_ON_MAIN, '(d) `install --yes` on a VIRGIN project still writes exactly the single-repo default', async () => {
   const { tmpDir, cleanup } = withTmpDir();
   try {
     // The other direction of the same change: reading unconditionally must not
@@ -1517,6 +1547,14 @@ function printSummary() {
   if (total !== EXPECTED_TEST_COUNT) {
     console.error(`\n  FATAL: ran ${total} tests, expected exactly ${EXPECTED_TEST_COUNT}. ` +
       `If you added or removed a test, update EXPECTED_TEST_COUNT.`);
+    process.exitCode = 1;
+  }
+  // Story 39.12: the drop from 52 to 48 is accounted for by four RETIRED cases
+  // and nothing else. Without this, a case that disappeared for an unrelated
+  // reason would satisfy the count above and look deliberate.
+  if (retired !== EXPECTED_RETIRED) {
+    console.error(`\n  FATAL: ${retired} retired case(s), expected exactly ${EXPECTED_RETIRED}. ` +
+      `The test count only adds up if the missing cases are the ones Story 39.12 retired.`);
     process.exitCode = 1;
   }
   if (failed > 0) process.exitCode = 1;

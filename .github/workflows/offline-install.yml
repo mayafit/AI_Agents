@@ -31,7 +31,16 @@ permissions:
 
 jobs:
   offline-install:
-    name: Air-gapped install (claude-code)
+    name: Air-gapped install (claude-code, 3.x - retired on main)
+    # Story 39.12 (2026-12-16): this job installs through bare
+    # `install --force`, i.e. the 3.x installer, which main no longer
+    # dispatches - it fails with `unknown flag --force`. 3.x is frozen and
+    # ships from maint/3.x, so main was gating on a copy nobody releases.
+    #
+    # The AIR-GAP dimension is NOT lost: the sibling job below,
+    # "Air-gapped v7 runtime", runs the 4.x install with no network and is
+    # the gate that matters for the shipping line. Only the 3.x half is off.
+    if: false  # flip to true only on maint/3.x
     runs-on: ubuntu-latest
     # Story 22.9 AC4 asked for < 5 min of wall clock and capped at 8. Story
     # 31.14 adds two more full installs inside the same container — the F26
