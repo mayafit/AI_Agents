@@ -4911,8 +4911,13 @@ async function handleV7(args) {
   try {
     switch (sub) {
       case 'install': {
-        const { answers, yes } = parseInstallFlags(rest);
-        const final = yes ? answers : await v7Wizard(answers, packageRoot, log);
+        const { answers, supplied, yes } = parseInstallFlags(rest);
+        // `supplied`, NOT `answers`, for the wizard (Story 39.17): the wizard
+        // skips every question its preset already answers, and `answers` has
+        // been through normalizeAnswers, so it answers all of them. See the
+        // note in lib/v7-install/flags.js. `--yes` takes `answers`, which is
+        // the whole point of `--yes`.
+        const final = yes ? answers : await v7Wizard(supplied, packageRoot, log);
         const result = sequence.runInstall({
           answers: final, packageRoot, version: VERSION, yes, log, warn,
         });

@@ -278,6 +278,114 @@ test('-y is --yes and nothing else is abbreviated', () => {
     assert.deepStrictEqual(ra, rb, 'and identical install records but for the timestamp and the paths');
   });
 
+  // ─── Story 39.17: the wizard must ASK, not inherit the defaults ──────
+  //
+  // The AC1 test above calls runWizard with NO preset, so scope and modules
+  // are asked there and the comparison passes. `bin/cli.js:4915` does not do
+  // that — it passes `parseInstallFlags(rest).answers`, which has been through
+  // normalizeAnswers and therefore always carries scope='project' and the five
+  // DEFAULT_MODULES. The wizard then skips both questions. These tests drive
+  // the wizard the way the CLI drives it, which is the only way to see it.
+
+  await atest('39.17 the wizard asks for the scope and the modules when no flag gave them', async () => {
+    const { modules } = discoverModules(BUNDLE);
+    const { supplied: preset } = flags.parseInstallFlags([]); // exactly what bin/cli.js hands it
+    const asked = [];
+    await wizard.runWizard({
+      preset,
+      modules,
+      manifest: JSON.parse(fs.readFileSync(path.join(BUNDLE, 'manifest.json'), 'utf8')),
+      ask: async (q) => {
+        asked.push(q.name);
+        if (q.name === 'scope') return 'global';
+        if (q.name === 'tools') return ['claude-code'];
+        if (q.name === 'modules') return ['ma-ops'];
+        if (q.name === 'source') return '';
+        if (q.name === 'inject') return true;
+        return '';
+      },
+    });
+    assert.ok(asked.includes('scope'),
+      `the wizard must ask for the install scope; it asked ${JSON.stringify(asked)}`);
+    assert.ok(asked.includes('modules'),
+      `the wizard must ask which modules to install; it asked ${JSON.stringify(asked)}`);
+  });
+
+  await atest('39.17 a flag the user DID pass is honoured and not asked again', async () => {
+    const { modules } = discoverModules(BUNDLE);
+    const { supplied: preset } = flags.parseInstallFlags(['--scope', 'global', '--modules', 'ma-ops']);
+    const asked = [];
+    const { answers } = await wizard.runWizard({
+      preset,
+      modules,
+      manifest: JSON.parse(fs.readFileSync(path.join(BUNDLE, 'manifest.json'), 'utf8')),
+      ask: async (q) => {
+        asked.push(q.name);
+        if (q.name === 'tools') return ['claude-code'];
+        if (q.name === 'source') return '';
+        if (q.name === 'inject') return true;
+        return '';
+      },
+    });
+    assert.ok(!asked.includes('scope'), 'a scope given by flag must not be asked again');
+    assert.ok(!asked.includes('modules'), 'modules given by flag must not be asked again');
+    assert.strictEqual(answers.scope, 'global', 'and the flag value must survive');
+    assert.deepStrictEqual(answers.modules, ['core-tools', 'method', 'ma-ops']);
+  });
+
+  await atest('39.17 the wizard answers win over the defaults the parser filled in', async () => {
+    // The sharp edge: with no flags the preset carries scope='project' and the
+    // five DEFAULT_MODULES. If the wizard reads the preset rather than the
+    // answer, a user who picks 'global' and one module still gets 'project'
+    // and five. Equality against the DEFAULTS is the failure, so assert
+    // against the chosen values.
+    const { modules } = discoverModules(BUNDLE);
+    const { supplied: preset } = flags.parseInstallFlags([]);
+    const { answers } = await wizard.runWizard({
+      preset,
+      modules,
+      manifest: JSON.parse(fs.readFileSync(path.join(BUNDLE, 'manifest.json'), 'utf8')),
+      ask: async (q) => {
+        if (q.name === 'scope') return 'global';
+        if (q.name === 'tools') return ['claude-code'];
+        if (q.name === 'modules') return ['ma-ops'];
+        if (q.name === 'source') return '';
+        if (q.name === 'inject') return true;
+        return '';
+      },
+    });
+    assert.strictEqual(answers.scope, 'global', 'the chosen scope, not the default');
+    assert.deepStrictEqual(answers.modules, ['core-tools', 'method', 'ma-ops'],
+      'the chosen modules, not DEFAULT_MODULES');
+  });
+
+  test('39.17 `supplied` carries only what argv said; `answers` carries the defaults', () => {
+    const bare = flags.parseInstallFlags([]);
+    assert.ok(!('scope' in bare.supplied), '`supplied` must not invent a scope');
+    assert.ok(!('modules' in bare.supplied), '`supplied` must not invent a module set');
+    assert.ok(!('tools' in bare.supplied), '`supplied` must not invent a tool set');
+    assert.strictEqual(bare.answers.scope, 'project', '`answers` still defaults, for --yes and runInstall');
+    assert.ok(bare.answers.modules.length > 0, '`answers` still defaults the module set');
+
+    const given = flags.parseInstallFlags(['--scope', 'global', '--modules', 'ma-ops']);
+    assert.strictEqual(given.supplied.scope, 'global', 'a supplied scope is carried');
+    assert.deepStrictEqual(given.supplied.modules, ['ma-ops'],
+      'a supplied module set is carried RAW - without ALWAYS folded in, so the wizard can tell it was given');
+  });
+
+  test('39.17 the CLI hands the wizard `supplied`, never `answers`', () => {
+    // A fence, in the style of test/atlassian-removed-answers.test.js. The two
+    // tests above drive runWizard directly, so they cannot see a regression in
+    // the one line of bin/cli.js that chooses which object to pass - and that
+    // single line is the whole of the beta.4 defect.
+    const cli = fs.readFileSync(path.join(__dirname, '..', 'bin', 'cli.js'), 'utf8');
+    const call = /await v7Wizard\(\s*([A-Za-z_$][\w$]*)/.exec(cli);
+    assert.ok(call, 'could not find the v7Wizard call in bin/cli.js');
+    assert.strictEqual(call[1], 'supplied',
+      `bin/cli.js passes "${call[1]}" to v7Wizard; it must pass "supplied", or the wizard `
+      + 'treats every defaulted field as already answered and asks nothing');
+  });
+
   await atest('a tool with no Skills CLI target is reported and skipped, not fatal', async () => {
     const root = tmpDir('skip');
     const r = install(root, {

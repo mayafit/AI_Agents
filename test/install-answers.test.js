@@ -75,8 +75,14 @@ test('a duplicated module or tool is collapsed, not installed twice', () => {
 });
 
 test('the default selection is the one the PRD states', () => {
+  // `ma-knowledge` left this set on 2026-12-19 (Story 39.17 AC4, PO decision):
+  // a module nobody asked for was being installed and then configured. It
+  // stays SELECTABLE, and the wizard's modules question — unreachable until
+  // Story 39.17 — is now how a user takes it.
   assert.deepStrictEqual([...a.DEFAULT_MODULES].sort(),
-    ['core-tools', 'ma-knowledge', 'ma-ops', 'ma-standards', 'method'].sort());
+    ['core-tools', 'ma-ops', 'ma-standards', 'method'].sort());
+  assert.ok(a.SELECTABLE.includes('ma-knowledge'),
+    'removing it from the defaults must not remove it from the choices');
 });
 
 // ─── AC2: the --yes refusal ──────────────────────────────────────────────────
