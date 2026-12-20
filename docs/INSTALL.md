@@ -91,7 +91,7 @@ answer object, and the install sequence reads nothing else.
 npx ma-agents@beta install --yes \
   --scope project \
   --tools claude-code \
-  --modules core-tools,method,ma-ops,ma-standards,ma-knowledge
+  --modules core-tools,method,ma-ops,ma-standards
 ```
 
 Other flags: `--answers <file.toml>` (answers from a file), `--source <path>`
@@ -115,7 +115,7 @@ npx ma-agents@beta install --modules <codes>
 | `method` | BMAD method skills. **Always installed**, not selectable. | always |
 | `ma-ops` | SRE, cyber, DevOps and SQA agents and their operational skills. | ✅ default |
 | `ma-standards` | Language and practice standards (C++, C#, Python, JS/TS, logging, OpenTelemetry, MIL-STD-498 …). | ✅ default |
-| `ma-knowledge` | The Knowledge Atlas generator. | ✅ default |
+| `ma-knowledge` | The Knowledge Atlas generator. **Not** in the default selection since Story 39.17 — select it in the wizard, or name it in `--modules`. | — |
 | `ma-atlassian` | Jira and Confluence integration. **Not** in the default selection — it asks for project-specific values. See §4. | — |
 | `toolsmith` | BMAD toolsmith. | — |
 | `founder` | BMAD founder. | — |
@@ -136,7 +136,7 @@ in question 3, or naming them in `--modules`, is the whole of it.
 the default selection. Install it by naming it:
 
 ```bash
-npx ma-agents@beta install --modules core-tools,method,ma-ops,ma-standards,ma-knowledge,ma-atlassian
+npx ma-agents@beta install --modules core-tools,method,ma-ops,ma-standards,ma-atlassian
 ```
 
 It asks five questions:
