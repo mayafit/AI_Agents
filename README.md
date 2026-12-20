@@ -368,10 +368,10 @@ ma-agents 4.x targets BMAD v7 at BMAD-METHOD `v7.2.1`, commit
 Until Story 39.5 qualifies the 4.x line on it, the 3.x line described in this
 README is the supported on-prem release; 4.x packages are pre-releases
 (`4.0.0-beta.N`) on npm dist-tag `beta`, never on `latest`, so `npx ma-agents`
-with no tag still gets 3.x. 4.x needs **Node.js ≥ 22.20.0 and Python 3.11** —
-that exact minor version. uv and the wheelhouse are bundled; the interpreter is
+with no tag still gets 3.x. 4.x needs **Node.js ≥ 22.20.0 and Python 3.11, 3.12 or 3.13** —
+any one of those minors. uv and the wheelhouse are bundled; the interpreter is
 not, because an npm package cannot carry the symbolic links a CPython
-installation contains, and the bundled wheels are `cp311`
+installation contains, and the bundled wheels are compiled per minor
 ([docs/on-prem-runtime.md](docs/on-prem-runtime.md)).
 
 **→ [docs/INSTALL.md](docs/INSTALL.md)** — installing the 4.x beta and the four
@@ -440,7 +440,7 @@ is not part of the npm package.
 
 ## On-Prem / Air-Gapped Deployment
 
-**4.x line (BMAD v7):** every v7 skill activates with `uv run --no-cache`, so an air-gapped machine needs the offline runtime the 4.x bundle ships: uv, a Python 3.11 interpreter and a wheelhouse of the skill scripts' dependencies, plus Node.js ≥ 22.20. [docs/on-prem-runtime.md](docs/on-prem-runtime.md) lists the prerequisites, the runtime folder, the `uv.toml` keys and environment variables that point uv at it, the commands that check an installation, a troubleshooting table, and how to regenerate the wheelhouse. It applies to the 4.x line only; the rest of this section describes the 3.x line.
+**4.x line (BMAD v7):** every v7 skill activates with `uv run --no-cache`, so an air-gapped machine needs the offline runtime the 4.x bundle ships: uv and a wheelhouse of the skill scripts' dependencies, built for each supported Python minor (3.11, 3.12 and 3.13; the interpreter itself is the machine's own), plus Node.js ≥ 22.20. [docs/on-prem-runtime.md](docs/on-prem-runtime.md) lists the prerequisites, the runtime folder, the `uv.toml` keys and environment variables that point uv at it, the commands that check an installation, a troubleshooting table, and how to regenerate the wheelhouse. It applies to the 4.x line only; the rest of this section describes the 3.x line.
 
 When running AI coding agents against a locally-hosted LLM (e.g., Nemotron Super 49B on vLLM), `ma-agents install` asks a one-time profile question at setup:
 

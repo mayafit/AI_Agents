@@ -378,7 +378,10 @@ jobs:
           # UV_PYTHON pins the MINOR version. Without it uv may activate a
           # newer Python than the cp311 wheels fit, which is how a correct
           # install can still fail at the first skill.
-          grep -q 'UV_PYTHON=3.11' AGENTS.md
+          grep -qF "UV_PYTHON='>=3.11,<3.14'" AGENTS.md
+          # Quoted: unquoted the specifier is a shell redirection and the
+          # variable ends up empty. -F because it is full of regex glyphs.
+          ! grep -qE 'UV_PYTHON=3\.11([^0-9]|$)' AGENTS.md
           # A key assignment, not the substring: uv.toml carries a comment saying
           # why `python-install-dir` is absent, and matching that comment failed
           # a correct file.

@@ -165,9 +165,14 @@ test('the shipped pins cover both platforms with uv, and no interpreter', () => 
       assert.ok(pin.version, `${p} ${key}: no version`);
     }
   }
-  // The interpreter is gone from the bundle but NOT from the requirements: the
-  // wheelhouse is cp311, so the version the customer must provide is pinned here.
-  assert.strictEqual(rt.REQUIRED_PYTHON, '3.11');
+  // The interpreter is gone from the bundle but NOT from the requirements.
+  // Story 39.14 REMOVED REQUIRED_PYTHON rather than widening it: the supported
+  // set is a property of the wheels that were actually built, so it is read
+  // from the wheelhouse manifest. A constant here would be a second source
+  // that drifts from the wheels the moment the build changes - which is how
+  // `4.0.0-beta.4` shipped refusing every machine without a 3.11.
+  assert.strictEqual(rt.REQUIRED_PYTHON, undefined,
+    'a hardcoded supported version is back; it must come from readPythonSupport');
 });
 
 test('the pinned hashes are distinct (no copy-paste between platforms)', () => {
@@ -176,23 +181,37 @@ test('the pinned hashes are distinct (no copy-paste between platforms)', () => {
 });
 
 test('findPython reports what uv said rather than deciding for itself', () => {
-  const found = rt.findPython({ run: () => ({ status: 0, stdout: '/usr/bin/python3.11\n' }), uv: 'uv' });
-  assert.deepStrictEqual(found, { found: true, selected: '/usr/bin/python3.11' });
+  const req = '>=3.11,<3.14';
+  const found = rt.findPython({ run: () => ({ status: 0, stdout: '/usr/bin/python3.12\n' }), uv: 'uv', required: req });
+  assert.deepStrictEqual(found, { found: true, selected: '/usr/bin/python3.12' });
 
-  const missing = rt.findPython({ run: () => ({ status: 1, stderr: 'No interpreter found for Python 3.11' }), uv: 'uv' });
+  const missing = rt.findPython({ run: () => ({ status: 1, stderr: 'No interpreter found for >=3.11,<3.14' }), uv: 'uv', required: req });
   assert.strictEqual(missing.found, false);
   assert.match(missing.reason, /No interpreter found/, "uv's own words must reach the refusal");
 
   // FR304: one uv runner. A findPython that spawned uv itself would be a
   // second one, and the install fixtures - which inject a runner - could not
   // see it at all.
-  assert.throws(() => rt.findPython({ uv: 'uv' }), /needs a runner for uv/);
+  assert.throws(() => rt.findPython({ uv: 'uv', required: req }), /needs a runner for uv/);
+
+  // Story 39.14: `required` has NO default. A default would be the hardcoded
+  // version returning through the side door, and it would be wrong silently -
+  // the caller would get a confident preflight against the wrong set.
+  assert.throws(() => rt.findPython({ run: () => ({ status: 0, stdout: '/x' }), uv: 'uv' }),
+    /needs the required Python/);
 });
 
 test('findPython asks uv for the REQUIRED version, not whatever it fancies', () => {
   let argv = null;
-  rt.findPython({ run: (a) => { argv = a; return { status: 0, stdout: '/x' }; }, uv: 'uv' });
-  assert.deepStrictEqual(argv, ['python', 'find', '3.11']);
+  rt.findPython({ run: (a) => { argv = a; return { status: 0, stdout: '/x' }; }, uv: 'uv', required: '>=3.11,<3.14' });
+  // POSITIONAL, and the whole range. `uv python find` with no argument ignores
+  // UV_PYTHON entirely and returns the newest interpreter it can see, so the
+  // specifier has to be the argument or the preflight checks nothing.
+  assert.deepStrictEqual(argv, ['python', 'find', '>=3.11,<3.14']);
+
+  // And it asks for what it is GIVEN, rather than a set it knows itself.
+  rt.findPython({ run: (a) => { argv = a; return { status: 0, stdout: '/x' }; }, uv: 'uv', required: '>=3.12,<3.15' });
+  assert.deepStrictEqual(argv, ['python', 'find', '>=3.12,<3.15']);
 });
 
 test('hostPlatform names this machine only when it is a target', () => {
@@ -207,7 +226,7 @@ test('findPython reports, rather than claims, when it cannot ask', () => {
   // interpreter. There is none to run; the equivalent honesty requirement is
   // that a uv it cannot reach produces a reason, not a false negative dressed
   // as a verdict.
-  const r = rt.findPython({ run: () => { throw new Error('uv is not here'); }, uv: 'uv' });
+  const r = rt.findPython({ run: () => { throw new Error('uv is not here'); }, uv: 'uv', required: '>=3.11,<3.14' });
   assert.strictEqual(r.found, false, 'claimed to have found an interpreter it never asked about');
   assert.ok(r.reason && r.reason.length > 5, 'no reason given');
   assert.match(r.reason, /uv is not here/, 'the underlying cause is swallowed');

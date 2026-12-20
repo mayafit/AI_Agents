@@ -23,6 +23,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const sequence = require('../lib/v7-install/sequence');
+const { writeManifest: writeWheelhouseManifest } = require('./helpers/wheelhouse-manifest');
 
 let passed = 0;
 let failed = 0;
@@ -69,6 +70,7 @@ function makeBundle(maOpsVersion) {
   const rt = path.join(b, 'runtime', PLATFORM);
   writeFile(path.join(rt, 'bin', process.platform === 'win32' ? 'uv.exe' : 'uv'), 'fake uv\n');
   writeFile(path.join(rt, 'wheelhouse', PLATFORM, 'README'), 'wheels\n');
+  writeWheelhouseManifest(rt);
 
   const files = [];
   const walk = (dir) => {
@@ -124,14 +126,21 @@ function fakeUv({ statusOut = null } = {}) {
 
 /**
  * Story 39.11: the Python preflight goes through the QUERY runner (uv is asked
- * `python find 3.11`), which is a different injection point from the script
+ * `python find <spec>`), which is a different injection point from the script
  * runner. Without this, these fixtures reach the real uv and the install
- * refuses on any machine without a 3.11 - as CI did.
+ * refuses on any machine without a supported interpreter - as CI did.
+ *
+ * Story 39.14: the argument is a SPECIFIER, not a single version. The exact
+ * string is asserted because that is the whole of the fix - `uv python find
+ * 3.11` refuses a machine whose only interpreter is 3.12, which is what
+ * `4.0.0-beta.4` shipped, while `uv python find '>=3.11,<3.14'` selects it.
+ * It comes from the fake bundle's wheelhouse manifest, so this also proves the
+ * manifest is what feeds the preflight.
  */
 function fakeUvQuery(argv) {
-  assert.deepStrictEqual(argv, ['python', 'find', '3.11'],
-    'the preflight must ask uv verbatim, with no `run --no-cache` head');
-  return { status: 0, stdout: '/usr/bin/python3.11', stderr: '' };
+  assert.deepStrictEqual(argv, ['python', 'find', '>=3.11,<3.14'],
+    'the preflight must ask uv verbatim for the supported RANGE, with no `run --no-cache` head');
+  return { status: 0, stdout: '/usr/bin/python3.12', stderr: '' };
 }
 
 function install(root, bundleDir, modules = ['ma-ops']) {
@@ -246,6 +255,33 @@ test('AC10 status prints the version, every bmadRef, the scope and the modules',
   for (const needle of ['ma-agents 4.0.0-beta.1', 'v4.0.0-beta.1', 'c0ffee', '1.7.6', 'project', 'ma-ops', 'core-tools']) {
     assert.ok(text.includes(needle), `status must print ${needle}:\n${text}`);
   }
+});
+
+test('39.14 status survives a beta.4 runtime (schema-1 manifest) and says what to do', () => {
+  // The upgrade path, and the one a real customer hits first: they installed
+  // `4.0.0-beta.4`, whose runtime carries a schema-1 wheelhouse manifest, and
+  // then run `v7 status` to find out why skills are failing. readPythonSupport
+  // throws on schema 1 - correctly, for an install - so status must catch it.
+  // Before this guard, status crashed part way through its own output.
+  const root = tmpDir('st-schema1');
+  install(root, makeBundle('4.0.0-beta.1'));
+  const installed = path.join(root, '.ma-agents', 'runtime', 'wheelhouse', 'wheelhouse-manifest.json');
+  fs.writeFileSync(installed, '{"schema":1,"python_version":"3.11"}\n');
+
+  const out = [];
+  let r;
+  assert.doesNotThrow(() => {
+    r = sequence.runStatus({
+      version: '4.0.0-beta.1', projectRoot: root, home: root,
+      run: fakeUv(), runQuery: fakeUvQuery, print: (m) => out.push(m),
+    });
+  }, 'status threw on a runtime left by an older release');
+  const text = out.join('\n');
+  assert.ok(r.installed, 'status must still report the install it can plainly see');
+  assert.match(text, /re-run `v7 install`/,
+    `status must say how to fix it, not merely that it failed:\n${text}`);
+  // The rest of the report still gets printed - the point of not throwing.
+  assert.ok(text.includes('ma-ops'), `the module list was lost:\n${text}`);
 });
 
 test('AC10 offline, could-not-check is a FACT and status still succeeds', () => {

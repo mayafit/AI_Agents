@@ -1,7 +1,12 @@
 {
-  "schema": 1,
+  "schema": 2,
   "generator": "scripts/build-wheelhouse.py",
-  "python_version": "3.11",
+  "python_versions": [
+    "3.11",
+    "3.12",
+    "3.13"
+  ],
+  "python_requirement": ">=3.11,<3.14",
   "snapshot": {
     "commit": "0000000000000000000000000000000000000000"
   },
@@ -75,26 +80,6 @@
         "manylinux_2_17_x86_64"
       ],
       "uv_python_platform": "x86_64-manylinux_2_17",
-      "commands": {
-        "resolve": [
-          "uv",
-          "pip",
-          "compile",
-          "<requirements.in>"
-        ],
-        "download": [
-          "python",
-          "-m",
-          "pip",
-          "download",
-          "<pin>"
-        ]
-      },
-      "pins": [
-        "jinja2==3.1.6",
-        "markupsafe==3.0.4",
-        "pyyaml==6.0.3"
-      ],
       "wheels": [
         {
           "file": "jinja2-3.1.6-py3-none-any.whl",
@@ -115,6 +100,24 @@
           "sha256": "1f3402ba1d5647d6b446fc68d4bab8efa3fb14322fac7c4ad8345e22cf4255d8"
         },
         {
+          "file": "markupsafe-3.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+          "name": "markupsafe",
+          "version": "3.0.4",
+          "python_tag": "cp312",
+          "abi_tag": "cp312",
+          "platform_tag": "manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64",
+          "sha256": "a20ff55d87e87a38128cd23b59eb54c5f91720e20a30634a8850e245fef9448f"
+        },
+        {
+          "file": "markupsafe-3.0.4-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+          "name": "markupsafe",
+          "version": "3.0.4",
+          "python_tag": "cp313",
+          "abi_tag": "cp313",
+          "platform_tag": "manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64",
+          "sha256": "5f4a15e3371823fe8c1e90e877d5a560471f52744c3ef0af8ebcf5dee893e034"
+        },
+        {
           "file": "pyyaml-6.0.3-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
           "name": "pyyaml",
           "version": "6.0.3",
@@ -122,34 +125,103 @@
           "abi_tag": "cp311",
           "platform_tag": "manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64",
           "sha256": "aee06f34bbcef5799ee53dcbcdcb2df8ebd86f8dbefe488218aca6447d7a5b08"
+        },
+        {
+          "file": "pyyaml-6.0.3-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+          "name": "pyyaml",
+          "version": "6.0.3",
+          "python_tag": "cp312",
+          "abi_tag": "cp312",
+          "platform_tag": "manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64",
+          "sha256": "8d4af75bf9222ad90d3e6e6a36d7d7893e80fd6de928ef325cce77cab0c30794"
+        },
+        {
+          "file": "pyyaml-6.0.3-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+          "name": "pyyaml",
+          "version": "6.0.3",
+          "python_tag": "cp313",
+          "abi_tag": "cp313",
+          "platform_tag": "manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64",
+          "sha256": "de05230c490d7fdf77c79e8feb11dc0c1077e20bb23841550ea1db093ba03903"
         }
-      ]
+      ],
+      "minors": {
+        "3.11": {
+          "abi": "cp311",
+          "commands": {
+            "resolve": [
+              "uv",
+              "pip",
+              "compile",
+              "<requirements.in>"
+            ],
+            "download": [
+              "python",
+              "-m",
+              "pip",
+              "download",
+              "<pin>"
+            ]
+          },
+          "pins": [
+            "jinja2==3.1.6",
+            "markupsafe==3.0.4",
+            "pyyaml==6.0.3"
+          ]
+        },
+        "3.12": {
+          "abi": "cp312",
+          "commands": {
+            "resolve": [
+              "uv",
+              "pip",
+              "compile",
+              "<requirements.in>"
+            ],
+            "download": [
+              "python",
+              "-m",
+              "pip",
+              "download",
+              "<pin>"
+            ]
+          },
+          "pins": [
+            "jinja2==3.1.6",
+            "markupsafe==3.0.4",
+            "pyyaml==6.0.3"
+          ]
+        },
+        "3.13": {
+          "abi": "cp313",
+          "commands": {
+            "resolve": [
+              "uv",
+              "pip",
+              "compile",
+              "<requirements.in>"
+            ],
+            "download": [
+              "python",
+              "-m",
+              "pip",
+              "download",
+              "<pin>"
+            ]
+          },
+          "pins": [
+            "jinja2==3.1.6",
+            "markupsafe==3.0.4",
+            "pyyaml==6.0.3"
+          ]
+        }
+      }
     },
     "win-x64": {
       "pip_platforms": [
         "win_amd64"
       ],
       "uv_python_platform": "x86_64-pc-windows-msvc",
-      "commands": {
-        "resolve": [
-          "uv",
-          "pip",
-          "compile",
-          "<requirements.in>"
-        ],
-        "download": [
-          "python",
-          "-m",
-          "pip",
-          "download",
-          "<pin>"
-        ]
-      },
-      "pins": [
-        "jinja2==3.1.6",
-        "markupsafe==3.0.4",
-        "pyyaml==6.0.3"
-      ],
       "wheels": [
         {
           "file": "jinja2-3.1.6-py3-none-any.whl",
@@ -170,6 +242,24 @@
           "sha256": "c7df2ecbbf9131189482681310a75c4e845ea466ee14ecc89b45ab6f13b9384b"
         },
         {
+          "file": "markupsafe-3.0.4-cp312-cp312-win_amd64.whl",
+          "name": "markupsafe",
+          "version": "3.0.4",
+          "python_tag": "cp312",
+          "abi_tag": "cp312",
+          "platform_tag": "win_amd64",
+          "sha256": "c985280666ebfbeb682f2fd0876e4490c6cda5d9911322565cdf0ad7322c3f14"
+        },
+        {
+          "file": "markupsafe-3.0.4-cp313-cp313-win_amd64.whl",
+          "name": "markupsafe",
+          "version": "3.0.4",
+          "python_tag": "cp313",
+          "abi_tag": "cp313",
+          "platform_tag": "win_amd64",
+          "sha256": "3647a36f7de6e1a2d787b36755876cf2e4b3604dd20a8953102daeceb85d842d"
+        },
+        {
           "file": "pyyaml-6.0.3-cp311-cp311-win_amd64.whl",
           "name": "pyyaml",
           "version": "6.0.3",
@@ -177,8 +267,97 @@
           "abi_tag": "cp311",
           "platform_tag": "win_amd64",
           "sha256": "625674caeef575710ca183a9d69c9ceb93f86182f3b415417a44c7015af420fe"
+        },
+        {
+          "file": "pyyaml-6.0.3-cp312-cp312-win_amd64.whl",
+          "name": "pyyaml",
+          "version": "6.0.3",
+          "python_tag": "cp312",
+          "abi_tag": "cp312",
+          "platform_tag": "win_amd64",
+          "sha256": "7cf300326ece45be809e3efa2dc9501147afd8f991032d5c5aea347ca387a908"
+        },
+        {
+          "file": "pyyaml-6.0.3-cp313-cp313-win_amd64.whl",
+          "name": "pyyaml",
+          "version": "6.0.3",
+          "python_tag": "cp313",
+          "abi_tag": "cp313",
+          "platform_tag": "win_amd64",
+          "sha256": "66ef0ab0bff231776ed13b3e7e13d08fcd76aef339422670954f6fb79bb9abb7"
         }
-      ]
+      ],
+      "minors": {
+        "3.11": {
+          "abi": "cp311",
+          "commands": {
+            "resolve": [
+              "uv",
+              "pip",
+              "compile",
+              "<requirements.in>"
+            ],
+            "download": [
+              "python",
+              "-m",
+              "pip",
+              "download",
+              "<pin>"
+            ]
+          },
+          "pins": [
+            "jinja2==3.1.6",
+            "markupsafe==3.0.4",
+            "pyyaml==6.0.3"
+          ]
+        },
+        "3.12": {
+          "abi": "cp312",
+          "commands": {
+            "resolve": [
+              "uv",
+              "pip",
+              "compile",
+              "<requirements.in>"
+            ],
+            "download": [
+              "python",
+              "-m",
+              "pip",
+              "download",
+              "<pin>"
+            ]
+          },
+          "pins": [
+            "jinja2==3.1.6",
+            "markupsafe==3.0.4",
+            "pyyaml==6.0.3"
+          ]
+        },
+        "3.13": {
+          "abi": "cp313",
+          "commands": {
+            "resolve": [
+              "uv",
+              "pip",
+              "compile",
+              "<requirements.in>"
+            ],
+            "download": [
+              "python",
+              "-m",
+              "pip",
+              "download",
+              "<pin>"
+            ]
+          },
+          "pins": [
+            "jinja2==3.1.6",
+            "markupsafe==3.0.4",
+            "pyyaml==6.0.3"
+          ]
+        }
+      }
     }
   }
 }

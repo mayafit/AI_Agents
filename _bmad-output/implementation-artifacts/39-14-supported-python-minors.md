@@ -1,6 +1,6 @@
 # Story 39.14 — the wheelhouse covers the Python minors customers actually have
 
-**Status:** draft
+**Status:** done
 **Epic:** 39 — the ma-agents v7 line
 **Created:** 2026-12-19
 **Raised by:** Alon Mayaffit (PO), running `npx ma-agents@4.0.0-beta.4` on a
@@ -143,3 +143,79 @@ it. If any one of the five has no 3.13 wheel at the pinned version, build
 3.11 and 3.12 and record here which package blocked 3.13 — a partial AC1 with
 the reason written down is a better outcome than a build that silently falls
 back to source.
+
+---
+
+## Implementation record
+
+**Branch:** `feat/39-14-supported-python-minors` · **Completed:** 2026-12-20
+
+### What was built
+
+`scripts/build-wheelhouse.py` now has `PYTHON_MINORS = ("3.11", "3.12", "3.13")`
+and resolves and downloads once per minor into one flat per-platform folder.
+The manifest went to **schema 2**, carrying `python_versions` and
+`python_requirement` (`>=3.11,<3.14`) plus a per-minor `minors` table.
+
+`REQUIRED_PYTHON` was **deleted**, not widened. `lib/bundle-runtime.js` gained
+`readPythonSupport` / `derivePythonRequirement` / `pythonVersionList`, and every
+consumer now reads the supported set from the manifest. `findPython`,
+`installerEnv`, `uvTomlText` and `blockBody` all **throw** when the value is
+absent rather than defaulting — a default would be the hardcoded version
+returning through the side door, silently wrong.
+
+### Verification
+
+**AC5, the one that matters.** On this machine, whose only interpreter is
+Python 3.12.10 — the exact case reported — a real `uv run` against a
+multi-minor wheelhouse, fully offline (`UV_OFFLINE=1`,
+`python-preference=only-system`, `python-downloads=never`):
+
+```
+Installed 8 packages in 35ms
+python 3.12.10 | pyyaml 6.0.5 | Tag: cp312-cp312-win_amd64
+```
+
+The control, the **shipped `beta.4` wheelhouse** on the same machine:
+
+```
+Because pyyaml==6.0.5 has no wheels with a matching Python ABI tag (e.g., `cp312`)
+hint: we only found wheels for `pyyaml` (v6.0.5) with the following Python ABI tag: `cp311`
+```
+
+A first attempt at that control passed misleadingly: `uv run --with pyyaml`
+was satisfied by a pyyaml 6.0.3 already in the system site-packages. Pinning
+the version forced resolution from the wheelhouse and produced the real
+result. Recorded because the same trap would make any future re-check of this
+story look green against a broken wheelhouse.
+
+**AC1 risk cleared.** A read-only PyPI check confirmed all five compiled
+packages publish cp311, cp312 **and** cp313 wheels for win_amd64 and manylinux
+at the pinned versions, so nothing blocked 3.13 and the partial fallback the
+story allowed for was not needed.
+
+**AC7 mutant.** Removing only `markupsafe`'s cp313 wheel is caught per minor
+and named (`win-x64 3.13: pin markupsafe has 0 wheels usable by cp313`). The
+old union check would have passed it, since the cp311 and cp312 wheels remain —
+so the coverage check was tightened, not merely adapted.
+
+**AC6.** The `v7-install-smoke` matrix now sets Python per job — Linux on 3.11,
+Windows on **3.13** — with a step that fails if the runner is not on the minor
+the matrix asked for, since a silent fallback would let a single-minor
+wheelhouse pass the multi-minor job.
+
+**Full chain vs a control on untouched `main` in the same environment:** 11
+failures against 10, and the single difference
+(`project-layout-artifact-routing`) fails identically on both when run
+standalone — leftover `lib/.bmad-extension-plugin.build-*` directories from the
+build-plugin suite. **Zero regressions.** The other 10 are the known Windows
+environment failures (no built bundle, no `uv` on PATH, no `esbuild`).
+
+### Found on the way
+
+`sequence.js` had a **second** `uv.toml` writer, on the unchanged-reinstall
+path, that was not passed the version list and wrote the literal string
+`undefined` into the file. Valid TOML, a working config, and caught only
+because AC11's idempotence test compares whole trees — the first run wrote the
+real list and this one overwrote it. `uvTomlText` now refuses to be called
+without the list rather than relying on that luck.

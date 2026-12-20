@@ -45,7 +45,7 @@ const { spawnSync } = require('child_process');
 const repoRoot = path.resolve(__dirname, '..');
 const BUNDLE = path.join(repoRoot, 'bundle');
 const { NPM_STRIPPED_NAMES } = require('../lib/bundle');
-const { REQUIRED_PYTHON, hostPlatform } = require('../lib/bundle-runtime');
+const { readPythonSupport, pythonVersionList, hostPlatform } = require('../lib/bundle-runtime');
 
 let passed = 0;
 let failed = 0;
@@ -138,15 +138,30 @@ if (!haveBundle) {
 
 // ─── AC6: the npm round trip, ending in a real `v7 install` ──────────────────
 
-function pythonAvailable() {
-  for (const exe of ['python3.11', 'python3', 'python']) {
+/**
+ * An interpreter this bundle's wheelhouse actually supports, or ''.
+ *
+ * Story 39.14: the accepted set comes from the BUNDLE under test, not from a
+ * constant. The previous version compared against `REQUIRED_PYTHON`, and when
+ * that export was removed the comparison silently became `=== undefined` -
+ * never true, so the test skipped itself for ever while still reporting
+ * success. Locally the missing-bundle skip hid it; in CI, where
+ * MA_REQUIRE_AC6 turns a skip into a failure, it would have broken the job.
+ */
+function pythonAvailable(supported) {
+  for (const exe of ['python3.13', 'python3.12', 'python3.11', 'python3', 'python']) {
     const r = spawnSync(exe, ['-c', 'import sys; print(".".join(map(str, sys.version_info[:2])))'], {
       encoding: 'utf8', shell: false, windowsHide: true,
     });
-    if (!r.error && r.status === 0 && (r.stdout || '').trim() === REQUIRED_PYTHON) return exe;
+    if (!r.error && r.status === 0 && supported.includes((r.stdout || '').trim())) return exe;
   }
   return '';
 }
+
+// Read from the bundle under test. Absent before `bundle build --runtime`, in
+// which case the branch below skips for the missing-runtime reason first.
+let SUPPORTED = null;
+try { SUPPORTED = readPythonSupport(hostRuntime); } catch { SUPPORTED = null; }
 
 const NAME = 'AC6 npm pack -> extract -> `v7 install` from the extracted package';
 
@@ -173,8 +188,11 @@ if (!haveBundle) {
   skipOrFail(NAME, 'no bundle/manifest.json');
 } else if (!haveRuntime) {
   skipOrFail(NAME, `the bundle carries no runtime for this platform (${hostRuntime}); build with --runtime`);
-} else if (!pythonAvailable()) {
-  skipOrFail(NAME, `no Python ${REQUIRED_PYTHON} on this machine (the installer now requires one)`);
+} else if (!SUPPORTED) {
+  skipOrFail(NAME, `${hostRuntime} has no readable wheelhouse manifest; rebuild with --runtime`);
+} else if (!pythonAvailable(SUPPORTED.versions)) {
+  skipOrFail(NAME, `no Python ${pythonVersionList(SUPPORTED.versions)} on this machine `
+    + '(the installer requires one the wheelhouse was built for)');
 } else {
   test(NAME, () => {
     const work = tmpDir('pack');
@@ -251,9 +269,13 @@ if (!haveBundle) {
     // execute an interpreter on a script named `find`. CI caught it; this
     // assertion is what should have. A check that silently stops checking is
     // this project's recurring defect, and here it was in the check itself.
-    assert.match(
-      output, new RegExp(`python ${REQUIRED_PYTHON.replace('.', '\\.')}: uv selected `),
-      `the install never reported locating Python ${REQUIRED_PYTHON}; the preflight was skipped, not satisfied:\n${output.slice(-1200)}`
+    // A plain substring, not a regex: the set is now rendered as
+    // "3.11, 3.12 or 3.13" and building a pattern out of it would escape
+    // badly and, worse, could quietly match nothing.
+    const wanted = pythonVersionList(SUPPORTED.versions);
+    assert.ok(
+      output.includes(`python ${wanted}: uv selected `),
+      `the install never reported locating Python ${wanted}; the preflight was skipped, not satisfied:\n${output.slice(-1200)}`
     );
   });
 }

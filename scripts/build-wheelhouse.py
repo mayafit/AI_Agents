@@ -45,7 +45,55 @@ import tempfile
 import tomllib
 from pathlib import Path
 
-PYTHON_VERSION = "3.11"
+#: The CPython minors the wheelhouse is built for, oldest first (Story 39.14).
+#:
+#: THE source of the supported set. The installer does not hold its own copy:
+#: it reads `python_versions` out of the wheelhouse manifest this script
+#: writes, so adding a minor here reaches the preflight and `UV_PYTHON` with no
+#: second edit. A list in the build and a list in the installer is the drift
+#: hazard that `discoverModules` was written to avoid, and it fails the same
+#: way — the build gains a minor, the installer keeps refusing it.
+#:
+#: Was a single "3.11" through `4.0.0-beta.4`, which refused a machine whose
+#: only interpreter was 3.12 and told the user to install an older Python. The
+#: pin was real, not lazy: five of the ten wheels (charset_normalizer,
+#: markupsafe, pyyaml, regex, tiktoken) are ABI-locked, so a cp311 wheel does
+#: not load on 3.12 and air-gapped there is no index to fall back to. The fix
+#: is to carry the wheels, not to loosen the check.
+#:
+#: Only the compiled wheels multiply; the five `py3-none-any` ones are shared.
+PYTHON_MINORS = ("3.11", "3.12", "3.13")
+
+#: The exclusive upper bound implied by PYTHON_MINORS, for a `>=,<` specifier.
+#: Derived, never written down twice.
+def python_requirement() -> str:
+    """The version specifier the installer gives uv, e.g. `>=3.11,<3.14`.
+
+    Refuses a PYTHON_MINORS with a hole in it. A single range cannot say "3.11
+    and 3.13 but not 3.12", so it would admit a minor this build produced no
+    wheels for: the install would pass its preflight and then fail at the first
+    activation, which is the exact defect Story 39.14 removed. Fail the BUILD
+    instead - the one place where someone can still fix it.
+    """
+    order = sorted(PYTHON_MINORS, key=lambda v: tuple(int(p) for p in v.split(".")))
+    keys = [tuple(int(p) for p in v.split(".")) for v in order]
+    for prev, cur in zip(keys, keys[1:]):
+        if cur != (prev[0], prev[1] + 1):
+            raise BuildError(
+                f"PYTHON_MINORS has a gap: {', '.join(order)}. One version range cannot "
+                f"exclude a middle minor, so the installer would accept an interpreter "
+                f"this wheelhouse has no wheels for.",
+                2,
+            )
+    major, minor = keys[-1]
+    return f">={order[0]},<{major}.{minor + 1}"
+
+
+def abi_tag(minor: str) -> str:
+    """`3.12` -> `cp312`, the ABI tag pip is told to accept for that minor."""
+    return "cp" + minor.replace(".", "")
+
+
 MANIFEST_NAME = "wheelhouse-manifest.json"
 
 # Target platforms: the wheel tags pip may accept, and the platform uv resolves for.
@@ -153,18 +201,32 @@ def enumerate_scripts(sources: list[tuple[str, Path]]) -> tuple[list[dict], list
 
 
 def check_requires_python(scripts: list[dict]) -> None:
-    """Every declared `requires-python` must admit the bundled interpreter (3.11)."""
+    """Every declared `requires-python` must admit EVERY supported minor.
+
+    Every one, not merely one of them (Story 39.14): a script that admits 3.11
+    and excludes 3.13 would build a wheelhouse the installer then offers to a
+    3.13 machine, and the refusal would come at the first activation. Checking
+    the whole set here is what keeps the manifest's promise honest.
+    """
     try:
         from pip._vendor.packaging.specifiers import SpecifierSet  # noqa: PLC0415 — only for the build
     except ImportError:
         return
-    bad = [
-        f"{s['source']}:{s['path']} requires-python {s['requires_python']!r}"
-        for s in scripts
-        if s["requires_python"] and not SpecifierSet(s["requires_python"]).contains(f"{PYTHON_VERSION}.0")
-    ]
+    bad = []
+    for s in scripts:
+        if not s["requires_python"]:
+            continue
+        spec = SpecifierSet(s["requires_python"])
+        refused = [m for m in PYTHON_MINORS if not spec.contains(f"{m}.0")]
+        if refused:
+            bad.append(
+                f"{s['source']}:{s['path']} requires-python {s['requires_python']!r} "
+                f"excludes {', '.join(refused)}"
+            )
     if bad:
-        raise BuildError(f"scripts that Python {PYTHON_VERSION} cannot run: " + "; ".join(bad), 2)
+        raise BuildError(
+            f"scripts that one of Python {', '.join(PYTHON_MINORS)} cannot run: " + "; ".join(bad), 2
+        )
 
 
 def snapshot_commit(snapshot: Path, override: str | None) -> str | None:
@@ -199,13 +261,19 @@ def last_lines(text: str, count: int = 6) -> str:
     return " | ".join(lines[-count:])
 
 
-def resolve(uv: str, requirements: list[str], platform: str, workdir: Path) -> tuple[list[str], list[str]]:
-    """Pinned `name==version` lines for the platform, and the resolve argv (paths as placeholders)."""
+def resolve(uv: str, requirements: list[str], platform: str, minor: str, workdir: Path) -> tuple[list[str], list[str]]:
+    """Pinned `name==version` lines for one platform and minor, and the resolve argv.
+
+    Resolved per minor rather than once: a package can pin a different version
+    per interpreter (a wheel dropped for a newer minor, a floor raised for an
+    older one), and a single resolve reused across minors would silently
+    download a wheel that does not exist for one of them.
+    """
     spec = PLATFORMS[platform]
-    req_in = workdir / f"requirements-{platform}.in"
+    req_in = workdir / f"requirements-{platform}-{minor}.in"
     req_in.write_text("".join(f"{r}\n" for r in requirements), encoding="utf-8")
     tail = [
-        "--python-version", PYTHON_VERSION,
+        "--python-version", minor,
         "--python-platform", spec["uv_python_platform"],
         "--only-binary", ":all:",
         "--no-header", "--no-annotate", "--quiet",
@@ -214,7 +282,7 @@ def resolve(uv: str, requirements: list[str], platform: str, workdir: Path) -> t
     recorded = ["uv", "pip", "compile", "<requirements.in>", *tail]
     if result.returncode != 0:
         raise BuildError(
-            f"resolve failed for platform {platform} ({', '.join(spec['pip_platforms'])}, Python {PYTHON_VERSION}): "
+            f"resolve failed for platform {platform} ({', '.join(spec['pip_platforms'])}, Python {minor}): "
             f"no wheel-only solution: {last_lines(result.stderr)}",
             3,
         )
@@ -225,15 +293,23 @@ def resolve(uv: str, requirements: list[str], platform: str, workdir: Path) -> t
     return pins, recorded
 
 
-def download(pins: list[str], platform: str, dest: Path) -> list[str]:
-    """Download one wheel per pin (no dependencies: the resolve already chose them); the download argv."""
+def download(pins: list[str], platform: str, minor: str, dest: Path) -> list[str]:
+    """Download one wheel per pin for one minor; the download argv.
+
+    All minors download into the SAME platform folder. That is deliberate: uv
+    picks a wheel by its tag, so one flat `find-links` holding cp311, cp312 and
+    cp313 side by side resolves correctly for whichever interpreter the machine
+    has. The `py3-none-any` wheels are identical across minors and simply land
+    on themselves rather than being carried three times.
+    """
     spec = PLATFORMS[platform]
+    abi = abi_tag(minor)
     tail = ["--no-deps", "--only-binary", ":all:"]
     for tag in spec["pip_platforms"]:
         tail += ["--platform", tag]
     tail += [
-        "--python-version", PYTHON_VERSION, "--implementation", "cp",
-        "--abi", "cp311", "--abi", "abi3", "--abi", "none",
+        "--python-version", minor, "--implementation", "cp",
+        "--abi", abi, "--abi", "abi3", "--abi", "none",
         "--disable-pip-version-check", "--no-input", "--quiet",
     ]
     for pin in pins:
@@ -241,7 +317,7 @@ def download(pins: list[str], platform: str, dest: Path) -> list[str]:
         if result.returncode != 0:
             raise BuildError(
                 f"no wheel for {pin} on platform {platform} ({', '.join(spec['pip_platforms'])}, "
-                f"cp311): {last_lines(result.stderr, 3)}",
+                f"{abi}): {last_lines(result.stderr, 3)}",
                 3,
             )
     return ["python", "-m", "pip", "download", *tail, "-d", f"<wheelhouse>/{platform}", "<pin>"]
@@ -294,10 +370,27 @@ def verify(wheelhouse: Path) -> list[str]:
                 problems.append(f"{platform}/{name}: listed in the manifest but missing")
             elif (actual := sha256(path)) != wheel["sha256"]:
                 problems.append(f"{platform}/{name}: sha256 {actual} != manifest {wheel['sha256']}")
-        pinned = {requirement_name(p) for p in entry.get("pins", [])}
-        wheeled = {w["name"] for w in listed.values()}
-        for name in sorted(pinned - wheeled):
-            problems.append(f"{platform}: pin {name} has no wheel in the manifest")
+        # Every pin of every minor must have a wheel THAT MINOR CAN LOAD.
+        # Matching on the package name alone is not enough: a package built
+        # for 3.11 and missing for 3.13 keeps its name in the set, so a
+        # name-only check passes while the 3.13 install fails at the first
+        # activation - precisely the Story 39.14 defect, reintroduced inside
+        # the check meant to catch it. So the ABI tag is what is compared.
+        for minor, sub in sorted(entry.get("minors", {}).items()):
+            abi = abi_tag(minor)
+            usable = {
+                w["name"] for w in listed.values()
+                # `none` is a pure-Python wheel and `abi3` a stable-ABI one;
+                # both load into any of these minors. Anything else must name
+                # this exact minor's ABI.
+                if abi in str(w.get("abi_tag", "")).split(".")
+                or {"none", "abi3"} & set(str(w.get("abi_tag", "")).split("."))
+            }
+            for name in sorted({requirement_name(p) for p in sub.get("pins", [])} - usable):
+                problems.append(
+                    f"{platform} {minor}: pin {name} has no wheel loadable by {abi} "
+                    f"(a wheel for another minor does not count)"
+                )
     return problems
 
 
@@ -316,9 +409,17 @@ def build(args: argparse.Namespace) -> int:
         raise BuildError(f"required dependencies not declared by any script: {', '.join(missing)}", 5)
 
     manifest = {
-        "schema": 1,
+        # 2 since Story 39.14: `python_version` (a scalar) became
+        # `python_versions` (a list), and each platform's single `pins`/
+        # `commands` pair became a `minors` table keyed by version. A reader
+        # written for schema 1 must not silently treat a multi-minor
+        # wheelhouse as if it were 3.11-only.
+        "schema": 2,
         "generator": "scripts/build-wheelhouse.py",
-        "python_version": PYTHON_VERSION,
+        "python_versions": list(PYTHON_MINORS),
+        # The specifier the installer hands uv. Derived here so the installer
+        # never computes it from a list of its own (Story 39.14 AC2).
+        "python_requirement": python_requirement(),
         "snapshot": {"commit": snapshot_commit(args.snapshot, args.snapshot_commit)},
         "extra_skills": [p.name for p in args.extra_skills],
         "scan": {
@@ -348,8 +449,16 @@ def build(args: argparse.Namespace) -> int:
             if dest.exists():
                 shutil.rmtree(dest)
             dest.mkdir(parents=True)
-            pins, resolve_cmd = resolve(uv, requirements, platform, Path(tmp))
-            download_cmd = download(pins, platform, dest)
+            minors: dict[str, dict] = {}
+            for minor in PYTHON_MINORS:
+                pins, resolve_cmd = resolve(uv, requirements, platform, minor, Path(tmp))
+                download_cmd = download(pins, platform, minor, dest)
+                minors[minor] = {
+                    "abi": abi_tag(minor),
+                    "commands": {"resolve": resolve_cmd, "download": download_cmd},
+                    "pins": pins,
+                }
+                print(f"{platform} {minor}: {len(pins)} pins resolved")
             wheels = [wheel_entry(p) for p in sorted(dest.glob("*.whl"), key=lambda p: p.name)]
             stray = sorted(p.name for p in dest.iterdir() if p.suffix != ".whl")
             if stray:
@@ -357,8 +466,7 @@ def build(args: argparse.Namespace) -> int:
             manifest["platforms"][platform] = {
                 "pip_platforms": PLATFORMS[platform]["pip_platforms"],
                 "uv_python_platform": PLATFORMS[platform]["uv_python_platform"],
-                "commands": {"resolve": resolve_cmd, "download": download_cmd},
-                "pins": pins,
+                "minors": minors,
                 "wheels": wheels,
             }
             print(f"{platform}: {len(wheels)} wheels: {', '.join(w['file'] for w in wheels)}")

@@ -1,4 +1,4 @@
-# On-Prem Runtime for the 4.x Line (uv + Python 3.11 + Wheelhouse)
+# On-Prem Runtime for the 4.x Line (uv + the machine's Python + Wheelhouse)
 
 This page applies to **ma-agents 4.x**, which installs BMAD v7 skills. It does not apply to the 3.x line.
 
@@ -35,8 +35,8 @@ uv run --no-cache $SETUP --module-answers /tmp/answers.toml
 
 | Install | You need |
 |---|---|
-| Offline (air-gapped, from the ma-agents 4.x package) | Node.js ≥ 22.20 and npm (the bundled Skills CLI 1.10.1 declares `engines.node >=22.20.0` and fails on Node 20). Git. **Python 3.11** — that exact minor version, provided by the machine (see below). uv and the wheelhouse come from the bundle. |
-| Online | Node.js ≥ 22.20, npm, Git, uv, Python ≥ 3.11 (uv can download a managed Python on first use). |
+| Offline (air-gapped, from the ma-agents 4.x package) | Node.js ≥ 22.20 and npm (the bundled Skills CLI 1.10.1 declares `engines.node >=22.20.0` and fails on Node 20). Git. **Python 3.11, 3.12 or 3.13** — any one of them, provided by the machine (see below). uv and the wheelhouse come from the bundle. |
+| Online | Node.js ≥ 22.20, npm, Git, uv, Python 3.11-3.13 (uv can download a managed Python on first use). |
 
 ## Runtime folder
 
@@ -46,8 +46,10 @@ The installer copies the runtime for the host platform to `<project-root>/.ma-ag
 <runtime>/
   bin/uv                      uv 0.13.8 (uv.exe, uvx.exe, uvw.exe on Windows)
   wheelhouse/
-    wheelhouse-manifest.json  scripts, dependency set, pins, wheels with SHA-256, snapshot commit
-    linux-x64/  or  win-x64/  one wheel per pinned package
+    wheelhouse-manifest.json  scripts, dependency set, supported Python minors,
+                              per-minor pins, wheels with SHA-256, snapshot commit
+    linux-x64/  or  win-x64/  one wheel per pinned package PER SUPPORTED MINOR,
+                              in one flat folder; pure-Python wheels shared
 ```
 
 There is **no `python/` directory**. Story 39.11 (2026-12-14) removed the
@@ -56,29 +58,39 @@ python-build-standalone CPython contains 1,049 of them, so `4.0.0-beta.2`
 reached customers with those files missing and `v7 install` refused. uv and the
 wheelhouse contain none, which is why they still ship.
 
-The interpreter is now the machine's own, and it must be **3.11**: the
-wheelhouse carries `cp311` wheels and `pyyaml` and `tiktoken` are compiled C
-extensions, with no network to fall back to. `uv.toml` says
+The interpreter is now the machine's own, and it must be one of **3.11, 3.12
+or 3.13**: `pyyaml` and `tiktoken` are compiled C extensions, so a wheel loads
+only into the minor it was built for, with no network to fall back to. The
+wheelhouse therefore carries a whole wheel set per supported minor, in one flat
+per-platform folder — `pyyaml-6.0.5-cp311-...`, `-cp312-...` and `-cp313-...`
+side by side, with the pure-Python wheels shared. `uv` picks the one that fits
+the interpreter it selected. `uv.toml` says
 `python-preference = "only-system"`; `python-downloads = "never"` still
 applies, and matters more than before — a uv permitted to download an
 interpreter would turn an air-gapped failure into a silent network call.
 
-`v7 install` locates it with `uv python find 3.11` **before writing anything**
+`v7 install` locates it with `uv python find '>=3.11,<3.14'` **before writing anything**
 and refuses, quoting what uv said, when there is none.
 
 | Platform | uv | Wheelhouse | Total shipped |
 |---|---|---|---|
-| linux-x64 | `uv-x86_64-unknown-linux-gnu.tar.gz`, 37 MB | 10 wheels, 3.6 MB | 41 MB |
-| win-x64 | `uv-x86_64-pc-windows-msvc.zip`, 32 MB | 10 wheels, 2.1 MB | 34 MB |
+| linux-x64 | `uv-x86_64-unknown-linux-gnu.tar.gz`, 37 MB | 20 wheels, 3 minors | 37 MB + wheelhouse |
+| win-x64 | `uv-x86_64-pc-windows-msvc.zip`, 32 MB | 20 wheels, 3 minors | 32 MB + wheelhouse |
+
+> The wheel counts and sizes above are **not re-measured since Story 39.14**
+> made the wheelhouse multi-minor. 5 of the 10 packages are compiled and now
+> ship once per supported minor (15 wheels instead of 5), while the 5 pure
+> `py3-none-any` wheels are still shared — so expect roughly 3x the compiled
+> bytes, around +9 MB for the pair. Re-measure after the next bundle build.
 
 Python is not in the table because it is not shipped. Check the machine has it:
 
 ```bash
-python3 --version        # 3.11.x
-<runtime>/bin/uv python find 3.11    # what the installer itself asks
+python3 --version        # 3.11.x, 3.12.x or 3.13.x
+<runtime>/bin/uv python find '>=3.11,<3.14'   # what the installer itself asks
 ```
 
-Wheelhouse at `e734d3a`: the scripts declare `jinja2>=3.1` (`render_skill.py`), `pyyaml>=6.0.2,<7` (`tickets.py`, `scan_legacy_module.py`) and `tiktoken` (`count_tokens.py`, `prepass.py` in `bmad-toolsmith`). Resolved for CPython 3.11 they give `jinja2`, `markupsafe` (platform wheels), `pyyaml` (platform wheels), `tiktoken`, `regex`, `requests`, `charset-normalizer`, `certifi`, `idna` and `urllib3`. At `v7.2.0` more scripts declare `pyyaml` (33 of 69, against 3 of 50 at `e734d3a`), but the requirement lines and the resolved wheel set are the same.
+Wheelhouse at `e734d3a`: the scripts declare `jinja2>=3.1` (`render_skill.py`), `pyyaml>=6.0.2,<7` (`tickets.py`, `scan_legacy_module.py`) and `tiktoken` (`count_tokens.py`, `prepass.py` in `bmad-toolsmith`). Resolved for each supported minor they give `jinja2`, `markupsafe` (platform wheels), `pyyaml` (platform wheels), `tiktoken`, `regex`, `requests`, `charset-normalizer`, `certifi`, `idna` and `urllib3`. At `v7.2.0` more scripts declare `pyyaml` (33 of 69, against 3 of 50 at `e734d3a`), but the requirement lines and the resolved wheel set are the same.
 
 ## How skills find the runtime
 
@@ -94,11 +106,11 @@ offline = true
 no-cache = true
 ```
 
-Skill activations select that file through `UV_CONFIG_FILE`, and also need `UV_PYTHON`, because uv has no `uv.toml` key for the interpreter version: uv 0.13.8 rejects `python` in `uv.toml` (`TOML parse error`), exactly as it rejects `python-install-dir`. `only-system` says use the machine's interpreters; it does not say WHICH, and a machine with 3.12 ahead of 3.11 gets 3.12 against a cp311 wheelhouse. The injected `ma-agents` instruction block tells the coding tool to set both:
+Skill activations select that file through `UV_CONFIG_FILE`, and also need `UV_PYTHON`, because uv has no `uv.toml` key for the interpreter version: uv 0.13.8 rejects `python` in `uv.toml` (`TOML parse error`), exactly as it rejects `python-install-dir`. `only-system` says use the machine's interpreters; it does not say WHICH, and a machine with a 3.14 ahead of the supported ones would get 3.14, which no wheel in the wheelhouse fits. Since Story 39.14 the value is the supported RANGE rather than one minor, because the wheelhouse now carries a wheel set per supported minor; the range is read from the wheelhouse manifest, never written out a second time. The injected `ma-agents` instruction block tells the coding tool to set both:
 
 ```bash
 UV_CONFIG_FILE=<project-root>/.ma-agents/uv.toml
-UV_PYTHON=3.11
+UV_PYTHON='>=3.11,<3.14'
 ```
 
 For global scope, the installer writes the same keys to the uv user configuration file (`~/.config/uv/uv.toml` on Linux and macOS, `%APPDATA%\uv\uv.toml` on Windows).
@@ -109,7 +121,7 @@ The installer exports these for its own uv calls. Set the same six variables to 
 
 ```bash
 # Linux
-export UV_PYTHON=3.11
+export UV_PYTHON='>=3.11,<3.14'
 export UV_PYTHON_PREFERENCE=only-system
 export UV_PYTHON_DOWNLOADS=never
 export UV_FIND_LINKS="<runtime>/wheelhouse/linux-x64"
@@ -154,7 +166,7 @@ Each activation takes about 1–2.5 s (container on a Windows bind mount: median
 |---|---|---|
 | `error: No solution found when resolving script dependencies` / `cause: Because jinja2 was not found in the cache and you require jinja2>=3.1, …` / `hint: Packages were unavailable because the network was disabled.` (1) | No wheelhouse: `UV_FIND_LINKS` (or `find-links`) is not set, or it points to an empty folder. A warm uv cache does not help: `--no-cache` ignores it. The same message names `pyyaml` for `tickets.py`. | Set `UV_FIND_LINKS` / `find-links` to `<runtime>/wheelhouse/<platform>`, and check that the folder holds the wheels listed in `wheelhouse-manifest.json`. |
 | ``error: Failed to read `--find-links` directory: <path>`` / `cause: No such file or directory (os error 2)` (2) | `find-links` names a folder that does not exist (runtime not copied, or moved). | Copy the runtime again or correct the path. |
-| `error: No interpreter found for Python >=3.11 in virtual environments or managed installations` / `hint: A managed Python download is available for Python >=3.11, but Python downloads are set to 'never'` (2) | **This machine has no Python 3.11.** Since Story 39.11 ma-agents does not ship one. uv does not try to download, by design. | Install Python 3.11 — that exact minor version, the wheels are `cp311`. Confirm with `<runtime>/bin/uv python find 3.11`. |
+| `error: No interpreter found for Python >=3.11 in virtual environments or managed installations` / `hint: A managed Python download is available for Python >=3.11, but Python downloads are set to 'never'` (2) | **This machine has no supported Python.** Since Story 39.11 ma-agents does not ship one. uv does not try to download, by design. | Install Python 3.11, 3.12 or 3.13 — any one of them since Story 39.14, because the wheelhouse carries a wheel set for each. Confirm with `<runtime>/bin/uv python find '>=3.11,<3.14'`. |
 | `error: Failed to parse: …uv.toml` / `unknown field 'python-install-dir'` (2) | `python-install-dir` written to `uv.toml`; uv has no such key. | Remove it. Nothing should write one: there is no managed interpreter since Story 39.11. |
 | `error: Request failed after 3 retries in 8.8s` / `cause: Failed to fetch: https://pypi.org/simple/jinja2/` / `… dns error` (2, after about 9 s) | `UV_OFFLINE` / `offline = true` missing: uv also queries the index, even with every wheel in `find-links`. On a network that stalls instead of refusing, this can take longer. | Set `UV_OFFLINE=1` (or `offline = true`). |
 | `bmad-toolsmith` `count_tokens.py` returns `"method": "fallback"` | `tiktoken` is installed from the wheelhouse but downloads its `cl100k_base` encoding file at first use, which fails offline; the script falls back to `len(text) // 4`. | See [Known limitations](#known-limitations): seed `TIKTOKEN_CACHE_DIR`, or accept estimated counts. |
@@ -195,7 +207,7 @@ npm run build:wheelhouse -- --snapshot <BMAD-METHOD checkout at bmadRef.core> \
     --require jinja2 --require pyyaml
 ```
 
-`scripts/build-wheelhouse.py` reads the PEP 723 header of every `skills/**/scripts/**/*.py` (paths with a `tests` segment excluded: upstream unit tests declare `pytest` and never run in an activation), resolves the union for CPython 3.11 per platform with `uv pip compile --only-binary :all:`, downloads one wheel per pin with `pip download --no-deps --only-binary :all:`, writes `<runtime>/wheelhouse/wheelhouse-manifest.json` and verifies every wheel's SHA-256. A dependency with no wheel for a platform fails the build (exit 3) and names the package and the platform. To re-check a wheelhouse later, offline:
+`scripts/build-wheelhouse.py` reads the PEP 723 header of every `skills/**/scripts/**/*.py` (paths with a `tests` segment excluded: upstream unit tests declare `pytest` and never run in an activation), resolves the union **once per supported minor** per platform with `uv pip compile --only-binary :all:`, downloads one wheel per pin per minor with `pip download --no-deps --only-binary :all: --python-version <minor> --abi cp3XX --abi abi3 --abi none` into one flat per-platform folder, writes `<runtime>/wheelhouse/wheelhouse-manifest.json` and verifies every wheel's SHA-256. A dependency with no wheel for a platform fails the build (exit 3) and names the package and the platform. To re-check a wheelhouse later, offline:
 
 ```bash
 python scripts/build-wheelhouse.py --verify <runtime>/wheelhouse
