@@ -232,6 +232,40 @@ test('findPython reports, rather than claims, when it cannot ask', () => {
   assert.match(r.reason, /uv is not here/, 'the underlying cause is swallowed');
 });
 
+test('every findPython call site passes `required`', () => {
+  // Making `required` mandatory turns a silently wrong answer into a thrown
+  // error, which is the right trade — but only if no call site is left
+  // throwing. `lib/bundle.js`'s build-host report was, and nothing caught it
+  // until a real `bundle build` ran, because that path needs the network and
+  // uv. This is a static check, and it is honest about being one: it reads
+  // the call sites rather than executing them.
+  const dir = path.join(__dirname, '..', 'lib');
+  const files = [];
+  const walk = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) { if (!/^(node_modules|dist|bmad-cache|bmad-extension-plugin)$/.test(e.name)) walk(p); }
+      else if (e.name.endsWith('.js')) files.push(p);
+    }
+  };
+  walk(dir);
+  const bad = [];
+  for (const f of files) {
+    const text = fs.readFileSync(f, 'utf8');
+    for (const m of text.matchAll(/(?<!function\s)findPython\(\{/g)) {
+      // The call ends at the matching close; `required:` must be inside it.
+      const slice = text.slice(m.index, m.index + 600);
+      const end = slice.indexOf('});');
+      const call = end === -1 ? slice : slice.slice(0, end);
+      if (!/\brequired\s*:/.test(call)) {
+        const line = text.slice(0, m.index).split('\n').length;
+        bad.push(`${path.relative(dir, f)}:${line}`);
+      }
+    }
+  }
+  assert.deepStrictEqual(bad, [], `findPython called without a required Python at ${bad.join(', ')}`);
+});
+
 for (const c of cleanup) { try { fs.rmSync(c, { recursive: true, force: true, maxRetries: 3 }); } catch { /* best effort */ } }
 console.log(`\n${passed} passed, ${failed} failed\n`);
 process.exit(failed ? 1 : 0);

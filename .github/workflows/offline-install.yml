@@ -185,7 +185,7 @@ jobs:
   # interpreter and the wheelhouse are fetched in the pre-pull steps below,
   # while the runner still has network; the container downloads nothing.
   offline-runtime:
-    name: Air-gapped v7 runtime (uv + Python 3.11 + wheelhouse)
+    name: Air-gapped v7 runtime (uv + Python 3.11-3.13 + wheelhouse)
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
