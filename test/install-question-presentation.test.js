@@ -60,6 +60,8 @@ test('AC1 a 375-character prompt is shown as its first sentence, the rest kept',
     'the agent-directed remainder is what moves out of the way');
   assert.strictEqual(`${message} ${detail}`, REPO_TOPOLOGY,
     'nothing may be lost: the two parts must reconstruct the declaration');
+  assert.ok(qt.shortenPrompt(REPO_TOPOLOGY.replace('product)? Inspect', 'product)?\n\n  Inspect')).detail
+    .startsWith('Inspect'), 'a declaration wrapped across lines splits the same way');
 });
 
 test('AC1 the 225-character design_system prompt is shortened the same way', () => {
@@ -105,13 +107,53 @@ test('AC2 one enormous sentence is shown whole, never chopped mid-word', () => {
   assert.strictEqual(message, p, 'past the ceiling there is no good cut, so nothing is hidden');
 });
 
-test('AC2 a period inside a word or an abbreviation is not a sentence boundary', () => {
-  const p = 'Path to the file (a DESIGN.md, a brand guide, e.g. tokens.css, or a folder of them) '
+test('AC2 an abbreviation before a CAPITALISED word is not a sentence boundary', () => {
+  // The dangerous shape, and the one a lookahead alone gets wrong: a prompt
+  // whose example values are upper case, which is how key formats are written.
+  const p = 'Default Jira project key for this installation, e.g. ABC or PLATFORM, exactly as '
+    + 'it appears in the URL of any issue in that project.';
+  assert.ok(p.length > qt.HEAD_MAX);
+  const { message, detail } = qt.shortenPrompt(p);
+  assert.ok(!/\be\.g\.$/.test(message), `cut at the abbreviation: ${message}`);
+  assert.strictEqual(message, p);
+  assert.strictEqual(detail, '');
+});
+
+test('AC2 a cut is never taken inside a parenthetical', () => {
+  const p = 'Path to the design system (a brand guide. A folder of them is also fine) '
+    + 'that every document this project produces is expected to follow closely, in every detail.';
+  const { message } = qt.shortenPrompt(p);
+  const open = (message.match(/\(/g) || []).length;
+  const close = (message.match(/\)/g) || []).length;
+  assert.strictEqual(open, close, `unbalanced brackets in the question: ${message}`);
+  assert.ok(!message.endsWith('etc.'), message);
+});
+
+test('AC2 a cut is never taken inside a backtick literal', () => {
+  const p = 'Where should the creative record for this project live, in a `vault. A folder of '
+    + 'notes` or in the repository itself, and who is expected to maintain it afterwards?';
+  const { message } = qt.shortenPrompt(p);
+  assert.strictEqual((message.match(/`/g) || []).length % 2, 0,
+    `an odd number of backticks means the cut landed inside one: ${message}`);
+});
+
+test('AC2 a period inside a word is not a sentence boundary', () => {
+  const p = 'Path to the file (a DESIGN.md, a brand guide, or tokens.css, or a folder of them) '
     + 'that every document produced by this project is expected to follow.';
   assert.ok(p.length > qt.HEAD_MAX);
   const { message } = qt.shortenPrompt(p);
   assert.ok(!message.endsWith('DESIGN.md,'), 'must not cut at DESIGN.md');
   assert.strictEqual(message, p, 'with no real boundary, the whole prompt is the question');
+});
+
+test('AC2 the search moves PAST an unusable boundary to a usable one', () => {
+  // Not "give up at the first bad candidate": the question is still shortened
+  // when a later cut is sound. The first candidate ends in `e.g.`.
+  const p = 'Where should the record live, e.g. Documents or a vault folder, when the project '
+    + 'keeps one at all? It is created on first use and can be moved later.';
+  const { message, detail } = qt.shortenPrompt(p);
+  assert.ok(message.endsWith('keeps one at all?'), message);
+  assert.ok(detail.startsWith('It is created'), detail);
 });
 
 test('AC2 a prompt with no sentence end at all is left alone', () => {
@@ -124,6 +166,28 @@ test('AC2 a prompt with no sentence end at all is left alone', () => {
 test('AC3 repo_topology offers exactly monorepo and polyrepo, default preselected', () => {
   const got = qt.choicesFor({ module: 'method', key: 'repo_topology', prompt: REPO_TOPOLOGY, default: 'monorepo' });
   assert.deepStrictEqual(got, { choices: ['monorepo', 'polyrepo'], initial: 0 });
+});
+
+test('AC4 an ADDED choice falls back: an incomplete select is the dangerous one', () => {
+  // The failure a substring check cannot see, and the one that hurts most —
+  // a third valid answer that the select makes untypable.
+  const notes = [];
+  const prompt = REPO_TOPOLOGY.replace('(`polyrepo`:', '(`polyrepo` or `hybrid`:');
+  const got = qt.choicesFor(
+    { module: 'method', key: 'repo_topology', prompt, default: 'monorepo' },
+    { log: (m) => notes.push(m) },
+  );
+  assert.strictEqual(got, null, 'a prompt that offers a third answer must not drive a two-item select');
+  assert.ok(notes.join('\n').includes('hybrid'), notes.join('\n'));
+});
+
+test('AC4 a RENAMED choice that still contains the old name falls back', () => {
+  const prompt = REPO_TOPOLOGY.split('`monorepo`').join('`monorepos`').split('`polyrepo`').join('`polyrepos`');
+  assert.strictEqual(
+    qt.choicesFor({ module: 'method', key: 'repo_topology', prompt, default: '' }),
+    null,
+    '`monorepos` contains `monorepo`, so a substring check would accept it',
+  );
 });
 
 test('AC4 the table is checked against the declaration: a changed prompt falls back', () => {
@@ -214,8 +278,8 @@ async function render(question, { answer = '' } = {}) {
     const q = asked.find((a) => a.name === 'method.atlas_output');
     assert.strictEqual(q.type, 'text');
     assert.strictEqual(q.initial, 'docs/atlas');
-    assert.ok(!q.message.includes('[docs/atlas]'),
-      `the default is prefilled, so restating it in the message shows it twice: ${q.message}`);
+    assert.strictEqual(q.message, 'Folder the Knowledge Atlas is written to',
+      'the message is the declaration and nothing else — no appended default, no truncation');
   });
 
   await atest('AC6 the module source is asked ONCE, and not at all when --source gave one', async () => {
@@ -275,14 +339,27 @@ async function render(question, { answer = '' } = {}) {
         + `prompt=${JSON.stringify(found[1].prompt)} default=${JSON.stringify(found[1].default)}`);
       assert.deepStrictEqual(got.choices, choices);
     }
-    // And the shortening rule, applied to every real declaration: a question
-    // is never rendered as a fragment and never loses text.
+    // And the shortening rule, applied to every real declaration. The
+    // properties are checked against the TEXT, not against the rule's own
+    // constants — a check that reads MIN_HEAD can only fail if the
+    // implementation contradicts itself.
+    const words = (s) => s.split(/\s+/).filter(Boolean);
     for (const [id, q] of declared) {
       const { message, detail } = qt.shortenPrompt(q.prompt);
-      assert.ok(message.length >= Math.min(q.prompt.length, qt.MIN_HEAD),
-        `${id} renders as a fragment: ${message}`);
-      assert.strictEqual(detail ? `${message} ${detail}` : message, q.prompt.trim(),
-        `${id} loses text in rendering`);
+      assert.deepStrictEqual(
+        words(detail ? `${message} ${detail}` : message), words(q.prompt),
+        `${id} loses or rewrites text in rendering`,
+      );
+      if (!detail) continue; // shown whole: nothing further to prove
+      assert.ok(/[.?!]$/.test(message), `${id} renders a question with no end: ${message}`);
+      assert.ok(!/(?:^|[\s(])(?:e\.g|i\.e|etc|vs|cf)\.$/i.test(message),
+        `${id} cuts at an abbreviation: ${message}`);
+      assert.strictEqual((message.match(/\(/g) || []).length, (message.match(/\)/g) || []).length,
+        `${id} renders unbalanced brackets: ${message}`);
+      assert.strictEqual((message.match(/`/g) || []).length % 2, 0,
+        `${id} cuts inside a backtick literal: ${message}`);
+      assert.ok(message.length < q.prompt.length,
+        `${id} claims a detail line but did not shorten anything`);
     }
   });
 
