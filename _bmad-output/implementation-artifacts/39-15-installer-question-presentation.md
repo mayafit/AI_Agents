@@ -271,6 +271,10 @@ _bmad/config.toml:9            repo_topology = "polyrepo"
 .ma-agents/install.json:156    "repo_topology": "polyrepo"
 ```
 
+The run above was repeated against the FINAL code, after the hardening below,
+with the same result; the only visible difference is a blank line separating
+each detail from the answer above it.
+
 Two honest notes about that run. The `» 78` that appears after each text
 prompt in the raw capture is an artifact of driving `prompts()` over a pipe
 rather than a TTY; it is not in the product. And the run was made on a
