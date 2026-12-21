@@ -77,8 +77,15 @@ The wizard asks six questions:
    `kilocode`, `cline`, `roo-code`, `cursor`, `antigravity`, `opencode`.
 3. **Modules** — see the table below.
 4. **Per-module config answers** — only for modules that declare questions.
-   Today that is `ma-atlassian` (five questions; see §4).
-5. **Additional module sources** — a local folder or a Git URL. Blank to finish.
+   `core-tools` asks for a design system and `method` for the repository
+   topology, both from the pinned bmad-method; `ma-atlassian` asks five (§4)
+   and `ma-knowledge` one. A question with two valid answers is a menu rather
+   than a text field, and the declared default is preselected, so accepting it
+   is one keystroke. Where upstream writes a long prompt, the question is the
+   first sentence and the rest is printed dimmed beneath it — nothing is
+   dropped, and the declarations themselves are untouched.
+5. **An additional module source** — a local folder or a Git URL, asked once;
+   press Enter for none. Pass `--source` (repeatable) for more than one.
 6. **Write the ma-agents block into this project's instruction files?**
 
 ### Non-interactive
