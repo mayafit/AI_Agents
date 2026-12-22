@@ -2,9 +2,10 @@
 /**
  * Routing-parity regression test (F2b).
  *
- * Asserts that the five flagship IDE tools (claude-code, copilot, cline,
- * roo-code, kilocode) all route ma-agent persona skills to the SAME tree
- * the bmad-method 6.3.0 PluginResolver writes into.
+ * Asserts that the flagship IDE tools (claude-code, copilot, cline — five
+ * until Story 39.16 retired roo-code and kilocode) all route ma-agent
+ * persona skills to the SAME tree the bmad-method 6.3.0 PluginResolver
+ * writes into.
  *
  * The bug this guards against:
  *   Pre-F2b, ma-agents declared copilot's `skillsDir` as

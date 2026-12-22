@@ -460,7 +460,7 @@ To remove all on-prem profile artifacts: `npx ma-agents uninstall --profile-arti
 | `.clinerules` + `.cline/clinerules.md` | Same block for Cline |
 | `AGENTS.md` | Same block for OpenCode |
 | `opencode.json` | Additive entry in `instructions[]` array |
-| Deployed `bmad-agent-*/SKILL.md` (across `.claude/skills/`, `.cline/skills/`, `.github/skills/`) | Per-persona phase prefix injected via marker block: planning personas get `/no_think`; dev personas get careful-coding prefix |
+| Deployed `bmad-agent-*/SKILL.md` (across `.claude/skills/`, `.cline/skills/`, `.agents/skills/`) | Per-persona phase prefix injected via marker block: planning personas get `/no_think`; dev personas get careful-coding prefix |
 
 The standard profile stamps the universal block only (no `/no_think`, no `str_replace_editor` prohibition, no home-dir restriction).
 

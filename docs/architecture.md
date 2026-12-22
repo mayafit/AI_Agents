@@ -129,10 +129,11 @@ User Input (CLI/API)
 | `cursor` | ide | generic | — |
 | `cline` | ide | cline | references→docs, assets→templates |
 | `antigravity` | ide | generic | — |
+| `opencode` | ide | generic | — |
 | `bmm-sre` | bmad | generic | — |
 | `bmm-devops` | bmad | generic | — |
 | `bmm-cyber` | bmad | generic | — |
-| `bmm-mil498` | bmad | generic | — |
+| `bmm-qa` | bmad | generic | — |
 
 **Platform-Aware Paths**: Each agent's `getGlobalPath()` handles win32, darwin, and linux differently using `os.platform()` and `os.homedir()`.
 

@@ -30,11 +30,11 @@
  *        /no_think inside the marker block
  *
  * Story 39.16 removed 7.11 and every `.roomodes` assertion here. `.roomodes`
- * was stamped by `roo-code` alone, via the only `extraInstructionTemplates`
- * entry in the registry, and that tool is retired. The `stampExtraInstruction
- * Templates` calls below are KEPT: they are guarded on the flag, they cost
- * nothing when no agent declares it, and they are what would exercise a
- * future extra template.
+ * was stamped by `roo-code` alone, the only declarer of the
+ * `yaml-customModes` merger, and that tool is retired. The
+ * `stampExtraInstructionTemplates` calls below are KEPT and still live:
+ * `opencode` declares an `extraInstructionTemplates` entry for `AGENTS.md`
+ * under the `markdown-markers` merger, which 7.8 and 7.12 assert.
  */
 'use strict';
 

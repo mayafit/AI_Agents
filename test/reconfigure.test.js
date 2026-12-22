@@ -448,21 +448,19 @@ async function runAll() {
 
   // listTouchedFiles smoke
   //
-  // Driven by a SYNTHETIC agent entry since Story 39.16: `roo-code` was the
-  // only registry entry with `extraInstructionTemplates`, and with it gone a
-  // registry-driven test here would assert nothing about the second branch.
-  // The synthetic entry keeps both branches covered, which is what this test
-  // is for — `listTouchedFiles` takes agent records, not ids, so it does not
-  // care where they came from.
+  // Driven by `opencode` since Story 39.16 retired `roo-code`. Both branches
+  // are still registry-driven: `opencode` declares `instructionFiles`
+  // (`opencode.json`) AND an `extraInstructionTemplates` entry targeting
+  // `AGENTS.md`, so the second branch is exercised by a real record rather
+  // than a fixture. `roo-code` was the only declarer of the `yaml-customModes`
+  // merger, not the only declarer of the field.
   await test('listTouchedFiles returns instructionFiles + extraInstructionTemplates, sorted', () => {
-    const synthetic = {
-      id: 'synthetic-tool',
-      instructionFiles: ['.synthetic/rules/00-ma-agents.md'],
-      extraInstructionTemplates: [{ template: 'x.template.yaml', target: '.synthetic-modes' }]
-    };
-    const files = listTouchedFiles('/tmp/x', [synthetic, getAgent('claude-code')]);
-    assert.deepStrictEqual(files,
-      ['.claude/CLAUDE.md', '.synthetic-modes', '.synthetic/rules/00-ma-agents.md']);
+    const opencode = getAgent('opencode');
+    assert.ok(opencode && Array.isArray(opencode.extraInstructionTemplates)
+      && opencode.extraInstructionTemplates.length > 0,
+      'this test needs a registry entry that declares extraInstructionTemplates');
+    const files = listTouchedFiles('/tmp/x', [opencode, getAgent('claude-code')]);
+    assert.deepStrictEqual(files, ['.claude/CLAUDE.md', 'AGENTS.md', 'opencode.json']);
   });
 }
 

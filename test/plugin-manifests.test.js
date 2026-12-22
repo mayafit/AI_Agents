@@ -7,7 +7,8 @@
  *   - Template includes required BMAD v6.3.0 top-level fields (name, owner, description, plugins[])
  *   - Template's plugins[0] has skills[] and all listed skill paths exist under skills/
  *   - Template lists the five ma-agent-* renamed skills (Story 22.2 contract)
- *   - Template declares compatible_tools with all five BMAD-supported tools (AC 2)
+ *   - Template declares compatible_tools with exactly the supported tools (AC 2;
+ *     five until Story 39.16 retired roo-code and kilocode)
  *   - lib/bmad-extension/skills/module.yaml exists with required v6.3.0 fields
  *   - module_version is present and a valid semver (AC 7)
  *   - Legacy lib/bmad-extension/module.yaml is absent (AC 3)

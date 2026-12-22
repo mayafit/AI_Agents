@@ -70,8 +70,12 @@ function extractMarkerBlock(text) {
  * Run a minimal install: inject the claude-code instruction block.
  *
  * This used to also install `roo-code` for its `.roomodes` template. Story
- * 39.16 retired that tool; nothing else declares `extraInstructionTemplates`,
- * so `stampExtraInstructionTemplates` has no caller here any more.
+ * 39.16 retired that tool, and it was the only declarer of the
+ * `yaml-customModes` merger, so there is no `.roomodes` left to produce.
+ * (`opencode` still declares `extraInstructionTemplates` for `AGENTS.md`
+ * under the `markdown-markers` merger; that path is covered by
+ * test/onprem-layer.test.js and test/instruction-block-git.test.js, and the
+ * cases here only ever asserted `CLAUDE.md`.)
  * cwd is temporarily changed to projectRoot so relative-path resolution inside
  * installer helpers stays consistent with the real CLI invocation.
  */

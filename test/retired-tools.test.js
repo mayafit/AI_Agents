@@ -245,6 +245,97 @@ console.log('\n Story 39.16 — retired tools\n');
       'only ids we can name as retired are dropped; anything else is reported by resolveTools');
   });
 
+  // The review found this the hard way: `install.json`'s `tools` array holds
+  // **bmad platform codes**, not ma-agents ids. `buildInstallRecord` derives
+  // it from the `add` runs, and those were invoked with `--agent roo`. Every
+  // AC9 case above would have passed on hand-written `['roo-code']` arrays
+  // while doing nothing at all to a real record.
+  await test('AC9 the retirement record is found by platform code, as install.json spells it', () => {
+    for (const [code, id] of [['roo', 'roo-code'], ['kilo', 'kilocode']]) {
+      const rec = agents.getRetiredAgent(code);
+      assert.ok(rec, `install.json records "${code}", so ${code} must resolve`);
+      assert.strictEqual(rec, agents.getRetiredAgent(id), `${code} and ${id} are the same tool`);
+    }
+    assert.deepStrictEqual(sequence.dropRetiredTools(['github-copilot', 'roo', 'kilo']),
+      ['github-copilot'], 'a REAL record is spelled in platform codes and must still be cleaned');
+  });
+
+  await test('AC9 update keeps the retired tool\'s add entry, so uninstall can still remove it', () => {
+    // What this prevents: `update` rebuilds `adds` from the tools it installed
+    // for, the retired one is not among them, and `uninstall` reads `adds`
+    // alone — so without this the one command a user runs to stay current is
+    // the command that makes those skills unremovable.
+    const previous = {
+      scope: 'project',
+      tools: ['claude-code', 'roo'],
+      adds: [
+        { source: '/b/method', tool: 'claude-code', codes: ['method'], skills: ['bmad-prd'] },
+        { source: '/b/method', tool: 'roo', codes: ['method'], skills: ['bmad-prd', 'bmad-dev'] },
+      ],
+    };
+    const result = { record: {
+      scope: 'project',
+      tools: ['claude-code'],
+      installedSkills: ['bmad-prd'],
+      adds: [{ source: '/b/method', tool: 'claude-code', codes: ['method'], skills: ['bmad-prd'] }],
+    } };
+    let wrote = 0;
+    sequence.carryRetiredAdds(previous, result, {
+      where: { projectRoot: mktemp(), platform: process.platform, env: {} },
+      log: () => {},
+      write: () => { wrote += 1; },
+    });
+    const { removalPlan } = require('../lib/v7-install/uninstall');
+    assert.deepStrictEqual(removalPlan(result.record), [
+      { tool: 'claude-code', skills: ['bmad-prd'] },
+      { tool: 'roo', skills: ['bmad-dev', 'bmad-prd'] },
+    ], 'the retired tool must still be in the removal plan after an update');
+    assert.ok(result.record.tools.includes('roo'), 'and still named in tools');
+    assert.strictEqual(wrote, 1, 'the merged record must be persisted, not just returned');
+  });
+
+  await test('AC9 carrying is a no-op when no retired tool was recorded', () => {
+    const previous = { scope: 'project', tools: ['claude-code'],
+      adds: [{ source: '/b', tool: 'claude-code', codes: ['m'], skills: ['s'] }] };
+    const record = { scope: 'project', tools: ['claude-code'], installedSkills: ['s'],
+      adds: [{ source: '/b', tool: 'claude-code', codes: ['m'], skills: ['s'] }] };
+    const snapshot = JSON.stringify(record);
+    let wrote = 0;
+    sequence.carryRetiredAdds({ ...previous }, { record }, {
+      where: { projectRoot: mktemp(), platform: process.platform, env: {} },
+      write: () => { wrote += 1; },
+    });
+    assert.strictEqual(JSON.stringify(record), snapshot, 'an ordinary install must be untouched');
+    assert.strictEqual(wrote, 0, 'and its record must not be rewritten (AC11)');
+  });
+
+  await test('AC9 status names a retired tool in the record instead of staying silent', () => {
+    // Driven through a real `.ma-agents/install.json`, because the claim is
+    // that `status` READS THE RECORD — injecting the record would assume
+    // exactly what is under test.
+    const dir = mktemp();
+    fs.mkdirSync(path.join(dir, '.ma-agents'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '.ma-agents', 'install.json'), JSON.stringify({
+      schema: 1, scope: 'project', installer: { version: 'x', installedAt: 'then' },
+      modules: [], tools: ['claude-code', 'roo'], adds: [], installedSkills: [],
+    }), 'utf-8');
+    const lines = [];
+    sequence.runStatus({
+      version: '4.0.0-beta.5',
+      projectRoot: dir,
+      home: dir,
+      print: (m) => lines.push(m),
+      run: () => ({ status: 1, stdout: '', stderr: 'no setup.py' }),
+    });
+    const text = lines.join('\n');
+    assert.ok(/\broo\b/.test(text), `status must name the recorded tool:\n${text}`);
+    assert.ok(/no longer supported/.test(text), `and say it is retired:\n${text}`);
+    assert.ok(/uninstall/.test(text), `and say the skills can still be removed:\n${text}`);
+    assert.ok(/^    claude-code$/m.test(text),
+      `a supported tool is listed plainly, with no retirement noise:\n${text}`);
+    cleanup(dir);
+  });
+
   await test('AC9 status and uninstall read the record, so an old install still reports', () => {
     // Both commands work from `install.json`, never from the registry: that is
     // what makes a project installed with roo-code still inspectable and still
