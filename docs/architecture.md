@@ -128,7 +128,6 @@ User Input (CLI/API)
 | `copilot` | ide | generic | — |
 | `cursor` | ide | generic | — |
 | `cline` | ide | cline | references→docs, assets→templates |
-| `kilocode` | ide | generic | — |
 | `antigravity` | ide | generic | — |
 | `bmm-sre` | bmad | generic | — |
 | `bmm-devops` | bmad | generic | — |

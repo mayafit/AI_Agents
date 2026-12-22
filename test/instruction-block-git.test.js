@@ -3,12 +3,17 @@
  * Story 26.2 — Integration test: the composed git workflow block is stamped
  * into ALL FOUR per-tool marker-block injection targets for BOTH profiles.
  *
- * Targets asserted (architectural boundary — the four primary marker-block
- * targets; Cursor/Kilocode/Copilot/Gemini reuse the same composed content):
+ * Targets asserted (architectural boundary — four primary marker-block
+ * targets, each writing a DIFFERENT file; Cursor/Gemini reuse the same
+ * composed content):
  *   - claude-code → .claude/CLAUDE.md
  *   - cline       → .cline/clinerules.md
- *   - roo-code    → .roo/rules/00-ma-agents.md
+ *   - copilot     → .github/copilot-instructions.md
  *   - opencode    → AGENTS.md   (via extraInstructionTemplates / markdown-markers)
+ *
+ * Story 39.16 put `copilot` in `roo-code`'s place here. The point of the list
+ * is four tools writing four different files through one composer, and
+ * `copilot` is the tool that now does what roo-code did for it.
  *
  * AC coverage:
  *   1  standard profile — all four targets contain the six required git-block
@@ -105,7 +110,7 @@ function postEndTail(text) {
 const TARGETS = [
   { id: 'claude-code', file: path.join('.claude', 'CLAUDE.md') },
   { id: 'cline', file: path.join('.cline', 'clinerules.md') },
-  { id: 'roo-code', file: path.join('.roo', 'rules', '00-ma-agents.md') },
+  { id: 'copilot', file: path.join('.github', 'copilot-instructions.md') },
   { id: 'opencode', file: 'AGENTS.md' },
 ];
 
@@ -518,9 +523,9 @@ async function runAll() {
 
   // ── EDGE #3 — partial install (only 2 of 4 tools) ─────────────────────────
   // Stamp ONLY claude-code + opencode. The two selected targets must carry the
-  // git marker block; the two UNSELECTED targets (cline, roo-code) must NOT be
+  // git marker block; the two UNSELECTED targets (cline, copilot) must NOT be
   // created or modified by this run.
-  await test('EDGE partial install (claude-code + opencode only): unselected cline/roo-code targets are not created', withSilencedLogs(async () => {
+  await test('EDGE partial install (claude-code + opencode only): unselected cline/copilot targets are not created', withSilencedLogs(async () => {
     const dir = mktemp();
     try {
       setProfile(dir, 'standard');
@@ -531,7 +536,7 @@ async function runAll() {
       ];
       const unselected = [
         { id: 'cline', file: path.join('.cline', 'clinerules.md') },
-        { id: 'roo-code', file: path.join('.roo', 'rules', '00-ma-agents.md') },
+        { id: 'copilot', file: path.join('.github', 'copilot-instructions.md') },
       ];
 
       // Stamp only the selected agents (mirror installAllTargets but over a subset).

@@ -123,14 +123,15 @@ test('template.plugins[0] (ma-skills) has required BMAD v6.3.0 fields', () => {
 // ─── AC 2: compatible_tools declares multi-tool parity ─────────────────────
 console.log('\n--- AC 2: Multi-tool compatibility ---');
 
-test('template declares compatible_tools with all five BMAD-supported tools', () => {
+// Story 39.16 retired roo-code and kilocode; five became three. Asserted as
+// an exact set, not a containment: `compatible_tools` is what the marketplace
+// ADVERTISES, so a stale entry is the defect worth catching here, and a
+// containment check cannot see one.
+test('template declares compatible_tools with exactly the supported tools', () => {
   assert.ok(Array.isArray(template.compatible_tools),
     'compatible_tools must be an array');
-  const expected = ['claude-code', 'copilot', 'cline', 'roo-code', 'kilocode'];
-  for (const tool of expected) {
-    assert.ok(template.compatible_tools.includes(tool),
-      `compatible_tools missing required entry: ${tool}`);
-  }
+  assert.deepStrictEqual([...template.compatible_tools].sort(),
+    ['claude-code', 'cline', 'copilot']);
 });
 
 test('template includes a top-of-file _comment documenting the shared-convention filename', () => {

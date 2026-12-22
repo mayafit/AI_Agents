@@ -66,8 +66,6 @@ The current matrix covers:
 | `claude-code`     | `.claude/skills/`             | claude-code|
 | `copilot`         | `.github/copilot/skills/`     | generic    |
 | `cline`           | `.cline/skills/`              | cline      |
-| `roo-code`        | `.roo/skills/`                | generic    |
-| `kilocode`        | `.kilocode/skills/`           | generic    |
 
 ### Per-tool invariants asserted
 

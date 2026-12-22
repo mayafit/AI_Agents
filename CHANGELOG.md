@@ -68,6 +68,31 @@ package. It records what the 4.x line targets and what is known not to work yet.
   verified it in place, and Story 39.4 packed a real tarball but ran
   `v7 status`, not `v7 install` — the only command that verifies the bundle.
   `test/bundle-survives-npm.test.js` now packs, extracts and installs.
+- **Roo Code and Kilocode are no longer supported tools, from 2026-12-22
+  (Story 39.16).** `roo-code` and `kilocode` are gone from the agent registry.
+  The supported set is `claude-code`, `gemini`, `copilot`, `cline`, `cursor`,
+  `antigravity` and `opencode`, and that is what the wizard offers, what
+  `--tools` accepts and what the plugin's `compatible_tools` advertises. A PO
+  decision, taken while reading the `4.0.0-beta.4` install transcript: neither
+  editor is used here, and every tool on the list is a standing cost on
+  install, injection, scoping, uninstall and the smoke matrix. It is not a
+  judgement about the editors.
+  `--tools roo-code` now **fails before anything is written**, naming the tool,
+  the release that dropped it and the tools that remain. Until this change
+  there was no validation of `--tools` at all: an unknown id was filed under
+  "no Skills CLI --agent target" mid-install, and the run reported success
+  having written nothing for it.
+  Nothing is removed from a machine that already has it. The
+  `.roo/skills` → `.agents/skills` and `.kilocode/skills` → `.agents/skills`
+  migrations stay, `uninstall --profile-artifacts` still strips the ma-agents
+  block from `.roo/rules/00-ma-agents.md` and the ma-agents slugs from
+  `.roomodes`, and `update` on a project whose `install.json` names a retired
+  tool drops that tool, says so, and updates the rest.
+  `.roomodes` has no writer any more: `roo-code` carried the only
+  `extraInstructionTemplates` entry in the registry, so NFR47's `fileRegex`
+  gate is no longer part of what ma-agents installs. `lib/merge/roomodes.js`
+  and `lib/templates/roomodes.template.yaml` are kept because uninstall and
+  reconfigure still read them to clean up an older install.
 
 ### Known limitations
 

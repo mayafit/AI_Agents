@@ -4819,7 +4819,7 @@ async function installWizard(preselectedSkill, preselectedAgents, customPath, fo
   }
 
   // Bug 27.16 — if BMAD populated the shared `.agents/skills` dir but no
-  // .agents-targeting agent (copilot/kilocode/roo-code) was selected, the
+  // .agents-targeting agent (copilot, since Story 39.16) was selected, the
   // standalone catalog + MANIFEST.yaml were never written there. Backfill them
   // so the dir is never BMAD-only without the MANIFEST.yaml the instruction
   // block points agents at. No-op when an .agents agent was selected or no

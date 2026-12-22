@@ -12,7 +12,7 @@ name: Multi-Tool Smoke (3.x - retired on main)
 #   - 3.x is FROZEN. `maint/3.x` has zero commits that are not also on main
 #     (its tip is `cut v3.18.1`), and 3.18.x ships from THERE, not from main.
 #     These jobs were testing a copy of 3.x that nobody releases.
-#   - the coverage they gave - each of the five tools gets its skills in its
+#   - the coverage they gave - each supported tool gets its skills in its
 #     own directory - now runs against the installer main DOES ship, in
 #     `.github/scripts/v7-install-smoke.sh`, reusing the bundle that job has
 #     already built. One install per tool, no extra bundle build.
@@ -20,6 +20,15 @@ name: Multi-Tool Smoke (3.x - retired on main)
 # The file is kept rather than deleted so `maint/3.x` keeps a working
 # tool-routing gate and so the history of why it stopped running is here.
 # Story 39.5 decides whether the 3.x code goes; that is gated on Story 36.7.
+#
+# Story 39.16 trimmed the matrix below to the three tools main still supports.
+# That is a change to a file main does not run, made so main is internally
+# consistent: the matrix, FLAGSHIP_TOOL_IDS in test/routing-parity.test.js and
+# the comment on lib/agents.js's `gemini` entry are three statements of one
+# fact, and a reader who finds two of them agreeing and this one listing two
+# tools the registry has never heard of learns nothing good. `maint/3.x` has
+# its own copy of this file, with all five, and 3.18.x still supports all
+# five; nothing here changes that.
 # ===========================================================================
 
 # Story 22.10 — Multi-tool install verification (FR192, NFR52).
@@ -89,19 +98,21 @@ jobs:
         # metacharacters (`/`, spaces, quotes). `matrix.tool.name` is
         # interpolated into SCRATCH_ROOT and used as an `--agent` arg;
         # an unsafe id would enable path-traversal or arg injection.
-        # Today all five entries are safe; keep the constraint in mind
+        # Today all three entries are safe; keep the constraint in mind
         # when adding a new tool to lib/agents.js.
+        #
+        # This list and FLAGSHIP_TOOL_IDS in test/routing-parity.test.js are
+        # two halves of one fact; that test's 1.2 guard fails if an IDE agent
+        # bmad-method routes is in neither. Story 39.16 retired roo-code and
+        # kilocode, which were AC 2's "extended set", so the matrix is back
+        # to AC 1's minimum set.
         tool:
           # Minimum set per Story AC 1.
           - { name: claude-code, skills_dir: .claude/skills }
-          # bmad-method 6.5.0 moved github-copilot, roo, and kilo platforms
-          # to the shared .agents/skills/ directory (platform-codes.yaml).
+          # bmad-method 6.5.0 moved github-copilot to the shared
+          # .agents/skills/ directory (platform-codes.yaml).
           - { name: copilot,     skills_dir: .agents/skills }
           - { name: cline,       skills_dir: .cline/skills }
-          # Extended set per Story AC 2 — the disconnected-friendly IDEs
-          # most likely to be used by ma-agents end users.
-          - { name: roo-code,    skills_dir: .agents/skills }
-          - { name: kilocode,    skills_dir: .agents/skills }
 
     steps:
       - name: Checkout

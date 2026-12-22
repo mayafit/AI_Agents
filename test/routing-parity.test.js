@@ -71,12 +71,12 @@ const PERSONA_SKILL_IDS = Object.freeze([
 // MUST stay in sync with `.github/workflows/multi-tool-smoke.yml`'s
 // matrix.tool list. A new entry here without a matrix entry (or vice
 // versa) means the safety net has a hole.
+// Story 39.16 retired `roo-code` and `kilocode`; five became three, here and
+// in the workflow matrix together (test 4.2 below fails if they drift apart).
 const FLAGSHIP_TOOL_IDS = Object.freeze([
   'claude-code',
   'copilot',
   'cline',
-  'roo-code',
-  'kilocode',
 ]);
 
 let passed = 0;
@@ -570,9 +570,12 @@ test(
       PLATFORM_PATH_DIVERGENCES,
       getBmadPlatformCode
     );
+    // 8 before Story 39.16 retired two tools; the guard is anti-vacuity, so
+    // it tracks the registry's real size rather than pinning a number nobody
+    // revisits. Lowered deliberately, with the count stated.
     assert.ok(
-      compared >= 8,
-      `anti-vacuity: expected at least 8 tools to be compared against upstream, got ${compared}`
+      compared >= 6,
+      `anti-vacuity: expected at least 6 tools to be compared against upstream, got ${compared}`
     );
     if (findings.length > 0) {
       throw new Error(

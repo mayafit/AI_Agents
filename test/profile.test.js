@@ -115,7 +115,7 @@ async function runAll() {
       const original = {
         manifestVersion: '1.1.0',
         agent: 'claude-code',
-        agents: ['claude-code', 'roo-code'],
+        agents: ['claude-code', 'copilot'],
         scope: 'project',
         skills: { foo: { version: '1.0.0', installedAt: '2026-01-01T00:00:00Z' } },
         customField: 'preserved'
@@ -125,7 +125,7 @@ async function runAll() {
       const parsed = JSON.parse(fs.readFileSync(path.join(dir, '.ma-agents.json'), 'utf-8'));
       assert.strictEqual(parsed.profile, 'on-prem');
       assert.strictEqual(parsed.agent, 'claude-code');
-      assert.deepStrictEqual(parsed.agents, ['claude-code', 'roo-code']);
+      assert.deepStrictEqual(parsed.agents, ['claude-code', 'copilot']);
       assert.strictEqual(parsed.scope, 'project');
       assert.deepStrictEqual(parsed.skills, original.skills);
       assert.strictEqual(parsed.customField, 'preserved', 'unknown fields must also be preserved');

@@ -92,9 +92,10 @@ function buildMockPostInstall(subdir, opts = {}) {
 
     // Simulate the deployed plugin layout across the live IDE tool dirs. The
     // list is derived from the agent registry (IDE_SKILL_DIRS) so it always
-    // matches what `getDeployedSkillsRoots` will enumerate — copilot/roo-code/
-    // kilocode now share the consolidated `.agents/skills` target, so the
-    // distinct-dir count is registry-driven, not a hard-coded 5.
+    // matches what `getDeployedSkillsRoots` will enumerate — `copilot` uses
+    // the consolidated `.agents/skills` target (as did roo-code and kilocode
+    // before Story 39.16 retired them), so the distinct-dir count is
+    // registry-driven, not a hard-coded 5.
     // A per-persona SKILL.md is created in each so we can assert which targets
     // received the translated block.
     const tools = opts.tools || IDE_SKILL_DIRS;
