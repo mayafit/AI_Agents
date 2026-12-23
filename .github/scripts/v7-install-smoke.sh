@@ -108,8 +108,28 @@ grep -q '<!-- ma-agents:start -->' "$P/AGENTS.md" || fail "AGENTS.md carries no 
 # Story 39.11: the block names UV_PYTHON, not a managed-interpreter directory.
 # Both halves are asserted - the new variable present AND the old one gone -
 # because a block that dropped the setting without replacing it would leave the
-# coding tool free to activate a Python the cp311 wheels do not fit.
-grep -q 'UV_PYTHON=3.11' "$P/AGENTS.md" || fail "the block does not state UV_PYTHON=3.11"
+# coding tool free to activate a Python the wheelhouse has no wheels for.
+#
+# Story 39.14 made that value a RANGE (`>=3.11,<3.14`), quoted, because the
+# wheelhouse now carries a wheel set per supported minor. The expected string
+# is READ FROM THE INSTALLED WHEELHOUSE rather than written here: a second
+# hardcoded version list is what AC2 forbids, and the copy nobody edits is the
+# one that goes stale - this assertion itself was that copy, still demanding
+# `UV_PYTHON=3.11` after the installer had stopped writing it.
+want_py=$(node -e 'process.stdout.write(require(process.argv[1]).readPythonSupport(process.argv[2]).requirement)' \
+  "$PKG/lib/bundle-runtime.js" "$P/.ma-agents/runtime" 2>/dev/null)
+if [ -z "$want_py" ]; then
+  fail "could not read the supported Python range from the installed wheelhouse manifest"
+else
+  say "  the wheelhouse supports $want_py"
+  grep -q "UV_PYTHON='$want_py'" "$P/AGENTS.md" \
+    || fail "the block does not state UV_PYTHON='$want_py': $(grep -o 'UV_PYTHON[^\`]*' "$P/AGENTS.md" | head -1)"
+  # The quoting is the assertion, not decoration: an unquoted
+  # UV_PYTHON=>=3.11,<3.14 pasted into a shell is two redirections, a file
+  # named `=3.11,` and an EMPTY UV_PYTHON - which disables the pin silently.
+  grep -q 'UV_PYTHON=>=' "$P/AGENTS.md" \
+    && fail "the block states the range unquoted; pasting it into a shell would redirect and clear UV_PYTHON"
+fi
 grep -q 'UV_PYTHON_INSTALL_DIR' "$P/AGENTS.md" && fail "the block still names UV_PYTHON_INSTALL_DIR; there is no managed interpreter since Story 39.11"
 # A KEY assignment, not the substring: uv.toml carries a comment explaining why
 # `python-install-dir` is absent, and a plain `grep -q` matched that comment and
