@@ -133,7 +133,7 @@ This means you can optionally create agent-tailored versions of your instruction
 skills/code-review/
 ├── skill.json
 ├── SKILL.md              ← Fallback for any agent without a specific template
-├── generic.md            ← Used by Gemini, Copilot, Cursor, Kilocode
+├── generic.md            ← Used by Gemini, Copilot, Cursor
 ├── claude-code.md        ← Used only by Claude Code
 └── cline.md              ← Used only by Cline
 ```
@@ -231,20 +231,6 @@ alwaysApply: false
 Cline loads skills from `.cline/skills/` using a progressive three-level system: metadata (name + description from frontmatter) loads at startup, full instructions load when triggered, and bundled files (`docs/`, `templates/`, `scripts/`) load on-demand. The `name` in frontmatter must match the directory name (kebab-case). Description should be under 1024 characters and specify trigger phrases.
 
 **Resource directory mapping:** The installer maps `references/` → `docs/` and `assets/` → `templates/` for Cline, matching its native structure.
-
-### Kilocode
-
-**Install path:** `.kilocode/skills/<skill-name>/`
-
-```
-.kilocode/skills/
-└── my-skill/
-    ├── SKILL.md              ← Instructions with injected frontmatter
-    ├── scripts/              ← Executable scripts (if exists)
-    └── references/           ← Static documentation (if exists)
-```
-
-Kilocode natively uses `.kilocode/rules/` for generic rules and `.kilocode/rules-<mode>/` for mode-specific rules. The installer places skills in `.kilocode/skills/` using the standard folder structure. Kilocode also reads `.clinerules` as a fallback.
 
 ---
 
@@ -356,7 +342,6 @@ Each agent has a `template` ID that determines which instruction file the instal
 | GitHub Copilot | `generic`      | `generic.md` → `SKILL.md`                     |
 | Cursor         | `generic`      | `generic.md` → `SKILL.md`                     |
 | Cline          | `cline`        | `cline.md` → `generic.md` → `SKILL.md`        |
-| Kilocode       | `generic`      | `generic.md` → `SKILL.md`                     |
 
 ---
 
@@ -371,7 +356,6 @@ Default installation is **project-level** (relative to where `npx ma-agents` is 
 | GitHub Copilot | `.github/copilot/skills/`            | `~/AppData/Roaming/GitHub Copilot/skills/` (Win)         |
 | Cursor         | `.cursor/skills/`                     | `~/AppData/Roaming/Cursor/User/skills/` (Win)            |
 | Cline          | `.cline/skills/`                      | `~/AppData/.../saoudrizwan.claude-dev/skills/` (Win)     |
-| Kilocode       | `.kilocode/skills/`                   | `~/AppData/Roaming/Kilocode/skills/` (Win)               |
 
 Use `--global` flag to install to user-level paths instead:
 ```bash

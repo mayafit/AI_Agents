@@ -7,7 +7,7 @@
  * Contract under test (applyOnPremPhasePrefixToDeployedSkills):
  *   1. On-prem profile → prefix block injected into every deployed persona
  *      SKILL.md across all tool skill-dirs (claude-code, copilot, cline,
- *      roo-code, kilocode).
+ *      cursor, antigravity, opencode, gemini).
  *   2. Standard profile → no-op (zero writes; zero prefix content anywhere).
  *   3. Idempotent — re-running replaces the marker block in place, byte-stable.
  *   4. Tool not installed → not touched (no directory is created).

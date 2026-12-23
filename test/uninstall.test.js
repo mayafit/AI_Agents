@@ -192,8 +192,13 @@ async function runAll() {
   // ---------------------------------------------------------------------------
   // 11.3  .roomodes owned slug removal; user slug survives
   // ---------------------------------------------------------------------------
+  // Story 39.16 retired `roo-code`, the tool that stamped `.roomodes`. The
+  // cleanup stays and so does this test: the file it removes slugs from is a
+  // leftover on a machine that installed before 4.0.0, which is precisely who
+  // runs `uninstall --profile-artifacts`. The project is set up with
+  // `claude-code` because the manifest's tool list has never driven this path.
   await test('11.3 .roomodes: owned slugs removed, user slug preserved (AC #4)', silenceLogs(async () => {
-    const dir = setupProject({ profile: 'standard', agents: ['roo-code'] });
+    const dir = setupProject({ profile: 'standard', agents: ['claude-code'] });
     try {
       const yaml = require('js-yaml');
       const roomodesContent = {

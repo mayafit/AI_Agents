@@ -1,13 +1,18 @@
 #!/usr/bin/env node
 /**
- * Story 21.9 — End-to-end NFR44/NFR46/NFR47 integration tests.
+ * Story 21.9 — End-to-end NFR44/NFR46 integration tests.
+ *
+ * Story 39.16 removed cases (d) and (e). Both tested `.roomodes`: the
+ * slug-collision merge and NFR47's fileRegex matrix. `.roomodes` was stamped
+ * by `roo-code` alone (its `extraInstructionTemplates`), and retiring the tool
+ * retired the file with it, so there is no longer a writer for either case to
+ * exercise. The NFR44/NFR46 cases that remain never needed roo-code: they are
+ * about the instruction block, and `claude-code` carries that.
  *
  * AC coverage:
  *   (a)  NFR44  — standard profile: no /no_think, str_replace_editor, ~/.claude/ anywhere
  *   (b)  NFR44  — on-prem profile: the three literals ARE present in instruction files
  *   (c)  NFR46  — two consecutive on-prem installs → byte-identical marker-block content
- *   (d)  slug-collision — bmad-dev overwritten; my-custom-mode preserved
- *   (e)  NFR47  — .roomodes fileRegex patterns enforce BMAD mode file restrictions
  *   (f)  AC #6  — profile round-trip: standard → on-prem → standard CLAUDE.md identical
  *   (g)  persona — on-prem: bmm-pm critical_actions[0] contains /no_think (applyPersonaPhasePrefix)
  *   (h)  docs   — vllm deployment doc NOT stamped into target projects
@@ -18,7 +23,6 @@ const assert = require('assert');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
-const yaml = require('js-yaml');
 
 let passed = 0;
 let failed = 0;
@@ -39,7 +43,6 @@ async function test(name, fn) {
 // ── Imports ──────────────────────────────────────────────────────────────────
 const {
   _testUpdateAgentInstructions: updateAgentInstructions,
-  stampExtraInstructionTemplates,
   composeInstructionBlock,
 } = require('../lib/installer');
 const { setProfile, getProfile } = require('../lib/profile');
@@ -64,8 +67,15 @@ function extractMarkerBlock(text) {
 }
 
 /**
- * Run a minimal install: inject claude-code instruction block + roo-code
- * (which has extraInstructionTemplates that produce .roomodes).
+ * Run a minimal install: inject the claude-code instruction block.
+ *
+ * This used to also install `roo-code` for its `.roomodes` template. Story
+ * 39.16 retired that tool, and it was the only declarer of the
+ * `yaml-customModes` merger, so there is no `.roomodes` left to produce.
+ * (`opencode` still declares `extraInstructionTemplates` for `AGENTS.md`
+ * under the `markdown-markers` merger; that path is covered by
+ * test/onprem-layer.test.js and test/instruction-block-git.test.js, and the
+ * cases here only ever asserted `CLAUDE.md`.)
  * cwd is temporarily changed to projectRoot so relative-path resolution inside
  * installer helpers stays consistent with the real CLI invocation.
  */
@@ -76,13 +86,6 @@ async function runMinimalInstall(projectRoot, opts = {}) {
     const claudeAgent = agents.getAgent('claude-code');
     if (claudeAgent) {
       await updateAgentInstructions(claudeAgent, projectRoot, opts);
-    }
-    const rooAgent = agents.getAgent('roo-code');
-    if (rooAgent) {
-      await updateAgentInstructions(rooAgent, projectRoot, opts);
-      if (Array.isArray(rooAgent.extraInstructionTemplates) && rooAgent.extraInstructionTemplates.length > 0) {
-        await stampExtraInstructionTemplates(rooAgent, projectRoot, opts);
-      }
     }
   } finally {
     process.chdir(cwdOriginal);
@@ -110,15 +113,6 @@ async function runAll() {
       assert.ok(!content.includes('/no_think'), 'CLAUDE.md must not contain /no_think in standard profile (NFR44)');
       assert.ok(!content.includes('str_replace_editor'), 'CLAUDE.md must not contain str_replace_editor in standard profile (NFR44)');
       assert.ok(!content.includes('~/.claude/'), 'CLAUDE.md must not contain ~/.claude/ in standard profile (NFR44)');
-
-      // Also check .roomodes if it was created
-      const roomodes = path.join(dir, '.roomodes');
-      if (fs.existsSync(roomodes)) {
-        const rm = fs.readFileSync(roomodes, 'utf-8');
-        assert.ok(!rm.includes('/no_think'), '.roomodes must not contain /no_think in standard profile (NFR44)');
-        assert.ok(!rm.includes('str_replace_editor'), '.roomodes must not contain str_replace_editor in standard profile (NFR44)');
-        assert.ok(!rm.includes('~/.claude/'), '.roomodes must not contain ~/.claude/ in standard profile (NFR44)');
-      }
     } finally { cleanup(dir); }
   });
 
@@ -162,145 +156,6 @@ async function runAll() {
 
       assert.strictEqual(block2, block1, 'marker-block content must be byte-identical across two consecutive installs (NFR46)');
 
-      // Also verify .roomodes if present
-      const roomodes = path.join(dir, '.roomodes');
-      if (fs.existsSync(roomodes)) {
-        const rm1 = fs.readFileSync(roomodes, 'utf-8');
-        await runMinimalInstall(dir, { yesMode: true });
-        const rm2 = fs.readFileSync(roomodes, 'utf-8');
-        assert.strictEqual(rm2, rm1, '.roomodes must be byte-identical across consecutive installs (NFR46)');
-      }
-    } finally { cleanup(dir); }
-  });
-
-  // ── (d) .roomodes slug-collision: ma-agents slugs overwrite; user slugs preserved ──
-
-  await test('slug-collision: ma-agents slugs overwrite; user slugs preserved', async () => {
-    const dir = mktemp();
-    try {
-      setProfile(dir, 'standard');
-
-      // Seed a .roomodes with one colliding slug and one non-colliding slug
-      const existingRoomodes = yaml.dump({
-        customModes: [
-          {
-            slug: 'bmad-dev',
-            name: 'User Custom Dev (should be overwritten)',
-            roleDefinition: 'user-defined role for dev',
-            groups: ['read']
-          },
-          {
-            slug: 'my-custom-mode',
-            name: 'My Custom Mode',
-            roleDefinition: 'a project-specific mode',
-            groups: ['read', 'edit']
-          }
-        ]
-      });
-      fs.writeFileSync(path.join(dir, '.roomodes'), existingRoomodes, 'utf-8');
-
-      const cwdOriginal = process.cwd();
-      process.chdir(dir);
-      try {
-        const rooAgent = agents.getAgent('roo-code');
-        if (rooAgent && Array.isArray(rooAgent.extraInstructionTemplates) && rooAgent.extraInstructionTemplates.length > 0) {
-          await stampExtraInstructionTemplates(rooAgent, dir);
-        }
-      } finally {
-        process.chdir(cwdOriginal);
-      }
-
-      const merged = yaml.load(fs.readFileSync(path.join(dir, '.roomodes'), 'utf-8'));
-      assert.ok(Array.isArray(merged.customModes), 'customModes must be an array');
-
-      const devMode = merged.customModes.find(m => m.slug === 'bmad-dev');
-      assert.ok(devMode, 'bmad-dev slug must be present');
-      assert.notStrictEqual(
-        devMode.name,
-        'User Custom Dev (should be overwritten)',
-        'bmad-dev must be overwritten with the ma-agents version'
-      );
-
-      const customMode = merged.customModes.find(m => m.slug === 'my-custom-mode');
-      assert.ok(customMode, 'my-custom-mode slug must be preserved');
-      assert.strictEqual(customMode.name, 'My Custom Mode', 'user slug name must be preserved byte-for-byte');
-      assert.strictEqual(customMode.roleDefinition, 'a project-specific mode', 'user slug roleDefinition must be preserved');
-    } finally { cleanup(dir); }
-  });
-
-  // ── (e) NFR47: .roomodes fileRegex matrix ─────────────────────────────────
-
-  await test('NFR47: .roomodes fileRegex patterns enforce BMAD mode file restrictions', async () => {
-    const dir = mktemp();
-    try {
-      setProfile(dir, 'standard');
-
-      const cwdOriginal = process.cwd();
-      process.chdir(dir);
-      try {
-        const rooAgent = agents.getAgent('roo-code');
-        if (rooAgent) {
-          await updateAgentInstructions(rooAgent, dir);
-          if (Array.isArray(rooAgent.extraInstructionTemplates) && rooAgent.extraInstructionTemplates.length > 0) {
-            await stampExtraInstructionTemplates(rooAgent, dir);
-          }
-        }
-      } finally {
-        process.chdir(cwdOriginal);
-      }
-
-      const roomodesPath = path.join(dir, '.roomodes');
-      assert.ok(fs.existsSync(roomodesPath), '.roomodes must be created by roo-code install');
-      const parsed = yaml.load(fs.readFileSync(roomodesPath, 'utf-8'));
-      assert.ok(Array.isArray(parsed.customModes), 'customModes must be an array');
-
-      const bySlug = Object.fromEntries(parsed.customModes.map(m => [m.slug, m]));
-
-      /**
-       * Extract the fileRegex from the 'edit' group entry if it has a config object.
-       * Returns a RegExp if found, null if bare 'edit' string (unrestricted).
-       */
-      function getEditFileRegex(mode) {
-        if (!mode || !Array.isArray(mode.groups)) return null;
-        for (const g of mode.groups) {
-          if (Array.isArray(g) && g[0] === 'edit' && g[1] && typeof g[1].fileRegex === 'string') {
-            return new RegExp(g[1].fileRegex);
-          }
-        }
-        return null;
-      }
-
-      // bmad-pm: accepts .md, rejects .ts / .py / .js
-      const pmRegex = getEditFileRegex(bySlug['bmad-pm']);
-      assert.ok(pmRegex !== null, 'bmad-pm must have a fileRegex on edit group (NFR47)');
-      assert.ok(pmRegex.test('plan.md'), 'bmad-pm fileRegex must accept .md');
-      assert.ok(!pmRegex.test('app.ts'), 'bmad-pm fileRegex must reject .ts');
-      assert.ok(!pmRegex.test('script.py'), 'bmad-pm fileRegex must reject .py');
-      assert.ok(!pmRegex.test('index.js'), 'bmad-pm fileRegex must reject .js');
-
-      // bmad-architect: accepts .md / .xml / .drawio, rejects .ts / .py / .js
-      const archRegex = getEditFileRegex(bySlug['bmad-architect']);
-      assert.ok(archRegex !== null, 'bmad-architect must have a fileRegex on edit group (NFR47)');
-      assert.ok(archRegex.test('arch.md'), 'bmad-architect fileRegex must accept .md');
-      assert.ok(archRegex.test('diagram.drawio'), 'bmad-architect fileRegex must accept .drawio');
-      assert.ok(archRegex.test('model.xml'), 'bmad-architect fileRegex must accept .xml');
-      assert.ok(!archRegex.test('app.ts'), 'bmad-architect fileRegex must reject .ts');
-      assert.ok(!archRegex.test('script.py'), 'bmad-architect fileRegex must reject .py');
-
-      // bmad-techlead: accepts .md / .json / .yaml, rejects .ts / .py
-      const tlRegex = getEditFileRegex(bySlug['bmad-techlead']);
-      assert.ok(tlRegex !== null, 'bmad-techlead must have a fileRegex on edit group (NFR47)');
-      assert.ok(tlRegex.test('notes.md'), 'bmad-techlead fileRegex must accept .md');
-      assert.ok(tlRegex.test('package.json'), 'bmad-techlead fileRegex must accept .json');
-      assert.ok(tlRegex.test('config.yaml'), 'bmad-techlead fileRegex must accept .yaml');
-      assert.ok(!tlRegex.test('app.ts'), 'bmad-techlead fileRegex must reject .ts');
-      assert.ok(!tlRegex.test('script.py'), 'bmad-techlead fileRegex must reject .py');
-
-      // bmad-dev: no fileRegex restriction (full access — bare "edit" string in groups)
-      const devRegex = getEditFileRegex(bySlug['bmad-dev']);
-      assert.strictEqual(devRegex, null, 'bmad-dev must have NO fileRegex restriction (full edit access)');
-      const devGroups = bySlug['bmad-dev'].groups;
-      assert.ok(devGroups.includes('edit'), 'bmad-dev must have bare "edit" in groups');
     } finally { cleanup(dir); }
   });
 

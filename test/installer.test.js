@@ -145,7 +145,7 @@ async function runAll() {
       const original = {
         manifestVersion: '1.2.0',
         agent: 'claude-code',
-        agents: ['claude-code', 'roo-code'],
+        agents: ['claude-code', 'copilot'],
         scope: 'project',
         skills: { 'add-sprint': { version: '1.0.0', installedAt: '2026-01-01T00:00:00Z' } },
       };
@@ -193,8 +193,8 @@ async function runAll() {
         scope: 'project',
         skills: {},
       });
-      const m = ensureManifest(dir, 'roo-code', 'project');
-      assert.deepStrictEqual(m.agents, ['claude-code', 'roo-code'], 'new agent appended');
+      const m = ensureManifest(dir, 'copilot', 'project');
+      assert.deepStrictEqual(m.agents, ['claude-code', 'copilot'], 'new agent appended');
       assert.strictEqual(m.agent, 'claude-code', 'agent stays first entry');
       // Idempotent: re-ensuring an already-present agent does not duplicate.
       const m2 = ensureManifest(dir, 'claude-code', 'project');

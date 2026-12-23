@@ -74,7 +74,7 @@ The wizard asks six questions:
 
 1. **Install scope** — `project` (default) or `global`.
 2. **Coding tools** — `claude-code` (pre-selected), `gemini`, `copilot`,
-   `kilocode`, `cline`, `roo-code`, `cursor`, `antigravity`, `opencode`.
+   `cline`, `cursor`, `antigravity`, `opencode`.
 3. **Modules** — see the table below.
 4. **Per-module config answers** — only for modules that declare questions.
    `core-tools` asks for a design system and `method` for the repository

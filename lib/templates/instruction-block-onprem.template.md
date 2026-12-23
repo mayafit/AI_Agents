@@ -55,7 +55,7 @@ serving layer produces a tool-not-found error or, worse, a silent no-op.
   `computer_use_*`, or any other tool whose name includes `str_replace_editor`
   or matches Anthropic-specific tool schemas.
 - Use only tools enumerated in the active tool manifest (`MANIFEST.yaml`) or
-  the IDE's native tool surface (Roo Code, Cline, OpenCode native tools).
+  the IDE's native tool surface (Claude Code, Cline, OpenCode native tools).
 - When you want to edit a file, use the native file-write tool of the active
   agent — not `str_replace_editor`. If unsure what tool is available, list
   available tools or ask the user before emitting a tool call.

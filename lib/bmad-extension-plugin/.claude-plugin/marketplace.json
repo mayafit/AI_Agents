@@ -20,16 +20,12 @@
     "sqa",
     "claude-code",
     "copilot",
-    "cline",
-    "roo-code",
-    "kilocode"
+    "cline"
   ],
   "compatible_tools": [
     "claude-code",
     "copilot",
-    "cline",
-    "roo-code",
-    "kilocode"
+    "cline"
   ],
   "bmad_min_version": "6.10.0",
   "plugins": [

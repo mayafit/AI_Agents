@@ -21,16 +21,20 @@
  *        rendered injection surface (excluding AGENTS.md's legitimate
  *        ~/.claude/ Critical Behavior Rules exception — AC #4)
  *   7.8  Fresh on-prem-profile install: three literals present in every
- *        rendered injection surface (including .roomodes customInstructions
- *        for each of the four ma-agents-owned modes)
+ *        rendered injection surface
  *   7.9  Two consecutive on-prem installs produce byte-identical content
  *        inside the marker region (NFR46)
  *   7.10 NFR18 — opencode.json has exactly one [ma-agents] entry after
  *        on-prem install; other keys untouched; instructions[] length stable
- *   7.11 NFR47 — .roomodes fileRegex patterns byte-identical between
- *        standard and on-prem renders (content diff only in customInstructions)
  *   7.12 Shape A (AC #7 resolution) — AGENTS.md on-prem render carries
  *        /no_think inside the marker block
+ *
+ * Story 39.16 removed 7.11 and every `.roomodes` assertion here. `.roomodes`
+ * was stamped by `roo-code` alone, the only declarer of the
+ * `yaml-customModes` merger, and that tool is retired. The
+ * `stampExtraInstructionTemplates` calls below are KEPT and still live:
+ * `opencode` declares an `extraInstructionTemplates` entry for `AGENTS.md`
+ * under the `markdown-markers` merger, which 7.8 and 7.12 assert.
  */
 'use strict';
 
@@ -86,7 +90,7 @@ async function installAllInjectionSurfaces(projectRoot, opts = {}) {
   // + extraInstructionTemplates). BMAD-category agents are skipped — their
   // instruction files do not exist in a fresh install and 21.2 AC #9 preserves
   // the "BMAD agent file not yet deployed" skip.
-  const ids = ['claude-code', 'gemini', 'copilot', 'kilocode', 'cline', 'roo-code', 'cursor', 'antigravity', 'opencode'];
+  const ids = ['claude-code', 'gemini', 'copilot', 'cline', 'cursor', 'antigravity', 'opencode'];
   const cwdOriginal = process.cwd();
   process.chdir(projectRoot);
   try {
@@ -173,13 +177,10 @@ async function runAll() {
         '.claude/CLAUDE.md',
         '.cline/clinerules.md',
         '.clinerules',
-        '.roo/rules/00-ma-agents.md',
         '.cursor/cursor.md',
-        '.kilocode/kilocode.md',
         '.github/copilot-instructions.md',
         '.gemini/gemini.md',
-        '.antigravity/antigravity.md',
-        '.roomodes'
+        '.antigravity/antigravity.md'
       ];
       // Sanity guard: the standard-profile install MUST actually render at least
       // the canonical Claude Code instruction file. Otherwise the loop below
@@ -230,21 +231,16 @@ async function runAll() {
         '.claude/CLAUDE.md',
         '.cline/clinerules.md',
         '.clinerules',
-        '.roo/rules/00-ma-agents.md',
         '.cursor/cursor.md',
-        '.kilocode/kilocode.md',
         '.github/copilot-instructions.md',
         '.gemini/gemini.md',
         '.antigravity/antigravity.md',
-        'AGENTS.md',
-        '.roomodes'
+        'AGENTS.md'
       ];
       // Sanity guard — the on-prem install MUST render the marker-bearing surfaces.
       // Without this, a regression that drops every surface would pass the loop vacuously.
       assert.ok(fs.existsSync(path.join(dir, '.claude/CLAUDE.md')),
         'sanity: on-prem install must render .claude/CLAUDE.md');
-      assert.ok(fs.existsSync(path.join(dir, '.roomodes')),
-        'sanity: on-prem install must render .roomodes');
       assert.ok(fs.existsSync(path.join(dir, 'AGENTS.md')),
         'sanity: on-prem install must render AGENTS.md');
 
@@ -267,21 +263,6 @@ async function runAll() {
         assert.ok(maEntries[0].includes('str_replace_editor'));
         assert.ok(maEntries[0].includes('~/.claude/'));
       }
-
-      // .roomodes AC #6: /no_think present inside EACH of the four ma-agents mode customInstructions
-      const roomodesPath = path.join(dir, '.roomodes');
-      if (fs.existsSync(roomodesPath)) {
-        const yaml = fs.readFileSync(roomodesPath, 'utf-8');
-        const modes = ['bmad-pm', 'bmad-architect', 'bmad-techlead', 'bmad-dev'];
-        for (const slug of modes) {
-          const idx = yaml.indexOf(`slug: ${slug}`);
-          assert.ok(idx >= 0, `mode ${slug} present`);
-          // Find the extent of this mode (until the next "- slug:" or EOF)
-          const nextIdx = yaml.indexOf('- slug:', idx + 1);
-          const modeText = nextIdx > 0 ? yaml.slice(idx, nextIdx) : yaml.slice(idx);
-          assert.ok(modeText.includes('/no_think'), `.roomodes mode ${slug} customInstructions missing /no_think in on-prem profile`);
-        }
-      }
     } finally { cleanup(dir); }
   });
 
@@ -292,7 +273,7 @@ async function runAll() {
       setProfile(dir, 'on-prem');
       await installAllInjectionSurfaces(dir);
       const snap1 = {};
-      const files = ['.claude/CLAUDE.md', '.clinerules', '.cline/clinerules.md', '.roo/rules/00-ma-agents.md', 'AGENTS.md', '.roomodes'];
+      const files = ['.claude/CLAUDE.md', '.clinerules', '.cline/clinerules.md', 'AGENTS.md'];
       for (const f of files) {
         const p = path.join(dir, f);
         if (fs.existsSync(p)) snap1[f] = fs.readFileSync(p, 'utf-8');
@@ -301,16 +282,13 @@ async function runAll() {
       for (const f of Object.keys(snap1)) {
         const p = path.join(dir, f);
         const after = fs.readFileSync(p, 'utf-8');
-        // For marker-bearing files compare the marker block region for byte-identity.
-        // .roomodes (YAML) compares full file.
-        if (f === '.roomodes') {
-          assert.strictEqual(after, snap1[f], `${f}: re-install not byte-identical`);
-        } else {
-          const b1 = extractMarkerBlock(snap1[f]);
-          const b2 = extractMarkerBlock(after);
-          assert.ok(b1 !== null && b2 !== null, `${f}: marker block present`);
-          assert.strictEqual(b2, b1, `${f}: marker block not byte-identical across installs`);
-        }
+        // Every file left here is marker-bearing: compare the marker block
+        // region for byte-identity. (`.roomodes` was the one structural-YAML
+        // exception and went with roo-code in Story 39.16.)
+        const b1 = extractMarkerBlock(snap1[f]);
+        const b2 = extractMarkerBlock(after);
+        assert.ok(b1 !== null && b2 !== null, `${f}: marker block present`);
+        assert.strictEqual(b2, b1, `${f}: marker block not byte-identical across installs`);
       }
     } finally { cleanup(dir); }
   });
@@ -358,33 +336,6 @@ async function runAll() {
       assert.strictEqual(maEntries2.length, 1, 'still exactly one ma-agents entry after re-install');
       assert.strictEqual(data.instructions.length, lenAfter1, 'instructions[] length stable across re-install');
     } finally { cleanup(dir); }
-  });
-
-  // 7.11 — NFR47: .roomodes fileRegex patterns byte-identical standard vs on-prem
-  await test('7.11 NFR47 — .roomodes fileRegex identical between standard and on-prem renders', async () => {
-    const dirS = mktemp();
-    const dirO = mktemp();
-    try {
-      setProfile(dirS, 'standard');
-      setProfile(dirO, 'on-prem');
-      const roo = agents.getAgent('roo-code');
-      assert.ok(roo);
-      for (const dir of [dirS, dirO]) {
-        const cwdOriginal = process.cwd();
-        process.chdir(dir);
-        try {
-          await updateAgentInstructions(roo, dir);
-          await stampExtraInstructionTemplates(roo, dir);
-        } finally { process.chdir(cwdOriginal); }
-      }
-      const yS = fs.readFileSync(path.join(dirS, '.roomodes'), 'utf-8');
-      const yO = fs.readFileSync(path.join(dirO, '.roomodes'), 'utf-8');
-      const re = /fileRegex:\s*([^\n]+)/g;
-      const mS = [...yS.matchAll(re)].map(m => m[1].trim());
-      const mO = [...yO.matchAll(re)].map(m => m[1].trim());
-      assert.ok(mS.length >= 3, 'at least 3 fileRegex patterns expected');
-      assert.deepStrictEqual(mO, mS, 'fileRegex sequence must be byte-identical across profiles');
-    } finally { cleanup(dirS); cleanup(dirO); }
   });
 
   // 7.12 — Shape A: AGENTS.md on-prem carries /no_think inside the marker block

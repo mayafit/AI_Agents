@@ -1,6 +1,6 @@
 # ma-agents
 
-A universal NPX tool to install AI coding agent skills. Write skills once, install them across Claude Code, Gemini, Copilot, Cline, Cursor, Kilocode, and Roo Code.
+A universal NPX tool to install AI coding agent skills. Write skills once, install them across Claude Code, Gemini, Copilot, Cline, Cursor, Antigravity, and OpenCode.
 
 ## What's New in v3.18.0
 
@@ -113,9 +113,8 @@ Skills are written in a **unified generic format** and stored in this package. W
 3. Copies the skill and its resources into the target agent's directory
 4. Renames resource directories to match the agent's native structure (e.g., `references/` becomes `docs/` for Cline)
 5. **Generates `MANIFEST.yaml`**: A central discovery file for the agent to find all installed skills.
-6. **Updates Instruction Blocks**: Stamps a universal planning-instruction block into every agent's instruction file (`CLAUDE.md`, `.clinerules`, `.cline/clinerules.md`, `.roo/rules/00-ma-agents.md`, `AGENTS.md`) between `<!-- MA-AGENTS-START -->` / `<!-- MA-AGENTS-END -->` markers. User content outside the markers is preserved. On-prem profile additionally stamps guardrails for local LLMs.
-7. **BMAD Roo Code Modes**: Generates `.roomodes` with 4 BMAD planning-mode custom modes (`bmad-pm`, `bmad-architect`, `bmad-techlead`, `bmad-dev`), each with `fileRegex` restrictions that enforce planning-phase file access at the application layer.
-8. **BMAD-METHOD Integration**: Automatically detects and integrates with [BMAD-METHOD](https://docs.bmad-method.org/), applying project-specific customizations and orchestration.
+6. **Updates Instruction Blocks**: Stamps a universal planning-instruction block into every agent's instruction file (`CLAUDE.md`, `.clinerules`, `.cline/clinerules.md`, `AGENTS.md`) between `<!-- MA-AGENTS-START -->` / `<!-- MA-AGENTS-END -->` markers. User content outside the markers is preserved. On-prem profile additionally stamps guardrails for local LLMs.
+7. **BMAD-METHOD Integration**: Automatically detects and integrates with [BMAD-METHOD](https://docs.bmad-method.org/), applying project-specific customizations and orchestration.
 
 ```
 Generic (this repo)                    Installed Output
@@ -458,12 +457,10 @@ To remove all on-prem profile artifacts: `npx ma-agents uninstall --profile-arti
 | File | What is added |
 |------|--------------|
 | `CLAUDE.md` | Universal instruction block + on-prem guardrails (inside `MA-AGENTS-START/END` markers) |
-| `.roo/rules/00-ma-agents.md` | Same block for Roo Code |
 | `.clinerules` + `.cline/clinerules.md` | Same block for Cline |
 | `AGENTS.md` | Same block for OpenCode |
 | `opencode.json` | Additive entry in `instructions[]` array |
-| `.roomodes` | 4 BMAD planning modes with `fileRegex` phase enforcement |
-| Deployed `bmad-agent-*/SKILL.md` (across `.claude/skills/`, `.cline/skills/`, `.github/skills/`, `.roo/skills/`, `.kilocode/skills/`) | Per-persona phase prefix injected via marker block: planning personas get `/no_think`; dev personas get careful-coding prefix |
+| Deployed `bmad-agent-*/SKILL.md` (across `.claude/skills/`, `.cline/skills/`, `.agents/skills/`) | Per-persona phase prefix injected via marker block: planning personas get `/no_think`; dev personas get careful-coding prefix |
 
 The standard profile stamps the universal block only (no `/no_think`, no `str_replace_editor` prohibition, no home-dir restriction).
 
@@ -481,9 +478,7 @@ Skills can be installed into any of these AI coding agents:
 | Google Gemini | `.gemini/skills/` | `generic` | `.gemini/gemini.md` |
 | GitHub Copilot | `.agents/skills/` | `generic` | `.github/copilot-instructions.md` |
 | Cursor | `.cursor/skills/` | `generic` | `.cursor/cursor.md` |
-| Kilocode | `.kilocode/skills/` | `generic` | `.kilocode/kilocode.md` |
 | Cline | `.cline/skills/` | `cline` | `.cline/clinerules.md` |
-| Roo Code | `.roo/skills/` | `generic` | `.roo/rules/00-ma-agents.md` |
 | Antigravity | `_bmad/skills/` | `generic` | `_bmad/bmm/agents/antigravity.md` |
 | OpenCode | `.opencode/skills/` | `generic` | `opencode.json` |
 
@@ -1022,11 +1017,13 @@ ma-agents/
 │   ├── reconfigure.js          # ma-agents reconfigure — re-stamp profile-dependent artifacts
 │   ├── uninstall.js            # ma-agents uninstall --profile-artifacts
 │   ├── merge/
-│   │   └── roomodes.js         # YAML merger for .roomodes slug collision / user-slug preservation
+│   │   └── roomodes.js         # YAML merger for .roomodes — retained for uninstall/reconfigure
+│   │                           #   cleanup of pre-4.0.0 installs; nothing writes .roomodes now
 │   ├── templates/
 │   │   ├── instruction-block-universal.template.md   # Universal planning-instruction block
 │   │   ├── instruction-block-onprem.template.md      # On-prem guardrails append (profile=on-prem)
-│   │   ├── roomodes.template.yaml                    # 4 BMAD Roo Code modes with fileRegex
+│   │   ├── roomodes.template.yaml                    # Retained: the baseline uninstall/reconfigure
+│   │   │                                             #   compare a pre-4.0.0 .roomodes against
 │   │   ├── agents-md.template.md                     # AGENTS.md for OpenCode
 │   │   ├── clinerules.template.md                    # .clinerules expansion for Cline
 │   │   └── project-context.template.md               # project-context.md generation template

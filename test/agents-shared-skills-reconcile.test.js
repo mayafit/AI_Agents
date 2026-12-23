@@ -2,7 +2,8 @@
 /**
  * Bug 27.16 — .agents/skills pipeline-consistency reconciliation.
  *
- * BMAD's PluginResolver routes copilot/roo/kilo skills into the shared
+ * BMAD's PluginResolver routes copilot (and, before Story 39.16 retired
+ * them, roo/kilo) skills into the shared
  * `.agents/skills/` dir. When the user selects only claude-code/cline/opencode,
  * BMAD still writes BMAD-family skills there, but ma-agents' standalone loop
  * (the ONLY writer of MANIFEST.yaml) never targets that dir — leaving it BMAD-
@@ -63,11 +64,12 @@ function seedBmadOnlySharedDir(projectRoot) {
 console.log('\n .agents/skills reconciliation tests (bug 27.16)\n');
 
 (async () => {
-  await test('getAgentsSharedSkillAgentIds returns copilot/kilocode/roo-code', () => {
-    const ids = getAgentsSharedSkillAgentIds();
-    for (const expected of ['copilot', 'kilocode', 'roo-code']) {
-      assert.ok(ids.includes(expected), `expected ${expected} in shared-dir agents`);
-    }
+  // Story 39.16 AC5 — `copilot` is the only supported tool left on
+  // `.agents/skills`, so this asserts the EXACT set rather than a
+  // containment: with one element, `includes` would also pass on a
+  // derivation that had silently started returning every agent.
+  await test('getAgentsSharedSkillAgentIds returns exactly [copilot]', () => {
+    assert.deepStrictEqual(getAgentsSharedSkillAgentIds().sort(), ['copilot']);
   });
 
   await test('backfills catalog + MANIFEST.yaml when BMAD-populated and no .agents agent selected', async () => {

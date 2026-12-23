@@ -28,7 +28,6 @@ npx ma-agents
    - Claude Code
    - Gemini
    - Copilot
-   - Kilocode
    - Cline
    - Cursor
 

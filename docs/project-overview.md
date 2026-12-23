@@ -6,11 +6,11 @@
 
 **ma-agents** is a universal NPX CLI tool that installs AI coding agent skills across multiple AI assistants. It provides a "write once, install everywhere" approach — skills are authored in a unified generic format and the installer translates them into each agent's native structure (frontmatter injection, directory mapping, manifest generation).
 
-The tool supports 11 target agents (6 IDE-based coding assistants + 5 BMAD-METHOD specialized agents) and ships with 27 bundled skills across 5 domains: General, Security, Dependencies, Modern C++, and Architecture.
+The tool supports 11 target agents (7 IDE-based coding assistants + 4 BMAD-METHOD specialized agents) and ships with 27 bundled skills across 5 domains: General, Security, Dependencies, Modern C++, and Architecture.
 
 ## Key Value Proposition
 
-- **Universal Skill Format**: Single skill definition works across Claude Code, Gemini, Copilot, Cursor, Cline, and Kilocode
+- **Universal Skill Format**: Single skill definition works across Claude Code, Gemini, Copilot, Cursor, Cline, Antigravity, and OpenCode
 - **Automated Discovery**: Generates `MANIFEST.yaml` and injects planning instructions into agent config files
 - **BMAD-METHOD Integration**: First-class support for BMAD's multi-agent orchestration system with specialized personas (SRE, DevOps, Cyber, MIL-STD-498)
 - **Upgrade Detection**: Semver-based version tracking with upgrade/downgrade/skip workflows

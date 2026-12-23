@@ -63,11 +63,34 @@ test('an argv without the three required paths is refused', () => {
   assert.throws(() => sq.answersArgv({ setupPy: SETUP, projectRoot: ROOT, skillPath: SKILL }), /answers file/);
 });
 
+// Story 39.16 retired `kilocode` and `roo-code`, which were two of the three
+// tools this case collided on disk. `copilot` is the only SUPPORTED tool left
+// pointing at `.agents/skills`, so a registry-driven version of this test
+// would no longer collide anything and would pass for a trivial reason. The
+// collision is supplied by a stub registry instead — `.agents/skills` is a
+// shared tree by upstream's design and the registry can put a tool back on it
+// at any time, so what must be tested is the dedup, not today's tool list.
 test('shared skills folders are listed once', () => {
-  const roots = sq.skillsRoots({ projectRoot: '/p', tools: ['copilot', 'kilocode', 'roo-code', 'claude-code'] });
-  assert.strictEqual(roots.length, 2, `copilot, kilocode and roo-code share .agents/skills: ${roots}`);
+  const shared = {
+    getAgent: (id) => ({
+      'tool-a': { id: 'tool-a', skillsDir: '.agents/skills' },
+      'tool-b': { id: 'tool-b', skillsDir: '.agents/skills' },
+      'claude-code': { id: 'claude-code', skillsDir: '.claude/skills' },
+    }[id] || null),
+  };
+  const roots = sq.skillsRoots({
+    projectRoot: '/p', tools: ['tool-a', 'tool-b', 'claude-code'], agents: shared,
+  });
+  assert.strictEqual(roots.length, 2, `tool-a and tool-b share .agents/skills: ${roots}`);
   assert.ok(roots.some((r) => r.endsWith(path.join('.agents', 'skills'))));
   assert.ok(roots.some((r) => r.endsWith(path.join('.claude', 'skills'))));
+});
+
+// …and the real registry still puts copilot on the shared tree, so the dedup
+// above is not testing a situation that can no longer arise.
+test('copilot still resolves to the shared .agents/skills tree', () => {
+  assert.deepStrictEqual(sq.skillsRoots({ projectRoot: '/p', tools: ['copilot'] }),
+    [path.resolve('/p', '.agents/skills')]);
 });
 
 test('a tool with no skills folder contributes no root', () => {

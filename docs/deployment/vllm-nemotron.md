@@ -78,7 +78,7 @@ Planning-phase agents (PM, Architect, Scrum Master, Analyst, Tech Writer, UX, QA
 The `ma-agents` on-prem installer delivers `/no_think` in two places:
 
 1. **Per-agent system prompt prefix** — the BMAD persona phase-aware prefix (Story 21.7) prepends `/no_think` to the system prompt of all planning-phase personas at install time.
-2. **Per-tool instruction blocks** — `lib/templates/instruction-block-onprem.template.md` also injects `/no_think` into the per-tool instruction blocks stamped into `CLAUDE.md`, `.roo/rules/`, `.clinerules`, and `AGENTS.md` for planning-mode agents.
+2. **Per-tool instruction blocks** — `lib/templates/instruction-block-onprem.template.md` also injects `/no_think` into the per-tool instruction blocks stamped into `CLAUDE.md`, `.clinerules`, and `AGENTS.md` for planning-mode agents.
 
 ### Retaining Reasoning for Implementation Personas
 
@@ -122,11 +122,11 @@ This failure mode is insidious because it is often silent — the model does not
 
 **Layer 1 — Instruction-block prohibition (Story 21.6)**
 
-The on-prem instruction block (`lib/templates/instruction-block-onprem.template.md`) explicitly forbids invoking `str_replace_editor` in the per-tool rules injected into every agent's instruction file (`CLAUDE.md`, `.roo/rules/`, `.clinerules`, `AGENTS.md`). This rule is present in every on-prem agent installation and is re-stamped on each `ma-agents` update.
+The on-prem instruction block (`lib/templates/instruction-block-onprem.template.md`) explicitly forbids invoking `str_replace_editor` in the per-tool rules injected into every agent's instruction file (`CLAUDE.md`, `.clinerules`, `AGENTS.md`). This rule is present in every on-prem agent installation and is re-stamped on each `ma-agents` update.
 
-**Layer 2 — Application-layer path restriction (Stories 21.3, 21.4)**
+**Layer 2 — Application-layer path restriction (Story 21.4)**
 
-- **Roo Code:** `.roomodes` `fileRegex` patterns (Story 21.3) constrain planning personas to documentation-only paths (e.g., `_bmad-output/**`, `docs/**`). Even if a planning persona hallucinates a `str_replace_editor` call targeting a source file, the Roo Code application layer will block the tool call before it reaches the filesystem.
+- **Roo Code:** not available. `ma-agents` no longer installs for Roo Code since 4.0.0, so the `.roomodes` `fileRegex` path restriction (Story 21.3) that once blocked a hallucinated `str_replace_editor` call at the application layer is no longer provided.
 - **OpenCode / AGENTS.md:** Story 21.4 similarly scopes planning personas in `AGENTS.md` to documentation paths, reducing the surface where a misrouted tool call could corrupt code files.
 
-> **Operator action required:** Neither mitigation eliminates the underlying model behavior. Monitor agent session logs for `str_replace_editor` in model outputs — occurrences indicate the model is operating outside its instruction-following envelope and may require prompt tuning or a different quantization level.
+> **Operator action required:** Neither the instruction-block prohibition nor the `AGENTS.md` scoping eliminates the underlying model behavior. Monitor agent session logs for `str_replace_editor` in model outputs — occurrences indicate the model is operating outside its instruction-following envelope and may require prompt tuning or a different quantization level.

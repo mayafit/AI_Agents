@@ -6,7 +6,7 @@
  *   8.1  --yes rejected with pinned message (AC #6)
  *   8.2  missing .ma-agents.json → named error (AC #1)
  *   8.3  same-value → "Profile unchanged" and no writes (AC #4)
- *   8.4  profile flip standard → on-prem re-stamps injection files + .roomodes (AC #5)
+ *   8.4  profile flip standard → on-prem re-stamps injection files (AC #5)
  *   8.5  two-step "Continue?" → no aborts with zero writes (AC #7)
  *   8.6  backup files written at <target>.backup-<ISO> (AC #8)
  *   8.7  slug divergence raises RoomodesSlugDivergenceError; --force bypasses (AC #9)
@@ -161,7 +161,7 @@ async function runAll() {
     } finally { cleanup(dir); }
   }));
 
-  // 8.4 profile flip re-stamps injection files + .roomodes
+  // 8.4 profile flip re-stamps injection files
   await test('8.4 profile flip standard→on-prem re-stamps injection files (AC #5)', silenceLogs(async () => {
     const dir = setupProject({ profile: 'standard', agents: ['claude-code'] });
     try {
@@ -244,8 +244,15 @@ async function runAll() {
   }));
 
   // 8.7 slug divergence
+  //
+  // Story 39.16 retired `roo-code`, the only tool that ever STAMPED
+  // `.roomodes`, so this project is set up with `claude-code` instead. The
+  // guard is unchanged and so is what it protects: `checkRoomodesSlugDivergence`
+  // reads the file and the shipped template directly, never the selected
+  // tools, and the file it protects is exactly the one left behind on a
+  // machine that upgraded from a version where roo-code was supported.
   await test('8.7 RoomodesSlugDivergenceError raised when user edited owned slug; --force bypasses (AC #9)', silenceLogs(async () => {
-    const dir = setupProject({ profile: 'standard', agents: ['roo-code'] });
+    const dir = setupProject({ profile: 'standard', agents: ['claude-code'] });
     try {
       // Write a .roomodes whose `bmad-architect` entry has a fabricated
       // `whenToUse` that doesn't match the shipped template.
@@ -440,10 +447,20 @@ async function runAll() {
   }));
 
   // listTouchedFiles smoke
+  //
+  // Driven by `opencode` since Story 39.16 retired `roo-code`. Both branches
+  // are still registry-driven: `opencode` declares `instructionFiles`
+  // (`opencode.json`) AND an `extraInstructionTemplates` entry targeting
+  // `AGENTS.md`, so the second branch is exercised by a real record rather
+  // than a fixture. `roo-code` was the only declarer of the `yaml-customModes`
+  // merger, not the only declarer of the field.
   await test('listTouchedFiles returns instructionFiles + extraInstructionTemplates, sorted', () => {
-    const files = listTouchedFiles('/tmp/x', [getAgent('roo-code')]);
-    assert.ok(files.includes('.roomodes'));
-    assert.ok(files.includes('.roo/rules/00-ma-agents.md'));
+    const opencode = getAgent('opencode');
+    assert.ok(opencode && Array.isArray(opencode.extraInstructionTemplates)
+      && opencode.extraInstructionTemplates.length > 0,
+      'this test needs a registry entry that declares extraInstructionTemplates');
+    const files = listTouchedFiles('/tmp/x', [opencode, getAgent('claude-code')]);
+    assert.deepStrictEqual(files, ['.claude/CLAUDE.md', 'AGENTS.md', 'opencode.json']);
   });
 }
 

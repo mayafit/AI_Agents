@@ -46,6 +46,12 @@ else
 fi
 
 # ─── Story 39.12: every tool, not just claude-code ───────────────────────────
+# Story 39.16 removed `roo-code` and `kilocode` from the loop below with the
+# tools themselves. They are not simply dropped: the retired-tool check that
+# follows this loop asserts the installer now REFUSES them by name, so this
+# script still says something about both ids rather than forgetting they
+# existed. Five tools became three plus one refusal.
+#
 # `multi-tool-smoke.yml` installed into each of the five coding tools and
 # asserted the skills landed. It drove the 3.x installer through bare
 # `install`, which on main is now the 4.x command, so those jobs were retired.
@@ -60,17 +66,17 @@ fi
 # `.agents/skills` - pinning either would make this gate a liar.
 #
 # The KNOWN_BROKEN list below is EMPTY, and that is a finding in itself. It
-# briefly held `roo-code`, because a hand-check of `.agents/skills`,
-# `.cline/skills` and `.claude/skills` found nothing for it and I concluded the
-# installer wrote nothing. It writes `.roo/skills` - a directory that check
-# never looked at. The list is kept (empty) with its two-way assertion because
-# the mechanism is what caught my own wrong diagnosis: a tool on the list that
-# passes is a failure, so a stale pin cannot sit here quietly pretending a
-# working tool is broken.
+# briefly held `roo-code` (retired since), because a hand-check of
+# `.agents/skills`, `.cline/skills` and `.claude/skills` found nothing for it
+# and I concluded the installer wrote nothing. It wrote `.roo/skills` - a
+# directory that check never looked at. The list is kept (empty) with its
+# two-way assertion because the mechanism is what caught my own wrong
+# diagnosis: a tool on the list that passes is a failure, so a stale pin
+# cannot sit here quietly pretending a working tool is broken.
 say "== every tool ends up with skills on disk (Story 39.12)"
 KNOWN_BROKEN=""   # see the note above; two-way asserted, so it cannot go stale
 broken_seen=""
-for t in claude-code copilot cline roo-code kilocode; do
+for t in claude-code copilot cline; do
   tp="/tmp/tool-$t"
   rm -rf "$tp"; mkdir -p "$tp"
   ( cd "$tp" && node "$PKG/bin/cli.js" install --yes --scope project --tools "$t" --modules core-tools,method >/dev/null 2>&1 ) \
@@ -96,6 +102,34 @@ for t in $KNOWN_BROKEN; do
     *" $t "*) ;;
     *) fail "$t is on KNOWN_BROKEN but did not fail; the pin is stale" ;;
   esac
+done
+
+# Story 39.16 AC2 — a retired tool is refused BY NAME, before anything is
+# written. The weak form of this story is a tool id that quietly installs
+# nothing, which is what `--tools roo-code` did for the whole of beta.4: the
+# run exited 0, said "skipped", and left an empty project. So this asserts
+# three things, not one: non-zero exit, the tool named in the message, and a
+# project directory with no `.ma-agents` in it afterwards.
+say "== retired tools are refused by name (Story 39.16)"
+for t in roo-code kilocode; do
+  rp="/tmp/retired-$t"
+  rm -rf "$rp"; mkdir -p "$rp"
+  if out=$( cd "$rp" && node "$PKG/bin/cli.js" install --yes --scope project \
+      --tools "$t" --modules core-tools,method 2>&1 ); then
+    fail "install --tools $t exited 0; a retired tool must be refused"
+  fi
+  case "$out" in
+    *"$t"*) ;;
+    *) fail "install --tools $t failed without naming $t: $out" ;;
+  esac
+  case "$out" in
+    *"claude-code"*) ;;
+    *) fail "install --tools $t did not name the supported tools: $out" ;;
+  esac
+  if [ -e "$rp/.ma-agents" ]; then
+    fail "install --tools $t was refused but still wrote .ma-agents"
+  fi
+  say "  $t -> refused, nothing written"
 done
 
 say "== what it wrote"

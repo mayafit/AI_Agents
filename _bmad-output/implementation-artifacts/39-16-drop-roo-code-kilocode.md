@@ -1,6 +1,6 @@
 # Story 39.16 — the tool list drops Roo Code and Kilocode
 
-**Status:** draft
+**Status:** done
 **Epic:** 39 — the ma-agents v7 line
 **Created:** 2026-12-19
 **Raised by:** Alon Mayaffit (PO), 2026-12-19, while reviewing the
@@ -120,3 +120,277 @@ or a deletion plus a migration path.
 Grep for `roo`, `kilo` and `roomodes` separately at the end — `lib/agents.js`
 maps our `roo-code` to bmad-method's `roo` (`lib/agents.js:451`), so a search
 for the full ids alone will miss the short forms.
+
+---
+
+## Implementation record (2026-12-22)
+
+Branch `feat/39-16-drop-roo-kilocode`, worktree `D:\Code\AI_Agents-39-16`,
+based on `origin/main` at `80c4326`.
+
+### AC9 first, as the story asked — and it changed the shape of the work
+
+The question was what happens to a project whose `install.json` names a tool
+the registry no longer knows. Traced through all four commands that read that
+record:
+
+| command | reads | verdict before this story's fix |
+|---|---|---|
+| `status` | the record | said **nothing** — `record.tools` was read for `skillsRoots` and never printed |
+| `uninstall` | `adds[].tool`, which holds the **bmad platform code** (`roo`), passed straight to the Skills CLI | fine — never consults our registry |
+| `install --tools roo-code` | the registry | **wrong**: exits 0 having written nothing |
+| `update` | replays `previous.tools` through `runInstall` | **would break** once AC2 landed, and **orphans the skills** |
+
+So AC9 is not one decision but two, and the second only exists because of AC2.
+
+**`install`.** There was no validation of `tools` at all. An unknown id reached
+`resolveTools`, which filed it under `no Skills CLI --agent target` and carried
+on; the run printed `Installed.` and left an empty project. That was true of
+`--tools roo-code` for the whole of `4.0.0-beta.4`. `validateAnswers` now stops
+the run **before anything is written** for a retired id, naming the tool, the
+release that dropped it and the supported list.
+
+**Only a retired id, and that boundary was forced by a test.** The first
+version of this refused every unknown id, and
+`test/install-flow-parity.test.js` caught it: Story 39.2 decided deliberately
+that a tool with no Skills CLI target is *skipped, not fatal*, so one typo
+among five `--tools` entries does not throw the other four away. Overturning
+that belongs in its own story, not in this one as a side effect. The two cases
+differ in what we KNOW: a retired id is one we recognise, so we can say what
+happened and when, and the person typing it is not making a typo but running a
+command that worked last month. `--tools banana` therefore still exits 0 having
+installed nothing for banana. That is a real weakness of the 39.2 contract and
+it is pinned, with its reasoning, in `test/retired-tools.test.js` so the next
+person meets it as a decision rather than a bug.
+
+**`update`.** Validation would then refuse a replay of the old record, locking
+that project out of updating *anything* for a tool it cannot edit out of
+`install.json` by hand. `runUpdate` now drops retired tools from the replayed
+answers and says so on each one. If **every** recorded tool was retired, it
+stops with a message naming them and pointing at `install`: there is nothing
+left to update for, and installing for no tool is not a kindness. An id that
+was never supported is left alone and reaches `resolveTools`, which records it
+under `skippedTools` — dropping it would erase its only trace in the record.
+
+**`update` also had to stop orphaning the skills, which the self-review
+caught.** `uninstall` plans removals from `record.adds` alone, deliberately,
+so it never asks the Skills CLI to remove a skill from a tool it was not added
+to. `runInstall` rebuilds `adds` from the tools it installed for — so the
+entry naming `--agent roo` and its skills would be dropped from the record by
+the one command a user runs to stay current, leaving those files on disk with
+nothing left that knows they are ours. `carryRetiredAdds` carries the entry
+forward verbatim after the update, and rewrites the record only when there is
+something to carry, so an ordinary install is untouched and AC11's "a re-run
+changes no file" still holds for it.
+
+**`status` now prints the recorded tools**, marking a retired one and saying
+its skills are still installed and still removable. It had the list all along
+and never showed it; AC9 asks that an affected user be told what happened, and
+this is the cheapest place to tell them.
+
+**The record does not hold what I assumed, and the review caught it.**
+`install.json`'s `tools` array holds **bmad platform codes**, not ma-agents
+ids: `buildInstallRecord` derives it from the `add` runs, and those were
+invoked with `--agent roo`. Every AC9 case would have passed against
+hand-written `['roo-code']` arrays while doing nothing to a real record.
+`getRetiredAgent` now accepts either spelling, and a test drives
+`dropRetiredTools(['github-copilot', 'roo', 'kilo'])` — the shape an actual
+record has. Worth flagging separately, because it is not this story's to fix:
+**`update` has the same mismatch for every supported tool whose platform code
+differs from its id.** A project installed with `copilot` records
+`github-copilot`, and `update` replays that through `resolveTools`, where
+`getAgent('github-copilot')` is undefined — so it is skipped. That is a
+pre-existing defect on main, visible at `80c4326`, and it deserves its own
+story.
+
+### What was kept, and why each one is load-bearing
+
+The story named two. There turned out to be four.
+
+1. **`.agents/skills` dedup and reconcile (AC5).** `copilot` still targets it,
+   so `skillsRoots()` and `reconcileAgentsSharedSkills` are unchanged. Comments
+   corrected at `setup-questions.js:35`, `installer.js:1828/1847`,
+   `bmad.js:1457` and the `copilot` registry entry. The reconcile test now
+   asserts the derivation returns **exactly** `['copilot']`: with one element a
+   `includes()` check would also pass on a derivation that had started
+   returning every agent.
+2. **`.roo/skills` and `.kilocode/skills` → `.agents/skills` (AC6).** Both
+   entries kept, with a comment saying why. A new test seeds a populated
+   `.kilocode/skills` with its own `.ma-agents.json` and proves the migration
+   still runs.
+3. **`lib/uninstall.js`'s `.roo/rules/00-ma-agents.md` and `.roomodes`
+   cleanup.** Not in the story, same argument as AC6: uninstall removes what
+   ma-agents *wrote*, and every pre-4.0.0 machine with roo-code selected has
+   both. Dropping them would leave an ma-agents block behind on exactly the
+   projects asking to be cleaned.
+4. **`lib/reconfigure.js`'s `.roomodes` slug-divergence guard** and
+   `--force-roomodes-overwrite`. Both are 3.x surface, gated on Story 39.5,
+   and both are kept rather than deleted here. Being accurate about what they
+   now do: `reconfigure` only ever called `updateAgentInstructions`, never
+   `stampExtraInstructionTemplates`, so nothing it does can stomp `.roomodes`
+   — the guard can abort a `reconfigure` over a file no code path writes, and
+   `--force-roomodes-overwrite` forces an overwrite that never happens. That
+   was already true before this story; retiring the tool only makes it
+   visible. It is Story 39.5's to remove with the rest of the 3.x surface,
+   not this one's. The test now sets the project up with `claude-code`.
+
+5. **Two behaviour changes on a pre-4.0.0 project, stated rather than
+   hidden.** `reconfigure` resolves its agent list through `getAgent` and
+   filters falsy, so a `.ma-agents.json` listing `roo-code` yields no entry:
+   `.roo/rules/00-ma-agents.md` no longer appears in the "files will be
+   updated" preview and is no longer re-stamped on a profile flip, so it keeps
+   the old profile's guardrail block until uninstall removes it. `uninstall`
+   still claims that file, which is the right asymmetry — we will clean up
+   what we wrote, we will not keep maintaining it for a tool we no longer
+   support — but it IS an asymmetry and the CHANGELOG says so.
+
+### The `yaml-customModes` merger: half dead, and the half that lives is why it stays
+
+The story asked for a verdict rather than a deletion. Measured:
+
+- **`mergeRoomodes()` is unreachable.** Its only caller is the
+  `yaml-customModes` branch of `stampExtraInstructionTemplates`, and after this
+  change no registry entry declares that merger — `opencode`'s `AGENTS.md`
+  entry uses `markdown-markers`. `roo-code` was the sole user.
+- **`MA_AGENTS_OWNED_SLUGS`, exported from the same file, is live.** Both
+  `lib/uninstall.js` and `lib/reconfigure.js` read it to recognise our own four
+  slugs in a `.roomodes` an older install left behind.
+
+So `lib/merge/roomodes.js` and `lib/templates/roomodes.template.yaml` stay —
+the file is the only record of which slugs we own — and the dead branch and the
+module header both now say which half is which, so neither is mistaken for
+evidence that something still writes `.roomodes`.
+
+**NFR47 is no longer implemented.** The `.roomodes` `fileRegex` gate was Roo
+Code's application-layer restriction on planning personas; with the tool gone,
+nothing stamps it. `docs/deployment/vllm-nemotron.md` presented it as a
+security layer and now says plainly that it is not available, naming the two
+mitigations that remain.
+
+### Tests (AC4)
+
+Three dedicated files deleted: `roo-code-agent`, `roo-code-injection`,
+`roomodes`. One added: **`test/retired-tools.test.js`**, 20 cases, registered
+in the `package.json` chain after `install-answers`. It is the inverse of what
+was deleted — "we removed some code" is not testable, "the id is refused by
+name, the leftovers still migrate, and `update` still runs" is.
+
+Two large files lost real coverage, and that is the correct outcome rather than
+an oversight:
+
+- `test/onprem-injection.test.js` — cases (d) `.roomodes` slug-collision and
+  (e) NFR47's `fileRegex` matrix deleted. Both tested a file with no writer.
+- `test/onprem-layer.test.js` — case 7.11 (`.roomodes` `fileRegex` identical
+  across profiles) deleted, and every `.roomodes` assertion removed from 7.7,
+  7.8 and 7.9.
+
+Incidental references fixed in 11 more files. Three substitutions were judgement
+calls worth naming:
+
+- `instruction-block-git.test.js` put **`copilot`** in `roo-code`'s place. The
+  test's point is four tools writing four *different* files through one
+  composer; `copilot` is the tool that now does what roo-code did for it.
+- `reconfigure.test.js`'s `listTouchedFiles` smoke now drives **`opencode`**.
+  My first attempt used a synthetic record on the belief that no registry
+  entry declared `extraInstructionTemplates` any more; the self-review showed
+  that is false — `opencode` declares one, for `AGENTS.md` under the
+  `markdown-markers` merger. `roo-code` was the only declarer of the
+  **`yaml-customModes`** merger, which is the narrower and true claim. Both
+  branches stay registry-driven.
+- `plugin-manifests.test.js` and the shared-dir test moved from containment to
+  **exact-set** assertions. `compatible_tools` is what the marketplace
+  advertises, so a stale entry is the defect worth catching, and `includes()`
+  cannot see one.
+
+Two numeric guards were lowered with the count stated in a comment:
+`agent-injection-strategy` 12/8 → 11/7 agents, `routing-parity` 5.1
+anti-vacuity 8 → 6 compared tools.
+
+### CI (AC7)
+
+- `.github/scripts/v7-install-smoke.sh` is the gate that actually runs on main.
+  Its per-tool loop went from five tools to three, and gained a **retired-tool
+  check**: `--tools roo-code` and `--tools kilocode` must exit non-zero, name
+  the tool, name the supported list, and leave no `.ma-agents` behind. Five
+  tools became three plus one refusal, so the script still says something about
+  both ids rather than forgetting they existed.
+- `.github/workflows/multi-tool-smoke.yml` is **retired on main** (Story 39.12)
+  and kept for `maint/3.x`. Its matrix was trimmed anyway, for internal
+  consistency: the matrix, `FLAGSHIP_TOOL_IDS` and the comment on the `gemini`
+  registry entry are three statements of one fact, and `routing-parity` test
+  4.2 fails if the first two drift. The header records that `maint/3.x` keeps
+  all five and that 3.18.x still supports them.
+- `.github/scripts/multi-tool-smoke-verify.sh` was left alone: it is invoked
+  only by that retired workflow, its per-tool table is accurate for the 3.x
+  line it serves, and it has no counterpart statement on main to drift from.
+- `.github/scripts/offline-install-verify.sh` keeps `.roo/skills` and
+  `.kilocode/skills` in `PER_SKILL_DIRS` — that is a **must-not-exist** list,
+  so the entries are strictly more useful now.
+
+### AC3 — the plugin bundle
+
+`lib/bmad-extension/.claude-plugin/marketplace.json.template` edited;
+`lib/bmad-extension-plugin/.claude-plugin/marketplace.json` regenerated with
+`node scripts/build-plugin.js` and committed. `keywords` and `compatible_tools`
+both drop the two ids. The Bundle Drift Guard is the reason the template is the
+edit and the output is the artefact.
+
+### AC8 — docs
+
+`README.md`, `QUICK_START.md`, `CONTRIBUTING.md`, `SKILLS_STRUCTURE.md`,
+`docs/architecture.md`, `docs/project-overview.md`, `docs/INSTALL.md`,
+`docs/deployment/vllm-nemotron.md`, plus the CHANGELOG entry. Three classes of
+reference were deliberately left:
+
+- **History** — "3.8.1 aligned copilot, roo-code and kilocode to
+  `.agents/skills`" is a true statement about 3.8.1.
+- **Migration and cleanup** — anything describing what still happens to a
+  directory an older version wrote.
+- **Research records** — `docs/technical-notes/context-persistence-research.md`
+  and `enforcement-hooks-research.md` are dated findings about what those
+  editors can do, not claims that we support them.
+
+`docs/project-overview.md`'s agent count was corrected to 7 IDE + 4 BMAD = 11;
+it said 6 + 5, which was already wrong before this story.
+
+### Verification
+
+| check | result |
+|---|---|
+| `test/retired-tools.test.js` | 20 passed, 0 failed |
+| `onprem-injection` / `onprem-layer` | 6 / 11 passed, 0 failed |
+| every other touched suite (`routing-parity`, `plugin-manifests`, `agents-shared-skills-reconcile`, `agent-injection-strategy`, `instruction-block-git`, `reconfigure`, `uninstall`, `obsolete-tool-dirs`, `installer`, `profile`, `install-headless-setup`, `install-flow-parity`, `install-update-status`, `release-gate-epic-31`) | all pass |
+| full chain vs `test/known-failures-linux.json` | 14 failures, each reproduced at `80c4326` in the control worktree, so none caused here |
+
+Four mutants, each killed by `test/retired-tools.test.js`:
+
+| mutation | result |
+|---|---|
+| validation stops refusing retired tools | 13 passed, 3 failed |
+| `dropRetiredTools` becomes a pass-through | 14 passed, 2 failed |
+| `kilocode` put back in the registry | 11 passed, 5 failed (plus `routing-parity`, `agents-shared-skills-reconcile`) |
+| the `.kilocode/skills` migration entry removed | 14 passed, 2 failed (plus `obsolete-tool-dirs`) |
+
+One chain failure WAS caused here and is fixed: `install-flow-parity` caught
+the first version of AC2 refusing unknown tool ids, which overturns Story
+39.2's "skipped, not fatal" contract. See above.
+
+### The self-review found seven things, and two of them mattered
+
+Run with the `code-review` discipline before the PR, as CLAUDE.md requires.
+Fixed in order of consequence: the orphaned `adds` on update; the platform-code
+vs id mismatch in the record (both described above); a dedup test in
+`install-headless-setup` that still passed but no longer deduplicated anything
+after its two colliding tools were retired; the false "nothing declares
+`extraInstructionTemplates`" claim in four places; a `sequence.js` comment
+left describing the pre-narrowing AC2; the overclaim in `lib/uninstall.js`
+that its five-file list is everything we wrote; and the `docs/architecture.md`
+agent count, which my row deletion left at 11 over a 10-row table (the table
+was already missing `opencode` and `bmm-qa` and still listed a `bmm-mil498`
+that is not registered — fixed, since the count was now mine).
+
+### Out of scope, confirmed untouched
+
+No other tool was removed. The `cline` registry-vs-installer skills-dir
+mismatch is still there. The unreachable 3.x handlers are still Story 39.5's,
+gated on 36.7.
