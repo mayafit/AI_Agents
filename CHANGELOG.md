@@ -43,8 +43,8 @@ package. It records what the 4.x line targets and what is known not to work yet.
   pin. At `v7.2.0` it reported `newer-available 7.2.1`. Measured in Story
   39.10; this closes Story 36.7's fifth blocking item.
 - **Requirements.** Node.js ≥ 22.20.0, the floor the bundled Skills CLI declares
-  (`engines.node`), **and Python 3.11 — that exact minor version, provided by
-  the machine.** The v7 skills run with `uv run --no-cache`, so they need uv,
+  (`engines.node`), **and Python 3.11, 3.12 or 3.13, provided by the machine**
+  (3.11 only, exactly, until Story 39.14). The v7 skills run with `uv run --no-cache`, so they need uv,
   an interpreter and a wheelhouse; uv and the wheelhouse come from the 4.x
   bundle, the interpreter does not (`docs/on-prem-runtime.md`).
 - **Python is a prerequisite, from 2026-12-14 (Story 39.11, FR282 amended).**
@@ -56,14 +56,15 @@ package. It records what the 4.x line targets and what is known not to work yet.
   customers with 1,050 files missing and `v7 install` refused at bundle
   verification, writing nothing. `4.0.0-beta.2` is deprecated on npm.
   uv and the wheelhouse contain no symbolic links and still ship; the
-  interpreter is now the customer's. It must be **3.11** specifically, because
-  the wheelhouse carries `cp311` wheels and `pyyaml` and `tiktoken` are
-  compiled, with no network to fall back to. The installer locates it with
-  `uv python find 3.11` **before writing anything** and refuses, quoting uv,
-  when there is none, and the activation environment exports `UV_PYTHON=3.11`
-  so uv uses that version and not merely some system Python (`only-system`
-  does not say which, and a machine with 3.12 ahead of 3.11 gets 3.12; uv has
-  no `uv.toml` key for it). The bundle went from 11,019 files to 2,013.
+  interpreter is now the customer's. Until Story 39.14 it had to be **3.11**
+  exactly, because the wheelhouse carried `cp311` wheels and five of the ten
+  are compiled, with no network to fall back to. The installer locates a
+  supported interpreter **before writing anything** and refuses, quoting uv,
+  when there is none, and the activation environment exports `UV_PYTHON` so
+  uv uses a version the wheels fit and not merely some system Python
+  (`only-system` does not say which, and a machine with 3.12 ahead of 3.11
+  gets 3.12; uv has no `uv.toml` key for it). The bundle went from 11,019
+  files to 2,013.
   Nothing caught this before a customer did: every CI job built a bundle and
   verified it in place, and Story 39.4 packed a real tarball but ran
   `v7 status`, not `v7 install` — the only command that verifies the bundle.
@@ -101,6 +102,36 @@ package. It records what the 4.x line targets and what is known not to work yet.
   longer re-stamps `.roo/rules/00-ma-agents.md` on a profile flip, so a
   pre-4.0.0 project keeps that file's old guardrail block until it is
   uninstalled.
+
+- **The wheelhouse carries 3.11, 3.12 and 3.13, from 2026-12-22 (Story
+  39.14).** Raised by the PO being refused on a machine with Python 3.12.10:
+  "there is a newer version, it should work with it." The refusal was honest —
+  five of the ten bundled wheels (`charset_normalizer`, `markupsafe`,
+  `pyyaml`, `regex`, `tiktoken`) are ABI-locked, so a `cp311` wheel does not
+  load on 3.12, and air-gapped there is no index to fall back to. Loosening
+  the check alone would have moved a clean preflight refusal to an obscure
+  activation failure hours later. The fix carries the wheels instead:
+  `scripts/build-wheelhouse.py` resolves a wheel set per supported minor into
+  one flat `--find-links`, and the manifest states `python_versions` and the
+  `python_requirement` (`>=3.11,<3.14`) derived from it. Everything that needs
+  the supported set reads it from that manifest — the preflight, the refusal
+  message, `uv.toml` and the injected block — so there is no second list to go
+  stale. Cost: about 8.8 MB on a 98 MB bundle.
+- **The installer asks questions a person can answer, from 2026-12-22 (Story
+  39.15).** The 377-character monorepo/polyrepo prompt and the 227-character
+  design-system prompt in the `4.0.0-beta.4` transcript are not ma-agents
+  text: pinned BMAD v7.2.0 declares them, annotated upstream "Asked by `bmad
+  setup`" and written for an agent to act on, and the wizard was piping them
+  straight to a human. They are still asked — `repo_topology` changes method
+  behaviour and a silent wrong default is worse than a bad prompt — but
+  shortened, and `repo_topology` is a select rather than free text.
+- **The wizard asks for the scope and the modules, from 2026-12-22 (Story
+  39.17).** `runWizard` declared six questions and an interactive install
+  could reach four: every call went through `normalizeAnswers` first, which
+  supplied a scope and the default modules, and the wizard skips a question
+  whose preset is already set. So every interactive install was
+  `scope=project` with exactly the default modules, and nobody could choose
+  otherwise without flags. `ma-knowledge` also leaves the defaults.
 
 ### Known limitations
 
