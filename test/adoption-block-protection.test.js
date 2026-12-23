@@ -93,6 +93,8 @@ const BLOCK_ARGS = Object.freeze({
   modules: ['core-tools', 'method', 'ma-standards', 'ma-ops'],
   uvConfig: '.ma-agents/uv.toml',
   pythonInstallDir: '.ma-agents/runtime/python',
+  // Story 39.14: required, never defaulted - see test/install-block-injection.
+  requiredPython: '>=3.11,<3.14',
 });
 
 // ══════════════════════════════════════════════════════════════════════ AC1
@@ -856,11 +858,13 @@ test('apart from AC3’s line, the installer’s block text is unchanged from th
     'Installed by ma-agents 4.0.0. Modules: core-tools, method, ma-standards, ma-ops.',
     '- Entry point: invoke the `bmad` skill for every BMAD workflow.',
     // Story 39.11 (2026-12-14) swapped the second variable: there is no
-    // managed interpreter to point at, and UV_PYTHON pins the minor version
-    // the cp311 wheelhouse needs. The line's SHAPE is unchanged, which is
-    // what this guard protects - one setting replaced, nothing added.
+    // managed interpreter to point at, and UV_PYTHON constrains the version
+    // the wheelhouse needs. Story 39.14 (2026-12-20) changed that value from
+    // one minor to the supported range, because the wheelhouse now carries a
+    // wheel set per minor. The line's SHAPE is unchanged in both, which is
+    // what this guard protects - a value edited, nothing added or removed.
     '- Skill activations read `UV_CONFIG_FILE=.ma-agents/uv.toml` and '
-      + '`UV_PYTHON=3.11`.',
+      + '`UV_PYTHON=\'>=3.11,<3.14\'`.',
   ]);
 });
 

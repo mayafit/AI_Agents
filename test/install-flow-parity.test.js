@@ -27,6 +27,7 @@ const wizard = require('../lib/v7-install/wizard');
 const sequence = require('../lib/v7-install/sequence');
 const { discoverModules } = require('../lib/v7-install/modules');
 const answersModule = require('../lib/v7-install/answers');
+const { writeManifest: writeWheelhouseManifest } = require('./helpers/wheelhouse-manifest');
 
 let passed = 0;
 let failed = 0;
@@ -62,7 +63,11 @@ function record(dir, code, version, members, questions = []) {
 }
 
 /** A bundle complete enough for the whole sequence, with a correct manifest. */
-function makeBundle(platform) {
+// `python` lets a test build a bundle that declares a DIFFERENT supported set,
+// which is how the anti-drift property gets exercised through the whole flow
+// rather than only at installRuntime (Story 39.14). It must be applied before
+// the file walk below, because the bundle manifest hashes this file.
+function makeBundle(platform, python = undefined) {
   const b = tmpDir('bundle');
   const core = path.join(b, 'bmad-method', 'skills');
   const ext = path.join(b, 'ma-bmad-extensions', 'skills');
@@ -85,6 +90,7 @@ function makeBundle(platform) {
   const rt = path.join(b, 'runtime', platform);
   writeFile(path.join(rt, 'bin', process.platform === 'win32' ? 'uv.exe' : 'uv'), 'fake uv\n');
   writeFile(path.join(rt, 'wheelhouse', platform, 'README'), 'wheels\n');
+  writeWheelhouseManifest(rt, python || {});
   writeFile(path.join(rt, 'python', 'marker'), 'python\n');
 
   // The manifest, as a bijection with the tree — what verifyBundle requires.
@@ -517,7 +523,7 @@ test('-y is --yes and nothing else is abbreviated', () => {
     assert.ok(fs.existsSync(path.join(root, '.ma-agents', 'install.json')), 'the install still completed');
   });
 
-  await atest('Story 39.11 AC3: no Python 3.11, no install, and nothing written', async () => {
+  await atest('Story 39.11 AC3 / 39.14: no supported Python, no install, and nothing written', async () => {
     const root = tmpDir('no-python');
     const before = treeOf(root);
     let message = '';
@@ -527,24 +533,64 @@ test('-y is --yes and nothing else is abbreviated', () => {
         moduleAnswers: {}, sources: [], inject: true,
       }, {
         runQuery: (argv) => {
-          assert.deepStrictEqual(argv, ['python', 'find', '3.11'],
+          assert.deepStrictEqual(argv, ['python', 'find', '>=3.11,<3.14'],
             'the preflight must ask uv verbatim; a `run --no-cache` head would execute an interpreter on a script named `find`');
-          return { status: 1, stdout: '', stderr: 'No interpreter found for Python 3.11 in managed installations or system path' };
+          return { status: 1, stdout: '', stderr: 'No interpreter found for >=3.11,<3.14 in managed installations or system path' };
         },
       });
       assert.fail('the install proceeded without a Python 3.11');
     } catch (err) {
       message = err.message;
     }
-    assert.match(message, /Python 3\.11 is required/, message);
+    // Names the whole supported SET, not one version (Story 39.14 AC4): the
+    // beta.4 message told a 3.12 user to install an older Python.
+    assert.match(message, /Python 3\.11, 3\.12 or 3\.13 is required/, message);
+    assert.ok(!/that exact minor version/.test(message),
+      'the refusal must not still demand one exact minor');
     assert.match(message, /nothing was written/, 'the refusal must say the project is untouched');
-    assert.match(message, /No interpreter found for Python 3\.11/, "uv's own words must reach the user");
+    assert.match(message, /No interpreter found for >=3\.11,<3\.14/, "uv's own words must reach the user");
     // The half that matters. A check that refuses AFTER a write leaves a
     // half-installed project on a machine with no network to repair it from.
     assert.deepStrictEqual(treeOf(root), before, 'the project tree changed despite the refusal');
   });
 
   // ─── the sequence's own order ──────────────────────────────────────────────
+
+  await atest('39.14 the WHOLE flow follows the bundle\'s declared minors, not a constant', async () => {
+    // The anti-drift property, tested where it can actually break. Every other
+    // test writes the default 3.11-3.13 manifest and asserts 3.11-3.13 back,
+    // so a mutant that hardcoded the range at the preflight or at the
+    // injectBlock call would pass all of them. Here the bundle declares
+    // 3.12-3.14 and NOTHING else changes: the uv argv, uv.toml and the
+    // injected block must all move together, or they are not reading it.
+    const bundle = makeBundle(PLATFORM, { versions: ['3.12', '3.13', '3.14'], requirement: '>=3.12,<3.15' });
+    const root = tmpDir('other-minors');
+    const asked = [];
+    sequence.runInstall({
+      answers: {
+        scope: 'project', tools: ['claude-code'], modules: ['ma-ops'],
+        moduleAnswers: {}, sources: [], inject: true, bundleDir: bundle,
+      },
+      packageRoot: path.resolve(__dirname, '..'),
+      version: '4.0.0-beta.1', platform: PLATFORM, projectRoot: root, home: root,
+      now: new Date('2026-12-05T00:00:00.000Z'),
+      run: fakeUv(),
+      runQuery: (argv) => { asked.push(argv); return { status: 0, stdout: '/usr/bin/python3.14', stderr: '' }; },
+      spawn: recordingSpawn([], root),
+      yes: true, log: () => {}, warn: () => {}, note: () => {},
+    });
+
+    assert.deepStrictEqual(asked[0], ['python', 'find', '>=3.12,<3.15'],
+      'the preflight asked uv for a range the bundle never declared');
+    const uvToml = fs.readFileSync(path.join(root, '.ma-agents', 'uv.toml'), 'utf8');
+    assert.match(uvToml, /Python 3\.12, 3\.13 or 3\.14/, uvToml);
+    const agents = fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf8');
+    assert.ok(agents.includes("UV_PYTHON='>=3.12,<3.15'"),
+      `the injected block still names a different set from the bundle:\n${agents}`);
+    // And no trace of the default anywhere, which is what a hardcode looks like.
+    assert.ok(!uvToml.includes('3.11') && !agents.includes('3.11'),
+      'the default 3.11 set leaked into an install of a bundle that does not support it');
+  });
 
   await atest('AC3 a bundle that does not match its manifest stops before any write', async () => {
     const root = tmpDir('tampered');

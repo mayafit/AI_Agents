@@ -29,6 +29,11 @@ const BLOCK = Object.freeze({
   modules: ['core-tools', 'method', 'ma-ops', 'ma-standards'],
   uvConfig: '.ma-agents/uv.toml',
   pythonInstallDir: '.ma-agents/runtime/python',
+  // Story 39.14: the block repeats what the activations are actually given,
+  // so it carries the supported RANGE and is required rather than defaulted -
+  // a block that quietly said 3.11 while uv was told something else would be
+  // worse than no block, since a human would follow it.
+  requiredPython: '>=3.11,<3.14',
 });
 
 function tmpProject() {
@@ -71,9 +76,15 @@ test('the body names the modules, the entry point and the two uv settings', () =
   assert.ok(body.includes('UV_CONFIG_FILE=.ma-agents/uv.toml'), body);
   // Story 39.11: the second setting is UV_PYTHON, not an install directory.
   // uv.toml can carry neither, so both must reach the coding tool through the
-  // block - and UV_PYTHON must name the MINOR version, since `only-system`
-  // alone lets a machine with 3.12 activate it against cp311 wheels.
-  assert.ok(body.includes('UV_PYTHON=3.11'), body);
+  // block - and UV_PYTHON must constrain the version, since `only-system`
+  // alone lets a machine activate an interpreter no wheel in the wheelhouse
+  // fits. Story 39.14: the constraint is the supported range.
+  assert.ok(body.includes("UV_PYTHON='>=3.11,<3.14'"), body);
+  // QUOTED. Unquoted, `UV_PYTHON=>=3.11,<3.14` is two shell redirections and
+  // leaves the variable EMPTY, silently disabling the guard the line states.
+  assert.ok(!/UV_PYTHON=>/.test(body), `the specifier is unquoted and would redirect in a shell:\n${body}`);
+  assert.ok(!/UV_PYTHON=3\.11\b/.test(body),
+    `the block still pins one minor, so a 3.12 user would be told to use 3.11:\n${body}`);
   assert.ok(!body.includes('UV_PYTHON_INSTALL_DIR'), `no managed-interpreter directory may be named:\n${body}`);
 });
 
@@ -87,6 +98,7 @@ test('the body carries no marker lines of its own', () => {
 test('a body without the settings it exists to carry is refused', () => {
   assert.throws(() => inject.blockBody({ ...BLOCK, uvConfig: '' }), /uvConfig/);
   assert.throws(() => inject.blockBody({ ...BLOCK, version: '' }), /version/);
+  assert.throws(() => inject.blockBody({ ...BLOCK, requiredPython: undefined }), /requiredPython/);
 });
 
 // ─── targets ─────────────────────────────────────────────────────────────────

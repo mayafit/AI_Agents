@@ -25,6 +25,7 @@ const path = require('path');
 
 const { resolveScope, uvUserConfigPath } = require('../lib/v7-install/scope');
 const rt = require('../lib/v7-install/runtime');
+const { writeManifest: writeWheelhouseManifest } = require('./helpers/wheelhouse-manifest');
 
 let passed = 0;
 let failed = 0;
@@ -61,7 +62,7 @@ function makeBundle(platform = 'linux-x64') {
     fs.symlinkSync('python3.11', path.join(r, 'python', 'cpython-3.11.18-linux-x86_64-gnu', 'bin', 'python3'));
   }
   fs.writeFileSync(path.join(r, 'wheelhouse', platform, 'jinja2-3.1.6-py3-none-any.whl'), 'PK\n');
-  fs.writeFileSync(path.join(r, 'wheelhouse', 'wheelhouse-manifest.json'), '{"schema":1}\n');
+  writeWheelhouseManifest(r);
   return b;
 }
 
@@ -69,7 +70,9 @@ console.log('\nStory 39.2 AC3: the offline runtime and the uv configuration (FR2
 
 // ─── uv.toml ─────────────────────────────────────────────────────────────────
 
-const toml = rt.uvTomlText({ runtimeDir: '/p/.ma-agents/runtime', platform: 'linux-x64' });
+const toml = rt.uvTomlText({
+  runtimeDir: '/p/.ma-agents/runtime', platform: 'linux-x64', pythonVersions: '3.11, 3.12 or 3.13',
+});
 
 test('uv.toml carries the five keys the offline runtime needs', () => {
   // only-system since Story 39.11: the interpreter is the machine's own.
@@ -88,7 +91,9 @@ test('uv.toml does NOT carry a Python install directory: uv rejects that key (D2
 });
 
 test('find-links points at the platform wheelhouse, escaped for TOML', () => {
-  const win = rt.uvTomlText({ runtimeDir: 'C:\\p\\.ma-agents\\runtime', platform: 'win-x64' });
+  const win = rt.uvTomlText({
+    runtimeDir: 'C:\\p\\.ma-agents\\runtime', platform: 'win-x64', pythonVersions: '3.11, 3.12 or 3.13',
+  });
   const line = /^find-links = \[(.+)\]$/m.exec(win)[1];
   assert.ok(line.startsWith('"') && line.endsWith('"'), `not a quoted string: ${line}`);
   assert.ok(!/(^|[^\\])\\(?![\\"])/.test(line.slice(1, -1)), `a backslash is unescaped: ${line}`);
@@ -98,16 +103,20 @@ test('find-links points at the platform wheelhouse, escaped for TOML', () => {
 // ─── the installer's own environment ─────────────────────────────────────────
 
 test('the installer exports the six uv variables, and no interpreter directory', () => {
-  const env = rt.installerEnv({ runtimeDir: '/p/.ma-agents/runtime', platform: 'linux-x64' });
+  const env = rt.installerEnv({
+    runtimeDir: '/p/.ma-agents/runtime', platform: 'linux-x64', pythonRequirement: '>=3.11,<3.14',
+  });
   assert.deepStrictEqual(Object.keys(env).sort(), [
     'UV_FIND_LINKS', 'UV_NO_CACHE', 'UV_OFFLINE', 'UV_PYTHON',
     'UV_PYTHON_DOWNLOADS', 'UV_PYTHON_PREFERENCE',
   ]);
-  // The version, not merely "a system Python". only-system does not say WHICH,
+  // A specifier, not merely "a system Python". only-system does not say WHICH,
   // and a machine with 3.12 ahead of 3.11 gets 3.12 - a GitHub Windows runner
   // did exactly that, passing the 3.11 preflight and then activating 3.12.10
-  // against cp311 wheels. uv.toml has no key for this, so it must be exported.
-  assert.strictEqual(env.UV_PYTHON, '3.11');
+  // against cp311 wheels. Since Story 39.14 the wheelhouse carries a wheel set
+  // per minor in the range, so any of them is correct. uv.toml has no key for
+  // this, so it must be exported.
+  assert.strictEqual(env.UV_PYTHON, '>=3.11,<3.14');
   // Story 39.11. UV_PYTHON_INSTALL_DIR is GONE, not renamed: there is no
   // managed interpreter to point at. Asserted as an absence because a stale
   // one would name a directory the install never creates, and uv would look
@@ -225,6 +234,87 @@ test('a re-install replaces the runtime rather than merging into a stale one', (
   fs.writeFileSync(stale, 'from an older install\n');
   rt.installRuntime({ bundleDir: bundle, platform: 'linux-x64', paths });
   assert.ok(!fs.existsSync(stale), 'a file from the previous runtime survived the re-install');
+});
+
+// ─── Story 39.14: the supported minors come from the wheelhouse ──────────────
+
+test('39.14 the supported set is read from the bundle, not from a constant', () => {
+  const bundle = makeBundle();
+  const paths = resolveScope({ scope: 'project', projectRoot: tmpDir('minors') });
+  const r = rt.installRuntime({ bundleDir: bundle, platform: 'linux-x64', paths, write: false });
+  assert.deepStrictEqual(r.pythonVersions, ['3.11', '3.12', '3.13']);
+  assert.strictEqual(r.pythonRequirement, '>=3.11,<3.14');
+  assert.strictEqual(r.env.UV_PYTHON, '>=3.11,<3.14',
+    'the activation env must carry the range, so a 3.12-only machine resolves');
+});
+
+test('39.14 a bundle that declares a DIFFERENT set is followed, not overridden', () => {
+  // The real proof that nothing is hardcoded: change only the manifest and the
+  // installer must change with it. A second copy of the list in lib/ would
+  // make this test fail, which is the whole point of writing it.
+  const bundle = makeBundle();
+  writeWheelhouseManifest(path.join(bundle, 'runtime', 'linux-x64'),
+    { versions: ['3.12', '3.13', '3.14'], requirement: '>=3.12,<3.15' });
+  const paths = resolveScope({ scope: 'project', projectRoot: tmpDir('other-minors') });
+  const r = rt.installRuntime({ bundleDir: bundle, platform: 'linux-x64', paths, write: false });
+  assert.deepStrictEqual(r.pythonVersions, ['3.12', '3.13', '3.14']);
+  assert.strictEqual(r.env.UV_PYTHON, '>=3.12,<3.15');
+});
+
+test('39.14 a schema-1 wheelhouse is refused by name, not silently taken as 3.11', () => {
+  const bundle = makeBundle();
+  const file = path.join(bundle, 'runtime', 'linux-x64', 'wheelhouse', 'wheelhouse-manifest.json');
+  fs.writeFileSync(file, '{"schema":1,"python_version":"3.11"}\n');
+  const paths = resolveScope({ scope: 'project', projectRoot: tmpDir('schema1') });
+  assert.throws(
+    () => rt.installRuntime({ bundleDir: bundle, platform: 'linux-x64', paths, write: false }),
+    /declares no python_versions list[\s\S]*schema-1 scalar/,
+    'an old bundle must say so; guessing 3.11 is the drift this replaced'
+  );
+});
+
+test('39.14 uv.toml names the supported minors, and refuses to be written without them', () => {
+  const bundle = makeBundle();
+  const paths = resolveScope({ scope: 'project', projectRoot: tmpDir('uvtoml-minors') });
+  rt.installRuntime({ bundleDir: bundle, platform: 'linux-x64', paths });
+  const text = fs.readFileSync(paths.uvConfig, 'utf8');
+  assert.match(text, /Python 3\.11, 3\.12 or 3\.13 is provided by this machine/, text);
+  assert.ok(!/undefined/.test(text),
+    'the "undefined" that AC11 caught by luck must be impossible, not merely absent today');
+  assert.throws(
+    () => rt.uvTomlText({ runtimeDir: '/r', platform: 'linux-x64' }),
+    /needs pythonVersions/,
+  );
+});
+
+test('39.14 a manifest that contradicts itself is refused, not half-believed', () => {
+  // `python_versions` and `python_requirement` state the same fact twice.
+  // When they disagree, UV_PYTHON would admit one set while the refusal
+  // message, uv.toml and the injected block all named another - and nothing
+  // would say so. The whole point of this story is one source of truth.
+  const bundle = makeBundle();
+  const file = path.join(bundle, 'runtime', 'linux-x64', 'wheelhouse', 'wheelhouse-manifest.json');
+  const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
+  fs.writeFileSync(file, JSON.stringify({ ...doc, python_requirement: '>=3.11,<3.15' }));
+  const paths = resolveScope({ scope: 'project', projectRoot: tmpDir('contradict') });
+  assert.throws(
+    () => rt.installRuntime({ bundleDir: bundle, platform: 'linux-x64', paths, write: false }),
+    /contradicts itself/,
+  );
+});
+
+test('39.14 derivePythonRequirement spans the set, exclusive at the top', () => {
+  const { derivePythonRequirement, pythonVersionList } = require('../lib/bundle-runtime');
+  assert.strictEqual(derivePythonRequirement(['3.11', '3.12', '3.13']), '>=3.11,<3.14');
+  assert.strictEqual(derivePythonRequirement(['3.13', '3.11', '3.12']), '>=3.11,<3.14',
+    'order must not matter');
+  assert.strictEqual(derivePythonRequirement(['3.9', '3.10']), '>=3.9,<3.11',
+    '3.10 must sort above 3.9 numerically, not as text');
+  // A range cannot say "3.11 and 3.13 but not 3.12", and deriving >=3.11,<3.14
+  // would admit a minor with no wheels - this story's defect, re-created.
+  assert.throws(() => derivePythonRequirement(['3.11', '3.13']), /gap/);
+  assert.strictEqual(pythonVersionList(['3.11']), '3.11');
+  assert.strictEqual(pythonVersionList(['3.11', '3.12']), '3.11 or 3.12');
 });
 
 test('uvBinary names the platform\'s executable', () => {

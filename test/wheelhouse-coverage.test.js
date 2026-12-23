@@ -159,10 +159,30 @@ function coverageProblems(scripts, manifest) {
         }
       }
     }
-    for (const pin of entry.pins || []) {
-      const name = requirementName(pin);
-      const n = byName.get(name) || 0;
-      if (n !== 1) problems.push(`${platform}: pin ${pin} has ${n} wheels (expected 1)`);
+    // One wheel per pin PER MINOR (Story 39.14), not one wheel per pin. A
+    // compiled package now has a wheel per minor in the same folder, so the
+    // old count-of-one check would fail on a correct wheelhouse. Checking the
+    // union instead would be weaker than the old test, not stronger: a
+    // package missing its cp313 wheel would still be counted by the cp311 one
+    // and pass. So the question asked is the one that matters — for THIS
+    // minor, is there exactly one wheel this interpreter could load?
+    const usableBy = (w, minor) => {
+      const abis = String(w.abi_tag || '').split('.');
+      return abis.includes(`cp${minor.replace('.', '')}`)
+        || abis.includes('abi3') || abis.includes('none');
+    };
+    const minors = entry.minors || {};
+    if (Object.keys(minors).length === 0) {
+      problems.push(`${platform}: manifest lists no minors (schema 1 wheelhouse? rebuild it)`);
+    }
+    for (const [minor, sub] of Object.entries(minors).sort(([a], [b]) => (a < b ? -1 : 1))) {
+      for (const pin of sub.pins || []) {
+        const name = requirementName(pin);
+        const n = wheels.filter((w) => normalize(w.name) === name && usableBy(w, minor)).length;
+        if (n !== 1) {
+          problems.push(`${platform} ${minor}: pin ${pin} has ${n} wheels usable by cp${minor.replace('.', '')} (expected 1)`);
+        }
+      }
     }
     const tagRe = PLATFORM_TAG[platform];
     for (const w of wheels) {
@@ -256,6 +276,37 @@ test('checker goes red on an uncovered dependency, naming script, package and pl
     assert.ok(problems.includes(`skills/x/scripts/fetch.py: dependency requests (requests>=2) has no wheel for platform ${p}`),
       problems.join('\n'));
   }
+});
+
+// ─── Story 39.14 AC7: a minor missing its wheels is caught ──────────────────
+
+test('39.14 MUTANT a compiled package missing its cp313 wheel is caught, naming the minor', () => {
+  // The mutant that matters. `markupsafe` keeps its cp311 and cp312 wheels, so
+  // a check that asked "does this package have A wheel?" — the union — would
+  // see one and pass. The per-minor question is what makes 3.13 a real
+  // promise rather than a line in the manifest.
+  const broken = JSON.parse(JSON.stringify(fixtureManifest));
+  for (const entry of Object.values(broken.platforms)) {
+    entry.wheels = entry.wheels.filter((w) => !(w.name === 'markupsafe' && w.abi_tag === 'cp313'));
+  }
+  const problems = coverageProblems(fixtureScripts, broken);
+  assert.strictEqual(problems.length, 2, problems.join('\n'));
+  for (const p of ['linux-x64', 'win-x64']) {
+    assert.ok(
+      problems.some((m) => m.startsWith(`${p} 3.13: pin markupsafe`) && m.includes('(expected 1)')),
+      problems.join('\n')
+    );
+  }
+  // And the union really would have missed it: the package is still present.
+  const names = new Set(broken.platforms['win-x64'].wheels.map((w) => w.name));
+  assert.ok(names.has('markupsafe'), 'the mutant must leave the package present, or it proves nothing');
+});
+
+test('39.14 a schema-1 manifest is reported rather than quietly passing', () => {
+  const old = JSON.parse(JSON.stringify(fixtureManifest));
+  for (const entry of Object.values(old.platforms)) delete entry.minors;
+  const problems = coverageProblems(fixtureScripts, old);
+  assert.ok(problems.some((m) => m.includes('lists no minors')), problems.join('\n'));
 });
 
 test('checker goes red on a script missing from the manifest', () => {
