@@ -2250,10 +2250,21 @@ test('AC7.5h [harness] the scan population includes shipped NON-MARKDOWN agent-r
   const all = shippedFilesWithExtensions(['']); // '' matches every filename
   // 2,047 -> 2,048: `docs/INSTALL.md` (see AC7.5c above). It is markdown, so it
   // lands in `md` too and the remainder below stays at 445.
-  assert.strictEqual(all.length, 2048,
+  //
+  // 2,048 -> 2,049: `lib/v7-install/question-text.js` (Story 39.15, the
+  // installer's question presentation). JavaScript, so neither the markdown
+  // population nor the structured one moves and the whole +1 lands in the
+  // UNSCANNED remainder: 445 -> 446. Its text is a display rule — sentence
+  // boundaries, thresholds and a choices table. Running MIRROR_VOCABULARY
+  // over it hits 2 of the 19 patterns, both incidental and neither a
+  // directive: `module.exports` matches /export/ and the prose "upstream
+  // writes them" matches /writ(e|es|ing|ten)/. Nothing instructs an agent to
+  // mirror or hand off anything. Its sibling test lives under `test/`, which
+  // is not a shipped root, so it does not count here.
+  assert.strictEqual(all.length, 2049,
     `the shipped tracked population must be what the record says: found ${all.length}`);
-  assert.strictEqual(all.length - md.size - structured.length, 445,
-    'and the UNSCANNED remainder must be the 445 files item 16 enumerates');
+  assert.strictEqual(all.length - md.size - structured.length, 446,
+    'and the UNSCANNED remainder must be the 446 files item 16 enumerates');
 });
 
 test('AC7.5i [end-to-end] a TOML external_handoffs mirror directive is REPORTED, and was NOT before', () => {
