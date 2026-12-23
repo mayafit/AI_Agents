@@ -34,6 +34,69 @@ const { publishBlockers } = require('./release-fence');
 
 const ROOT = path.join(__dirname, '..');
 
+/**
+ * The reasons this tree is not fit to publish as a 4.x package.
+ *
+ * A 4.x package IS its bundle. `package.json`'s `files` allowlist names
+ * `bundle/`, and `v7 install` verifies that bundle before it writes anything,
+ * so a 4.x tarball without one installs nothing at all - it is not a smaller
+ * package, it is a broken one.
+ *
+ * `bundle/` is gitignored and built by `node bin/cli.js bundle build
+ * --platform <p>`, which is a SEPARATE command from anything npm runs: `npm
+ * publish` does not build it, `prepare` does not build it, and nothing before
+ * this check ever asked whether it was there. `4.0.0-beta.5` went to the
+ * registry that way - 31 MB and 1,786 files against beta.4's 126 MB and
+ * 3,799 - and was deprecated within the hour. The gap was a step in a human's
+ * head; this is that step, written down.
+ *
+ * Deliberately NOT gated on `--tag latest`: the Story 39.7 fence above guards
+ * the GA publish specifically, while this one is about whether the artefact
+ * is an artefact at all, which is as true of a beta as of a release.
+ *
+ * It does not re-verify the bundle's contents. `bundle verify` already does
+ * that, it takes real time over 2,000 files, and the failure this exists to
+ * catch is a bundle that is absent, not one that is subtly wrong. What it does
+ * check beyond existence is that the manifest parses and names at least one
+ * platform runtime - a `--skip-runtime` bundle (which CI builds, for speed)
+ * carries no uv and no wheelhouse, so publishing one would fail at the
+ * customer's first activation rather than at their install.
+ */
+function bundleBlockers({ version, root = ROOT }) {
+  if (!/^4\./.test(String(version))) return [];
+  const manifest = path.join(root, 'bundle', 'manifest.json');
+  if (!fs.existsSync(manifest)) {
+    return [
+      `this is ${version}, a 4.x package, and there is no bundle at ${manifest}. `
+      + 'npm would publish a tarball that `v7 install` refuses at bundle verification, '
+      + 'having written nothing. Run `node bin/cli.js bundle build --platform linux-x64 '
+      + '--platform win-x64` first.',
+    ];
+  }
+  let doc;
+  try {
+    doc = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+  } catch (err) {
+    return [`the bundle manifest at ${manifest} does not parse (${err.message}); rebuild it.`];
+  }
+  // `runtime` is an OBJECT - `{platforms: [...], artefacts: [...]}` - not an
+  // array. The first version of this read it as an array, which is falsy-empty
+  // for the real shape, so it refused every correct bundle. Caught by running
+  // it against the actual tree rather than only against the fixtures below,
+  // which is why the last case in package-publish-tag.test.js exists.
+  const platforms = (doc.runtime && Array.isArray(doc.runtime.platforms))
+    ? doc.runtime.platforms
+    : [];
+  if (!platforms.length) {
+    return [
+      `the bundle at ${path.dirname(manifest)} carries no platform runtime, so it was built `
+      + 'with --skip-runtime. That bundle has no uv and no wheelhouse: the install would pass '
+      + 'verification and then fail at the first skill activation. Rebuild with --platform.',
+    ];
+  }
+  return [];
+}
+
 /** True for `4.0.0-beta.1`, false for `4.0.0`. */
 function isPreRelease(version) {
   return /-/.test(String(version));
@@ -107,6 +170,7 @@ function main(argv) {
   const verdict = decide({ version: pkg.version, tag: args.tag });
   if (!verdict.ok) refusals.push(verdict.reason);
   refusals.push(...publishBlockers({ tag: args.tag }));
+  refusals.push(...bundleBlockers({ version: pkg.version }));
   if (refusals.length > 0) {
     for (const r of refusals) console.error(`publish refused: ${r}`);
     return 1;
@@ -128,7 +192,7 @@ function main(argv) {
   return res.status === null ? 1 : res.status;
 }
 
-module.exports = { decide, isPreRelease, parseArgs };
+module.exports = { decide, isPreRelease, parseArgs, bundleBlockers };
 
 if (require.main === module) {
   process.exit(main(process.argv.slice(2)));
