@@ -158,11 +158,6 @@ function pythonAvailable(supported) {
   return '';
 }
 
-// Read from the bundle under test. Absent before `bundle build --runtime`, in
-// which case the branch below skips for the missing-runtime reason first.
-let SUPPORTED = null;
-try { SUPPORTED = readPythonSupport(hostRuntime); } catch { SUPPORTED = null; }
-
 const NAME = 'AC6 npm pack -> extract -> `v7 install` from the extracted package';
 
 // A bundle built without `--runtime` (the test chain builds one, for speed)
@@ -173,6 +168,24 @@ const NAME = 'AC6 npm pack -> extract -> `v7 install` from the extracted package
 // stopped testing, which is this story's own subject.
 const hostRuntime = path.join(BUNDLE, 'runtime', hostPlatform() || 'linux-x64');
 const haveRuntime = haveBundle && fs.existsSync(hostRuntime);
+
+// Read from the bundle under test. Absent before `bundle build --runtime`, in
+// which case the branch below skips for the missing-runtime reason first.
+//
+// AFTER `hostRuntime`, and the reason is KEPT. The first version of this read
+// sat above that `const`, so every call threw a ReferenceError out of the
+// temporal dead zone, the bare `catch` turned it into "no readable manifest",
+// and CI reported a missing manifest for a wheelhouse it had just built. A
+// catch that discards why is how a wiring mistake comes back dressed as a
+// data problem - the same failure this file exists to prevent, one level up.
+let SUPPORTED = null;
+let SUPPORT_ERROR = '';
+try {
+  SUPPORTED = readPythonSupport(hostRuntime);
+} catch (err) {
+  SUPPORTED = null;
+  SUPPORT_ERROR = err.message;
+}
 
 // MA_REQUIRE_AC6=1 turns every skip above into a failure. Set by the CI job
 // that builds a full bundle: there, a skip would mean the round trip never ran
@@ -189,7 +202,8 @@ if (!haveBundle) {
 } else if (!haveRuntime) {
   skipOrFail(NAME, `the bundle carries no runtime for this platform (${hostRuntime}); build with --runtime`);
 } else if (!SUPPORTED) {
-  skipOrFail(NAME, `${hostRuntime} has no readable wheelhouse manifest; rebuild with --runtime`);
+  skipOrFail(NAME, `${hostRuntime} has no readable wheelhouse manifest `
+    + `(${SUPPORT_ERROR}); rebuild with --runtime`);
 } else if (!pythonAvailable(SUPPORTED.versions)) {
   skipOrFail(NAME, `no Python ${pythonVersionList(SUPPORTED.versions)} on this machine `
     + '(the installer requires one the wheelhouse was built for)');
