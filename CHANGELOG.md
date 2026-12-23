@@ -133,6 +133,21 @@ package. It records what the 4.x line targets and what is known not to work yet.
   `scope=project` with exactly the default modules, and nobody could choose
   otherwise without flags. `ma-knowledge` also leaves the defaults.
 
+- **`4.0.0-beta.5` is deprecated on npm; use `4.0.0-beta.6`.** beta.5 was
+  published without its `bundle/` — 31 MB and 1,786 files against beta.4's
+  126 MB and 3,799 — so `v7 install` refused at bundle verification and wrote
+  nothing. Same symptom as `4.0.0-beta.2`, different cause: beta.2 lost 1,050
+  files to npm's symlink stripping, beta.5 never had them, because `bundle/`
+  is gitignored and built by `bin/cli.js bundle build`, a command neither
+  `npm publish` nor `prepare` runs. Nothing between a green release PR and the
+  registry asked whether it was there. `scripts/publish-npm.js` now refuses a
+  4.x publish when `bundle/manifest.json` is missing, when it does not parse,
+  or when it names no platform runtime (a `--skip-runtime` bundle passes
+  `bundle verify` and then fails at the customer's first skill activation).
+  Deliberately not gated on `--tag latest`, unlike the Story 39.7 fence:
+  beta.5 went out on `--tag beta`, and a latest-only guard would have let it
+  through. beta.6 is beta.5's content, published whole.
+
 ### Known limitations
 
 - **cis is not bundled.** No tag of `bmad-module-creative-intelligence-suite`
