@@ -211,6 +211,14 @@ package. It records what the 4.x line targets and what is known not to work yet.
   menu is now built from the bundle, and `creative` becomes installable for
   the first time. beta.6 is otherwise sound — the bundle verified and the
   Python check passed — so this is the picker only.
+- **`4.0.0-beta.8` stops losing the answers you skipped.** On beta.7 a
+  question whose prompt says `(required)` could be pressed through blank in
+  silence, and `ma-atlassian` went in bound to nothing. Blank is still
+  accepted — see Story 39.19 above for why that is deliberate — but the
+  install now names what it left unconfigured at the end of the run, records
+  it in `install.json`, and leaves the agent a line in `AGENTS.md` telling it
+  to ask you before it uses the module. The instruction-file question also
+  explains itself now. beta.7 is otherwise sound; nothing else changed.
 
 ### Known limitations
 
