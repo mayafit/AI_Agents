@@ -174,6 +174,13 @@ package. It records what the 4.x line targets and what is known not to work yet.
   Deliberately not gated on `--tag latest`, unlike the Story 39.7 fence:
   beta.5 went out on `--tag beta`, and a latest-only guard would have let it
   through. beta.6 is beta.5's content, published whole.
+- **`4.0.0-beta.7` fixes the module picker.** beta.6's wizard offered
+  `founder` and then refused to install it. See Story 39.18 above: the menu
+  was a hardcoded list that had drifted from what the bundle carries, and
+  module discovery could not read upstream's single-skill module shape. The
+  menu is now built from the bundle, and `creative` becomes installable for
+  the first time. beta.6 is otherwise sound — the bundle verified and the
+  Python check passed — so this is the picker only.
 
 ### Known limitations
 

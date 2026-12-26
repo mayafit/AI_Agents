@@ -190,8 +190,11 @@ if (!hasGit()) {
     // `v4.0.0-beta.5` was another such tag: Stories 39.14-39.17 are all in
     // ma-agents, and the extensions moved only because the line does. So is
     // `v4.0.0-beta.6`, which exists because beta.5 shipped without its bundle
-    // and was deprecated - exactly the beta.2 -> beta.3 situation.
-    assert.strictEqual(ref.extensions, 'v4.0.0-beta.6');
+    // and was deprecated - exactly the beta.2 -> beta.3 situation. And so is
+    // `v4.0.0-beta.7`: Story 39.18 is entirely in ma-agents (module discovery
+    // and the wizard's menu), and the extensions tag moves only because the
+    // shared line does.
+    assert.strictEqual(ref.extensions, 'v4.0.0-beta.7');
     assert.deepStrictEqual(bundle.validateBmadRef(ref), []);
   });
 }
