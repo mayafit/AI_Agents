@@ -255,6 +255,20 @@ package. It records what the 4.x line targets and what is known not to work yet.
   beta.9 shipped it; this is the first release where it has been confirmed
   on a customer Linux box, which is also how the setup defect below came
   to light.
+- **`4.0.0-beta.11` moves to BMAD-METHOD v7.3.0.** The pin goes from
+  `v7.2.1` to `v7.3.0` (`8ab4695d`). You get upstream's new developer agent
+  `bmad-agent-dev` ("Amelia"), the rewritten `bmad-code-review` with
+  `low`/`medium`/`high` effort, and `bmad-distill` in place of `bmad-ingest`;
+  `bmad-qa-generate-e2e-tests` is gone from upstream and was never referenced
+  by ma-agents. `bmad-build` and `bmad-build-auto` are deprecated upstream but
+  still ship, so `ma-ops` and `ma-atlassian` are unaffected and `ma-ops-dev-epic`
+  still runs; moving them to Amelia is the next piece of work, not this release.
+  **One thing to know:** upstream's `bmad-project-context` no longer confines
+  its edits between its own markers — it now proposes a diff over the whole of
+  `AGENTS.md` for you to approve. The ma-agents block still announces itself as
+  tool-managed and asks to be retained in place, and upstream shows you every
+  change before writing. Read that diff before approving it, and if the
+  ma-agents block is ever dropped, re-running the install restores it.
 - **`4.0.0-beta.10` configures the project it just installed into.** On every
   release before this one, an install for `antigravity`, `opencode`, `cline`
   or `cursor` skipped BMAD setup entirely: it printed a `!` line, said

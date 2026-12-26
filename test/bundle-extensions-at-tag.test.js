@@ -201,7 +201,9 @@ if (!hasGit()) {
     // `v4.0.0-beta.10` likewise: Stories 39.20 and 39.21 are both installer
     // defects — an executable bit and where the skills folder is — and
     // neither touches a module.
-    assert.strictEqual(ref.extensions, 'v4.0.0-beta.10');
+    // `v4.0.0-beta.11` too: Story 41.1's re-pin is upstream's tree and our
+    // test model, not a module change.
+    assert.strictEqual(ref.extensions, 'v4.0.0-beta.11');
     assert.deepStrictEqual(bundle.validateBmadRef(ref), []);
   });
 }
