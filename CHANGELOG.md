@@ -247,6 +247,10 @@ package. It records what the 4.x line targets and what is known not to work yet.
   it in `install.json`, and leaves the agent a line in `AGENTS.md` telling it
   to ask you before it uses the module. The instruction-file question also
   explains itself now. beta.7 is otherwise sound; nothing else changed.
+- **`4.0.0-beta.10` also carries the Linux executable-bit fix end to end.**
+  beta.9 shipped it; this is the first release where it has been confirmed
+  on a customer Linux box, which is also how the setup defect below came
+  to light.
 - **`4.0.0-beta.10` configures the project it just installed into.** On every
   release before this one, an install for `antigravity`, `opencode`, `cline`
   or `cursor` skipped BMAD setup entirely: it printed a `!` line, said
