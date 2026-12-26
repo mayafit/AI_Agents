@@ -102,6 +102,33 @@ package. It records what the 4.x line targets and what is known not to work yet.
   longer re-stamps `.roo/rules/00-ma-agents.md` on a profile flip, so a
   pre-4.0.0 project keeps that file's old guardrail block until it is
   uninstalled.
+- **The installer offers only what it can install (Story 39.18).** Choosing
+  `founder` in the wizard used to end the run with `the bundle carries no
+  module founder; nothing was written`. The module menu was a hardcoded array
+  in `answers.js`, commented "always present in the bundle", and for `founder`
+  that was false: module discovery could not see it.
+  Two independent causes, both fixed. Discovery recognised a module record only
+  by a `bmod-<code>` folder name, and treated a record with no `skills` list as
+  an error. Upstream also ships *single-skill* modules, where the one skill IS
+  the module: the record sits in that skill's own folder and lists no members
+  because there are none. `founder` and `creative` ship this way at both
+  `v7.2.1` and `v7.3.0`. A record is now recognised by declaring a `code`, and
+  an absent `skills` list means a single-skill module. A MALFORMED one is still
+  an error — absent and unreadable must not look alike.
+  The deeper fix is that **the menu is now built from what discovery found**,
+  so an offered module is installable by construction. Each entry also carries
+  a display name and a one-line description, as upstream's own installer does;
+  that text is authored in ma-agents because no module record anywhere carries
+  it. It is decoration only: a module with no label is still offered under its
+  bare code, and a label for a code the bundle lacks adds nothing.
+  The offered set is now upstream's menu minus `loop`, which is a separate
+  repository ma-agents does not bundle: `toolsmith`, `tea`, `creative`,
+  `founder`, plus the four `ma-*` modules. `creative` had never been offered at
+  all. Defaults are unchanged — neither new module is pre-ticked, so `--yes`
+  installs exactly what it did before.
+  `founder` was added to the menu on 2026-12-03 in Story 39.2 part 1, and the
+  `bmod-` discovery rule landed in part 2, the next PR. No test anywhere
+  mentioned `founder`, so for three weeks nothing selected it.
 
 - **The wheelhouse carries 3.11, 3.12 and 3.13, from 2026-12-22 (Story
   39.14).** Raised by the PO being refused on a machine with Python 3.12.10:

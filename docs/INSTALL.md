@@ -135,10 +135,19 @@ npx ma-agents@beta install --modules <codes>
 | `ma-standards` | Language and practice standards (C++, C#, Python, JS/TS, logging, OpenTelemetry, MIL-STD-498 …). | ✅ default |
 | `ma-knowledge` | The Knowledge Atlas generator. **Not** in the default selection since Story 39.17 — select it in the wizard, or name it in `--modules`. | — |
 | `ma-atlassian` | Jira and Confluence integration. **Not** in the default selection — it asks for project-specific values. See §4. | — |
-| `toolsmith` | BMAD toolsmith. | — |
-| `founder` | BMAD founder. | — |
+| `toolsmith` | Forge custom skills, expert personas and org BMODs, with evals. | — |
+| `creative` | Creative direction: talks, stories, decks, voice and hard non-code problems. Offered from Story 39.18. | — |
+| `founder` | Founder and venture advisory: validation, models, pricing and decks. | — |
 | `tea` | BMAD test architecture (bundled at `v4.10.3`). | — |
 | `cis` | **Not bundled.** No tag of the upstream repository carries a v7 module record, so the bundle records it as omitted and the installer prints the reason rather than silently hiding it. | not available |
+
+**This table is documentation, not the source of the menu.** Since Story 39.18
+the installer builds question 3 from the modules it actually finds in the
+bundle, so a module is offered because it is there — it cannot advertise one it
+then refuses to install. A module the bundle gains without a matching entry
+here is still offered, under its bare code. `loop` is absent from the list
+because `bmad-loop` is a separate upstream repository that ma-agents does not
+bundle.
 
 The four `ma-*` modules come from
 [`mayafit/ma-bmad-extensions`](https://github.com/mayafit/ma-bmad-extensions)
