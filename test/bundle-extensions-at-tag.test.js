@@ -193,8 +193,10 @@ if (!hasGit()) {
     // and was deprecated - exactly the beta.2 -> beta.3 situation. And so is
     // `v4.0.0-beta.7`: Story 39.18 is entirely in ma-agents (module discovery
     // and the wizard's menu), and the extensions tag moves only because the
-    // shared line does.
-    assert.strictEqual(ref.extensions, 'v4.0.0-beta.7');
+    // shared line does. `v4.0.0-beta.8` is the same again: Story 39.19 lives
+    // in the installer, and `ma-atlassian`'s two `(required)` prompts — the
+    // case that raised it — are unchanged in the records.
+    assert.strictEqual(ref.extensions, 'v4.0.0-beta.8');
     assert.deepStrictEqual(bundle.validateBmadRef(ref), []);
   });
 }
