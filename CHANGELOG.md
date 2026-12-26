@@ -10,15 +10,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ma-agents 4.x is not released, and nothing in this section is in a published
 package. It records what the 4.x line targets and what is known not to work yet.
 
-- **Target.** BMAD v7 at BMAD-METHOD `v7.2.1`, commit
-  `5b9138e610fb5f9d16e302b4be3f5f031f440864` (`package.json` `bmadRef.core`),
-  re-pinned from the GA tag `v7.2.0` (`c978bf85`) by Story 39.9 under Decision
-  P5-14 so the qualification runs on the tag upstream's own update check points
-  at; Skills CLI `skills@1.10.1`, tea `v4.10.3`, no cis — all three re-picked at
-  the new pin and all three unchanged. Epic 36 first qualified the preview-alpha
-  commit `e734d3ac3c0f4ea31cc2c2bbbe79e86e54f2cae6`, then the GA tag `v7.2.0`
-  (Story 36.7, Decision P5-13). Under P5-14.5 the pin freezes at the tag Story
-  39.10 measures; a later upstream tag is post-GA work.
+- **Target.** BMAD v7 at BMAD-METHOD `v7.3.0`, commit
+  `8ab4695d53138a554fb473030fd11cfb47c6dafc` (`package.json` `bmadRef.core`),
+  re-pinned from `v7.2.1` (`5b9138e6`) by Story 41.1 on 2026-12-26 at the PO's
+  direction, reversing that story's own "hold until GA" decision; Skills CLI
+  `skills@1.10.1`, tea `v4.10.3`, no cis — all three re-picked at the new pin
+  and all three unchanged. Upstream added `bmad-distill` (replacing
+  `bmad-ingest`) and dropped `bmad-qa-generate-e2e-tests`; ma-agents referenced
+  neither. `bmad-build` and `bmad-build-auto` are deprecated upstream but still
+  ship as real skills, so `ma-ops` and `ma-atlassian` keep their required
+  skills — migrating them to `bmad-agent-dev` is the remaining 41.1 work.
+  Earlier pins: `v7.2.1` (Story 39.9, Decision P5-14), the GA tag `v7.2.0`
+  (`c978bf85`, Story 36.7, Decision P5-13), and the preview-alpha
+  `e734d3ac3c0f4ea31cc2c2bbbe79e86e54f2cae6` that Epic 36 first qualified.
 - **Support line.** Until Story 39.5 qualifies 4.x on an upstream GA tag, the
   3.x line is the supported on-prem release (FR281), maintained from branch
   `maint/3.x` (cut at `v3.18.1`). 4.x packages, from Story 39.4 on, are

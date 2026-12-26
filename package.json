@@ -64,7 +64,7 @@
     "node": ">=22.20.0"
   },
   "bmadRef": {
-    "core": "5b9138e610fb5f9d16e302b4be3f5f031f440864",
+    "core": "8ab4695d53138a554fb473030fd11cfb47c6dafc",
     "skillsCli": "1.10.1",
     "tea": "v4.10.3",
     "cis": "",
