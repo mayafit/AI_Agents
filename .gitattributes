@@ -54,3 +54,14 @@ test/project-layout-confluence-publish-hook.test.js text eol=lf
 # fixture drifting between runs. Without eol=lf a Windows checkout rewrites
 # them to CRLF and every one of those comparisons fails on a fresh clone.
 test/fixtures/adoption-block-protection/** text eol=lf
+
+# Story 39.13 — the Knowledge Atlas engine and its committed bundle. Added in
+# #132 without this pin, and the omission cost two releases of guesswork: on a
+# Windows checkout `core.autocrlf` rewrote `dist/atlas.cjs` to CRLF, so the
+# working-tree file read 781,459 bytes against the blob's 766,808 — a
+# difference of exactly one `\r` per line, 14,651 of them — and that was
+# reported twice as a cross-platform reproducibility bug in the build. The
+# build was deterministic all along. This pin removes the illusion, and it is
+# what lets `build-atlas.js --check` compare committed bytes to rebuilt ones
+# without the answer depending on who checked the repo out.
+lib/knowledge-atlas/** text eol=lf

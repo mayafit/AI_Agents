@@ -49,6 +49,10 @@
  * Usage:
  *   node scripts/build-plugin.js              # assemble bundle
  *   node scripts/build-plugin.js --verify     # assemble + print SHA-256 digest
+ *   node scripts/build-plugin.js --check      # assemble into a temp dir, swap
+ *                                             # nothing, exit 1 if the
+ *                                             # committed bundle differs
+ *                                             # (Story 39.13 AC7)
  *
  * Exit codes:
  *   0 — success
@@ -173,6 +177,43 @@ function ensureOutputRootSafety() {
 // `lib/bmad-extension-plugin/` that an unsuspecting subsequent `npm pack`
 // could ship.
 // ──────────────────────────────────────────────────────────────────────────
+/** Staging directories this script creates, under `lib/`. */
+const STAGING_PREFIX = '.bmad-extension-plugin.';
+
+/**
+ * Remove staging directories left by earlier runs.
+ *
+ * The same-name guard below only catches a collision with THIS run's name,
+ * which includes the pid and a millisecond timestamp and so never collides in
+ * practice. A run killed between `mkdir` and the rename leaves its directory
+ * behind under a different name, and nothing ever removed it — so they
+ * accumulate, and they are not inert: `project-layout-artifact-routing`
+ * treats an unexpected directory under `lib/` as a routing violation and
+ * fails. That has now happened repeatedly, each time looking like a failure
+ * of whatever suite ran next.
+ *
+ * Deliberately narrow: only the prefix this script owns, only directories,
+ * never the real output directory, and never the staging dir of the run
+ * asking. A best-effort sweep — a directory we cannot remove (an open handle
+ * on Windows, say) must not take a build down.
+ */
+function sweepStaleStaging(parent, exceptName) {
+  let entries;
+  try { entries = fs.readdirSync(parent, { withFileTypes: true }); } catch { return []; }
+  const swept = [];
+  for (const e of entries) {
+    if (!e.isDirectory()) continue;
+    if (!e.name.startsWith(STAGING_PREFIX)) continue;
+    if (e.name === exceptName) continue;
+    try {
+      fs.rmSync(path.join(parent, e.name), { recursive: true, force: true });
+      swept.push(e.name);
+    } catch { /* swallow — best effort */ }
+  }
+  if (swept.length) info(`swept ${swept.length} stale staging dir(s) from a killed run`);
+  return swept;
+}
+
 function withStagingDir(fn) {
   const parent = path.dirname(OUT_DIR);
   if (!fs.existsSync(parent)) fs.mkdirSync(parent, { recursive: true, mode: DIR_MODE });
@@ -182,6 +223,7 @@ function withStagingDir(fn) {
   if (fs.existsSync(stagingDir)) {
     fs.rmSync(stagingDir, { recursive: true, force: true });
   }
+  sweepStaleStaging(parent, stagingName);
   fs.mkdirSync(stagingDir, { recursive: true, mode: DIR_MODE });
   try {
     fn(stagingDir);
@@ -525,6 +567,12 @@ function computeTreeDigest(rootDir) {
 // ──────────────────────────────────────────────────────────────────────────
 function main() {
   const verify = process.argv.includes('--verify');
+  // Story 39.13 AC7: the same staleness check as `build-atlas.js --check`,
+  // for the other artefact `prepare` used to rebuild at publish time. The
+  // plugin bundle is a TREE rather than one file, so the comparison is over
+  // `computeTreeDigest`, which is the same function `--verify` prints and the
+  // same one `build-plugin.test.js` asserts idempotency with.
+  const check = process.argv.includes('--check');
 
   info(`source : ${path.relative(REPO_ROOT, SRC_DIR) || '.'}`);
   info(`output : ${path.relative(REPO_ROOT, OUT_DIR) || '.'}`);
@@ -533,6 +581,37 @@ function main() {
   ensureOutputRootSafety();
 
   const pkg = loadPackageJson();
+
+  if (check) {
+    if (!fs.existsSync(OUT_DIR)) {
+      fail('the committed plugin bundle is missing', path.relative(REPO_ROOT, OUT_DIR));
+    }
+    const committed = computeTreeDigest(OUT_DIR);
+    // Staged and then REMOVED, never swapped in. A check that replaced the
+    // tree would be indistinguishable from a build, and a crashed one used to
+    // leave `lib/.bmad-extension-plugin.build-*` behind, which another suite
+    // then tripped over — so the cleanup is unconditional.
+    const stagingName = `${STAGING_PREFIX}check-${process.pid}-${Date.now()}`;
+    const stagingDir = path.join(path.dirname(OUT_DIR), stagingName);
+    let fresh;
+    try {
+      sweepStaleStaging(path.dirname(OUT_DIR), stagingName);
+      fs.mkdirSync(stagingDir, { recursive: true, mode: DIR_MODE });
+      writeResolvedMarketplaceJson(stagingDir, pkg);
+      copySkillsTree(stagingDir);
+      fresh = computeTreeDigest(stagingDir);
+    } finally {
+      try { fs.rmSync(stagingDir, { recursive: true, force: true }); } catch { /* swallow */ }
+    }
+    if (fresh === committed) {
+      info(`up to date: ${path.relative(REPO_ROOT, OUT_DIR)} (sha256 ${committed})`);
+      return;
+    }
+    fail(
+      `${path.relative(REPO_ROOT, OUT_DIR)} is not what this source builds`,
+      `committed ${committed}, rebuilt ${fresh}. Run \`npm run build:plugin\` and commit the result.`,
+    );
+  }
 
   withStagingDir((stagingDir) => {
     writeResolvedMarketplaceJson(stagingDir, pkg);
@@ -565,8 +644,10 @@ module.exports = {
   substituteTokens,
   computeTreeDigest,
   shouldSkipEntry,
+  STAGING_PREFIX,
   // Exposed for tests; not part of the public CLI contract.
   _internal: {
+    sweepStaleStaging,
     assertRequiredSources,
     writeResolvedMarketplaceJson,
     copySkillsTree,

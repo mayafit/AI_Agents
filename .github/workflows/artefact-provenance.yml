@@ -1,0 +1,110 @@
+name: Artefact Provenance
+
+# Story 39.13 AC5 — prove the committed build artefacts are reproducible,
+# rather than asserting it.
+#
+# The question this exists to answer was asked twice during the beta.3 and
+# beta.4 releases and answered wrongly both times: is `atlas.cjs` the same on
+# Windows as on Linux? It was, all along. The 14,651-byte difference that
+# looked like non-determinism was one `\r` per line, introduced by
+# `core.autocrlf` on a checkout of a path that had no `eol=lf` rule. Two
+# releases of guesswork, where one CI run comparing three SHA-256 digests
+# would have settled it.
+#
+# So: build on both platforms in the SAME run, and compare each result against
+# the committed blob. All three must agree. `lib/knowledge-atlas/** text
+# eol=lf` is what makes the Windows leg meaningful — without it the checkout
+# itself would differ and the comparison would be about git, not about esbuild.
+#
+# `--check` writes nothing, so a failure here never leaves a mutated tree
+# behind for a later step to trip over.
+
+on:
+  pull_request:
+    paths:
+      # The engine source, the committed bundle, the build script, the LF pin,
+      # the pinned toolchain — anything that can move the output bytes.
+      - 'lib/knowledge-atlas/**'
+      - 'lib/bmad-extension/**'
+      - 'lib/bmad-extension-plugin/**'
+      - 'scripts/build-atlas.js'
+      - 'scripts/build-plugin.js'
+      - 'scripts/publish-npm.js'
+      - '.gitattributes'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/artefact-provenance.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: artefact-provenance-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  reproducible:
+    name: Artefacts reproduce (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      # Both legs always run. `fail-fast` would hide the interesting case:
+      # one platform agreeing with the blob and the other not is precisely
+      # the finding, and cancelling the second leg discards half of it.
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install deps
+        # `--ignore-scripts`: `prepare` would rebuild both artefacts in place,
+        # so the comparison below would be against what prepare just produced
+        # under this same commit — which always passes and proves nothing.
+        run: npm ci --no-audit --no-fund --ignore-scripts
+
+      - name: The committed artefacts are what the source builds
+        run: npm run check:artefacts
+
+      - name: Report the atlas digest
+        # Printed on both legs so the two can be compared by eye in the run
+        # log, and so a future "is it reproducible?" question is answered by
+        # scrolling rather than by guessing. `--check` has already proved each
+        # equals the committed blob; this makes the number visible.
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e "
+            const c=require('crypto'), fs=require('fs');
+            const f='lib/knowledge-atlas/dist/atlas.cjs';
+            const b=fs.readFileSync(f);
+            console.log(process.platform, b.length, 'bytes', c.createHash('sha256').update(b).digest('hex'));
+          "
+
+      - name: The checkout did not rewrite line endings
+        # The failure mode this whole story came from. If `.gitattributes`
+        # ever stops covering this path, the Windows leg's working tree gains
+        # one byte per line and this fails with the count, instead of the
+        # difference being rediscovered as a phantom build bug.
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --exit-code -- lib/knowledge-atlas/; then
+            echo "Working tree matches the committed blobs."
+          else
+            echo "::error::The checkout differs from the committed blobs under lib/knowledge-atlas/."
+            echo "::error::If the size difference is one byte per line, the eol=lf pin in .gitattributes is not covering this path."
+            exit 1
+          fi
+
+      - name: The packed tarball carries the committed artefacts
+        run: node test/artefact-provenance.test.js
