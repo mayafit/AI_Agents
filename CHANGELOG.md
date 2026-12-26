@@ -102,6 +102,36 @@ package. It records what the 4.x line targets and what is known not to work yet.
   longer re-stamps `.roo/rules/00-ma-agents.md` on a profile flip, so a
   pre-4.0.0 project keeps that file's old guardrail block until it is
   uninstalled.
+- **The install says what it left unconfigured (Story 39.19).** Two questions
+  the wizard asks end `(required)` — `ma-atlassian`'s `jira_project_key` and
+  `planning_space` — and pressing Enter on them was accepted in silence. The
+  install reported success, and the first word of trouble came hours later
+  from a skill that could not bind: `unbound: missing answer planning_space`.
+
+  The wizard still accepts the blank; that is a PO decision, not an oversight.
+  A config answer is not an install input, and somebody evaluating ma-agents
+  before they have a Confluence space has a real reason to skip it. What was
+  missing was the record of it. The gap is now carried to the one party who
+  will need the answer and is not at the terminal: the agent. One line per
+  affected module joins the `ma-agents` block in `AGENTS.md`, naming the keys
+  and `bmad setup <module>`, phrased as an instruction to check-then-ask so
+  that a remark left stale by a later `bmad setup` corrects itself instead of
+  misinforming. The same gaps are printed at the end of the run and recorded
+  in `install.json` under `unconfigured`, both independent of `--no-inject`.
+
+  A question is required when its record says `required = true` or, absent
+  that, when its prompt carries `(required)`. The `--yes` guard — which
+  already refused an incomplete `ma-atlassian`, from two keys hardcoded in the
+  installer — now derives its keys from that same rule, so it covers every
+  module rather than one. The constant stays as a floor beneath it: a record
+  thin enough to declare no questions must not be able to switch the guard
+  off, and the fixture bundle proved that is not hypothetical.
+
+  Also: the instruction-file question now explains itself. `Write the
+  ma-agents block into this project's instruction files?` named no file, no
+  purpose and no consequence; it is now `Add ...`, under three lines saying
+  which files are touched, what the block is for, and that answering `n`
+  leaves the skills installed but unknown to your coding tool.
 - **The installer offers only what it can install (Story 39.18).** Choosing
   `founder` in the wizard used to end the run with `the bundle carries no
   module founder; nothing was written`. The module menu was a hardcoded array
