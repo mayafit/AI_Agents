@@ -247,6 +247,15 @@ package. It records what the 4.x line targets and what is known not to work yet.
   it in `install.json`, and leaves the agent a line in `AGENTS.md` telling it
   to ask you before it uses the module. The instruction-file question also
   explains itself now. beta.7 is otherwise sound; nothing else changed.
+- **`4.0.0-beta.9` is the first release published through the guarded path.**
+  No user-visible change from beta.8 — the installer behaves identically. What
+  changed is how the tarball was produced: Story 39.13's publisher ships the
+  committed build artefacts and refuses to run at all unless it has first
+  proved they are what the source builds. Every release up to and including
+  beta.8 was published either by `prepare` rebuilding those artefacts on the
+  publisher's machine, or — for beta.7 and beta.8, whose publish failed at
+  `esbuild not found` — by passing `--ignore-scripts` by hand. Those bytes
+  were sound; nothing but care made them so. This one is checked.
 
 ### Known limitations
 
