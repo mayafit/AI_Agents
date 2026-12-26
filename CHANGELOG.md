@@ -247,6 +247,20 @@ package. It records what the 4.x line targets and what is known not to work yet.
   it in `install.json`, and leaves the agent a line in `AGENTS.md` telling it
   to ask you before it uses the module. The instruction-file question also
   explains itself now. beta.7 is otherwise sound; nothing else changed.
+- **`4.0.0-beta.10` configures the project it just installed into.** On every
+  release before this one, an install for `antigravity`, `opencode`, `cline`
+  or `cursor` skipped BMAD setup entirely: it printed a `!` line, said
+  `Installed.`, exited 0 — and left the project with **no `_bmad/config.toml`
+  at all**, with every answer you had just typed recorded and applied to
+  nothing. ma-agents was looking for the skills where its own table said they
+  go, and v7 put them somewhere else: it collapsed most tools onto a shared
+  `.agents/skills`. The installer now asks the Skills CLI where it actually
+  put them. If the `bmad` skill is installed and its `setup.py` still cannot
+  be found, the install now **fails** instead of reporting success. Only
+  claude-code and copilot were unaffected — which is why this survived six
+  betas, since that is what CI installs. If you installed an earlier beta for
+  one of the four, re-run the install: it will write the configuration it
+  owed you.
 - **`4.0.0-beta.9` fixes an install that could not work on Linux at all.**
   `bundle/runtime/linux-x64/bin/uv` shipped without its executable bit, so
   every Linux install from beta.4 onwards died at `EACCES` before it ran
