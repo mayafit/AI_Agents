@@ -36,11 +36,19 @@ _bmad-output/methodology/
 .roomodes
 .roorules
 .gemini/
-.github/
-# Story 22.9 — un-ignore CI workflow files. `.github/` is ignored at the
-# top level because ma-agents generates `.github/copilot/` content for
-# GitHub Copilot users; our own CI lives under `.github/workflows/` and
-# must be checked in.
+# Story 22.9 — un-ignore CI workflow files. `.github/` is ignored because
+# ma-agents generates `.github/copilot/` content for GitHub Copilot users;
+# our own CI lives under `.github/workflows/` and must be checked in.
+#
+# Story 39.13: this was `.github/`, excluding the DIRECTORY — and git does
+# not descend into an excluded directory, so neither negation below could
+# take effect and a NEW workflow file was silently unaddable. The four
+# existing ones only survive because they are already tracked, and tracked
+# files ignore .gitignore entirely. The cost is a CI job that looks
+# committed, passes review, and never runs; this story's own
+# artefact-provenance.yml was the first to hit it. `.github/*` excludes the
+# CONTENTS instead, which leaves the negations able to re-include a path.
+.github/*
 !.github/workflows/
 !.github/workflows/**
 !.github/scripts/

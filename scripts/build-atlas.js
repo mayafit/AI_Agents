@@ -31,6 +31,9 @@
  * Usage:
  *   node scripts/build-atlas.js            # bundle
  *   node scripts/build-atlas.js --verify   # bundle + print SHA-256
+ *   node scripts/build-atlas.js --check    # build in memory, write nothing,
+ *                                          # exit 1 if the committed bundle
+ *                                          # differs (Story 39.13 AC3)
  *
  * Exit codes:
  *   0 — success
@@ -124,6 +127,15 @@ function fileHash(filePath) {
 // ──────────────────────────────────────────────────────────────────────────
 async function main() {
   const verify = process.argv.includes('--verify');
+  // Story 39.13 AC3. Build everything, write NOTHING, and compare the bytes
+  // against the committed artefact. This is what makes `--ignore-scripts` at
+  // publish time safe: shipping the committed bytes is only an improvement on
+  // shipping freshly built ones if somebody has proved the two agree.
+  //
+  // In memory rather than into a temp file, which is what the story suggested:
+  // a check that cannot write cannot be the thing that corrupts the artefact
+  // it was run to protect, and it needs no way past `ensureOutputSafety`.
+  const check = process.argv.includes('--check');
 
   info(`entry  : ${path.relative(REPO_ROOT, SRC_ENTRY)}`);
   info(`output : ${path.relative(REPO_ROOT, OUT_FILE)}`);
@@ -218,6 +230,27 @@ async function main() {
   // the global is defined before the bundle body executes.
   const bundleStr = Buffer.from(result.outputFiles[0].contents).toString('utf8');
   const bundleBuf = normalizeLf(lunrPrelude + bundleStr);
+
+  if (check) {
+    if (!fs.existsSync(OUT_FILE)) {
+      fail('the committed bundle is missing', `expected ${path.relative(REPO_ROOT, OUT_FILE)}`);
+    }
+    const committed = fs.readFileSync(OUT_FILE);
+    if (committed.equals(bundleBuf)) {
+      info(`up to date: ${path.relative(REPO_ROOT, OUT_FILE)} (${bundleBuf.length} bytes, sha256 ${crypto.createHash('sha256').update(bundleBuf).digest('hex')})`);
+      return;
+    }
+    // The size line is the first thing to look at and the cheapest tell: a
+    // difference of exactly one byte per line is a line-ending problem in the
+    // checkout, not a stale artefact (Story 39.13 D1, which cost two releases
+    // of guesswork before `.gitattributes` pinned this path to LF).
+    fail(
+      `${path.relative(REPO_ROOT, OUT_FILE)} is not what this source builds`,
+      `committed ${committed.length} bytes, rebuilt ${bundleBuf.length}. `
+      + 'Run `npm run build:atlas` and commit the result.',
+    );
+  }
+
   const tmpPath = OUT_FILE + `.build-${process.pid}-${Date.now()}.tmp`;
   try {
     fs.writeFileSync(tmpPath, bundleBuf, { mode: 0o644 });

@@ -102,6 +102,34 @@ package. It records what the 4.x line targets and what is known not to work yet.
   longer re-stamps `.roo/rules/00-ma-agents.md` on a profile flip, so a
   pre-4.0.0 project keeps that file's old guardrail block until it is
   uninstalled.
+- **What gets published is what was reviewed (Story 39.13).** `npm publish`
+  ran `prepare`, which rebuilds `lib/knowledge-atlas/dist/atlas.cjs` and the
+  plugin bundle — so the bytes that reached the registry were whatever the
+  publisher's machine emitted in the seconds after the decision to publish,
+  not what anyone reviewed, approved in a PR or ran CI against. They happened
+  to agree. Nothing made them.
+
+  The publish now passes `--ignore-scripts`, so the tarball carries the
+  committed artefacts, and it first proves those artefacts are what the source
+  builds — `build-atlas.js --check` and `build-plugin.js --check`, both of
+  which build and compare without writing. The two halves ship together on
+  purpose: `--ignore-scripts` alone would trade "freshly built bytes nobody
+  reviewed" for "committed bytes somebody forgot to rebuild". A tree whose
+  build toolchain is missing is a refusal, not a pass; esbuild is pinned
+  exactly at `0.28.1`, because its output is a committed, shipped artefact.
+
+  `lib/knowledge-atlas/**` is pinned to `eol=lf`. Its absence is what made the
+  Atlas bundle look non-reproducible across platforms through beta.3 and
+  beta.4: a Windows checkout rewrote the committed file to CRLF, 781,459 bytes
+  against the blob's 766,808 — a difference of exactly one `\r` per line. The
+  build was deterministic all along, and a new CI matrix now builds on Linux
+  and Windows in the same run and compares both against the committed blob,
+  so the question is answered by a run rather than by argument.
+
+  Also: `build-plugin.js` now sweeps staging directories orphaned by a killed
+  run. They are not inert — an unexpected directory under `lib/` fails
+  `project-layout-artifact-routing`, so each one resurfaced later as some
+  other suite's failure.
 - **The install says what it left unconfigured (Story 39.19).** Two questions
   the wizard asks end `(required)` — `ma-atlassian`'s `jira_project_key` and
   `planning_space` — and pressing Enter on them was accepted in silence. The

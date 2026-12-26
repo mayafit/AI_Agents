@@ -97,6 +97,65 @@ function bundleBlockers({ version, root = ROOT }) {
   return [];
 }
 
+/**
+ * The artefacts `prepare` used to rebuild during `npm publish`, with the
+ * command that proves each one is current (Story 39.13 AC3, AC7).
+ *
+ * Both are committed, shipped build outputs, and until this story both were
+ * rebuilt on the publisher's machine in the seconds after the decision to
+ * publish — so the bytes that reached the registry were not the bytes anyone
+ * reviewed, approved or ran CI against. They happened to agree. Nothing made
+ * them.
+ */
+const CHECKED_ARTEFACTS = Object.freeze([
+  { what: 'lib/knowledge-atlas/dist/atlas.cjs', script: 'build-atlas.js', rebuild: 'npm run build:atlas' },
+  { what: 'lib/bmad-extension-plugin/', script: 'build-plugin.js', rebuild: 'npm run build:plugin' },
+]);
+
+/**
+ * The reasons the committed build artefacts cannot be shown to match the
+ * source, so this tree is not fit to publish.
+ *
+ * This is the half that makes `--ignore-scripts` safe, and the two must never
+ * be separated. `--ignore-scripts` on its own trades one failure for another:
+ * instead of shipping freshly built bytes nobody reviewed, it ships committed
+ * bytes somebody forgot to rebuild.
+ *
+ * A MISSING TOOLCHAIN IS A REFUSAL, NOT A PASS. The temptation is to let the
+ * check skip when esbuild is absent, because that is the common case on a
+ * machine where `node_modules` was installed `--omit=dev` — which is exactly
+ * how this repo's own checkout is installed, and how the beta.7 publish came
+ * to be run with `--ignore-scripts` by hand. But "I could not check" and "I
+ * checked and it was fine" are the same outcome only if the artefacts happen
+ * to be current, which is the thing in question. So it refuses and names the
+ * install that would let it answer.
+ */
+function artefactBlockers({ root = ROOT, run = spawnSync } = {}) {
+  const out = [];
+  for (const a of CHECKED_ARTEFACTS) {
+    const res = run(process.execPath, [path.join(root, 'scripts', a.script), '--check'], {
+      cwd: root, encoding: 'utf8',
+    });
+    if (res.status === 0) continue;
+    const text = String(res.stderr || res.stdout || '');
+    const detail = text.trim().split('\n').slice(-2).join(' ').trim();
+    // Two very different failures wear the same exit code, and the advice for
+    // one is noise in the other: a tree with no build toolchain needs an
+    // install, a stale artefact needs a rebuild and a commit. Telling a
+    // publisher to `npm install` when their install is fine sends them to
+    // look in the wrong place.
+    const noToolchain = /not found|Cannot find module|run `npm install`/i.test(text);
+    out.push(
+      `${a.what} could not be shown to match its source (${a.script} --check exited `
+      + `${res.status === null ? 'abnormally' : res.status}). ${detail} `
+      + (noToolchain
+        ? 'Run `npm install` to get the build toolchain, then re-run this publish.'
+        : `Run \`${a.rebuild}\` and commit the result.`)
+    );
+  }
+  return out;
+}
+
 /** True for `4.0.0-beta.1`, false for `4.0.0`. */
 function isPreRelease(version) {
   return /-/.test(String(version));
@@ -171,13 +230,19 @@ function main(argv) {
   if (!verdict.ok) refusals.push(verdict.reason);
   refusals.push(...publishBlockers({ tag: args.tag }));
   refusals.push(...bundleBlockers({ version: pkg.version }));
+  refusals.push(...artefactBlockers());
   if (refusals.length > 0) {
     for (const r of refusals) console.error(`publish refused: ${r}`);
     return 1;
   }
 
-  const cmd = ['publish', '--tag', args.tag];
-  if (args.dryRun) cmd.push('--dry-run');
+  // `--ignore-scripts` (Story 39.13 AC2). Without it `npm publish` runs
+  // `prepare`, which rebuilds `atlas.cjs` and the plugin bundle into the
+  // tarball — so the published bytes are whatever this machine's toolchain
+  // emitted just now, not what was reviewed. The artefact check above has
+  // already proved the committed bytes are what the source builds, so
+  // rebuilding can only add risk; it cannot add correctness.
+  const cmd = publishArgv({ tag: args.tag, dryRun: args.dryRun });
   console.log(`${pkg.name}@${pkg.version} -> dist-tag ${args.tag}`);
   console.log(`running: npm ${cmd.join(' ')}`);
 
@@ -192,7 +257,23 @@ function main(argv) {
   return res.status === null ? 1 : res.status;
 }
 
-module.exports = { decide, isPreRelease, parseArgs, bundleBlockers };
+/**
+ * The argv this script hands npm, exposed so a test can assert it.
+ *
+ * Asserted on the ARGV and not on the source text, because argv is what npm
+ * acts on: a `--ignore-scripts` that appears in a comment, or in a string the
+ * code never reaches, would satisfy a grep and change nothing (AC2).
+ */
+function publishArgv({ tag, dryRun = false }) {
+  const cmd = ['publish', '--tag', tag, '--ignore-scripts'];
+  if (dryRun) cmd.push('--dry-run');
+  return cmd;
+}
+
+module.exports = {
+  decide, isPreRelease, parseArgs, bundleBlockers, artefactBlockers, publishArgv,
+  CHECKED_ARTEFACTS,
+};
 
 if (require.main === module) {
   process.exit(main(process.argv.slice(2)));

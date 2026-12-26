@@ -1,6 +1,6 @@
 # Story 39.13 — what gets published is what was reviewed
 
-**Status:** draft
+**Status:** done
 **Epic:** 39 — the ma-agents v7 line
 **Created:** 2026-12-19
 **Raised by:** Alon Mayaffit (PO), after the `4.0.0-beta.4` release
@@ -129,3 +129,89 @@ Verify D1 against a *fresh* Windows clone, not this working tree: adding the
 `.gitattributes` rule does not renormalize files already checked out. Expect to
 need `git add --renormalize .` and a commit, and check whether that produces a
 diff in the blob (it should not — the blob is already LF).
+
+## What changed
+
+| file | change |
+|---|---|
+| `.gitattributes` | `lib/knowledge-atlas/** text eol=lf` (AC1) |
+| `scripts/build-atlas.js` | `--check`: build in memory, write nothing, exit 1 if the committed bundle differs (AC3) |
+| `scripts/build-plugin.js` | `--check` over the tree digest (AC7); `sweepStaleStaging()` |
+| `scripts/publish-npm.js` | `--ignore-scripts` (AC2), `artefactBlockers()` (AC3), `publishArgv()` |
+| `package.json` | esbuild pinned to `0.28.1` (AC4); `check:artefacts` script |
+| `.github/workflows/artefact-provenance.yml` | the ubuntu + windows matrix (AC5) |
+| `test/artefact-provenance.test.js` | new, 22 cases, in the chain |
+
+## Verification
+
+### AC1 — the pin, and the measurement that justified it
+
+Before: `git check-attr text eol -- lib/knowledge-atlas/dist/atlas.cjs` reported
+`unspecified` on both. A fresh Windows checkout of this worktree gave a
+781,459-byte working-tree file against the blob's 766,808. Rebuilding wrote
+766,808 LF bytes and git then reported the file *modified* — the spurious diff
+that made the build look non-deterministic.
+
+After: `eol: lf`, `git add --renormalize lib/knowledge-atlas` produced **no
+blob change** (the blobs were already LF, as the story predicted), and the
+working tree now matches the blob byte for byte.
+
+### AC2/AC3 — the two halves, together
+
+```
+$ node scripts/publish-npm.js --tag beta --dry-run      # clean tree
+publish refused: ... there is no bundle at ...\bundle\manifest.json
+```
+
+Only the bundle refusal: the artefact checks passed silently. With one byte
+appended to `atlas.cjs`:
+
+```
+publish refused: lib/knowledge-atlas/dist/atlas.cjs could not be shown to
+match its source (build-atlas.js --check exited 1). [build-atlas] ERROR:
+atlas.cjs is not what this source builds — committed 766821 bytes, rebuilt
+766808. Run `npm run build:atlas` and commit the result.
+```
+
+### AC4
+
+`esbuild` is `0.28.1`, no caret; a test asserts the exact form and that the
+lockfile agrees. JSON takes no comments, so the reason lives in that test and
+here: esbuild's output is a committed, shipped artefact, and a publisher whose
+install resolved a different 0.28.x would ship different bytes with no signal.
+
+### AC6
+
+`npm pack --ignore-scripts`, extract, and compare the packed `atlas.cjs`
+against the committed blob by SHA-256. The cross-platform half is the AC5
+matrix: the same assertion on both legs pins each to the one committed blob,
+so the two tarballs agree by construction rather than by a comparison that
+would need the two runs to talk to each other.
+
+### Suites
+
+`artefact-provenance` 22, `build-plugin` 36, `project-layout-artifact-routing`
+59, `package-pack-stable`, `package-files-allowlist`, `package-publish-tag`,
+`bundle-survives-npm`, `knowledge-atlas-smoke` — all exit 0. Full chain: 141 of
+143 pass; the two that fail (`customize-contract-v7`, `release-gate-epic-36`)
+need a built `bundle/`, which this worktree has none of, and fail identically
+with the change stashed.
+
+## Two things found during implementation
+
+**The toolchain was never installed here at all.** Every one of the eight
+`devDependencies` was absent — `node_modules` had been installed `--omit=dev`.
+So `prepare` could not have rebuilt anything on this machine; the beta.7
+publish failed at `esbuild not found` and was completed by hand with
+`--ignore-scripts`. That is what AC3's refusal-on-missing-toolchain is for: "I
+could not check" and "I checked and it was fine" are the same outcome only if
+the artefacts happen to be current, which is the question being asked.
+
+**`withStagingDir` orphans its staging directory when a run is killed.** Not in
+the story, found because this suite failed on two
+`lib/.bmad-extension-plugin.build-*` directories left by an earlier run in the
+same chain. They are not inert: `project-layout-artifact-routing` treats an
+unexpected directory under `lib/` as a routing violation, so every orphan
+resurfaces later as some other suite's failure — which it had, repeatedly,
+across this epic. `sweepStaleStaging()` removes them at the start of any build
+or check, scoped to the one dot-led prefix the script owns.
