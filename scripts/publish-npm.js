@@ -94,7 +94,54 @@ function bundleBlockers({ version, root = ROOT }) {
       + 'verification and then fail at the first skill activation. Rebuild with --platform.',
     ];
   }
-  return [];
+  return execBitBlockers({ root, platforms });
+}
+
+/**
+ * The POSIX runtime binaries this bundle would ship without an executable bit
+ * (Story 39.20).
+ *
+ * Windows has no POSIX permission bits, so a `bundle build` run there writes
+ * `runtime/linux-x64/bin/uv` 0644 and `npm pack` records 0644. Every Linux
+ * install from that tarball dies with EACCES before it reaches a single
+ * skill. beta.4 through beta.9 were all packed on the Windows release
+ * machine, and the installer reported the result as the customer having no
+ * Python.
+ *
+ * The installer now chmods what it finds, so this is defence in depth rather
+ * than the fix — but it is the half that can tell the publisher *before* the
+ * tarball exists, and it is free.
+ *
+ * ONLY MEANINGFUL ON A PLATFORM THAT HAS THE BITS. On Windows the check
+ * cannot be made at all: `fs.statSync` reports no executable bit for any
+ * file, so running it there would refuse every publish. It therefore WARNS
+ * through a different route — it cannot see the problem, and saying so would
+ * mean refusing the only machine that currently cuts releases. That is a
+ * known gap, recorded in the story: the durable fix is to pack on Linux.
+ */
+function execBitBlockers({ root = ROOT, platforms = [] } = {}) {
+  if (process.platform === 'win32') return [];
+  const out = [];
+  for (const p of platforms) {
+    if (String(p).startsWith('win')) continue; // no bits expected, none needed
+    const binDir = path.join(root, 'bundle', 'runtime', p, 'bin');
+    let entries;
+    try { entries = fs.readdirSync(binDir, { withFileTypes: true }); } catch { continue; }
+    for (const e of entries) {
+      if (!e.isFile()) continue;
+      const file = path.join(binDir, e.name);
+      let mode;
+      try { mode = fs.statSync(file).mode; } catch { continue; }
+      if (mode & 0o111) continue;
+      out.push(
+        `bundle/runtime/${p}/bin/${e.name} is not executable (mode `
+        + `${(mode & 0o7777).toString(8)}). A ${p} install would fail with EACCES before it `
+        + 'ran anything. This is what a bundle packed on Windows looks like; rebuild the '
+        + 'bundle on Linux, or `chmod +x` it before packing.'
+      );
+    }
+  }
+  return out;
 }
 
 /**
@@ -272,7 +319,7 @@ function publishArgv({ tag, dryRun = false }) {
 
 module.exports = {
   decide, isPreRelease, parseArgs, bundleBlockers, artefactBlockers, publishArgv,
-  CHECKED_ARTEFACTS,
+  execBitBlockers, CHECKED_ARTEFACTS,
 };
 
 if (require.main === module) {
