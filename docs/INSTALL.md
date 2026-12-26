@@ -97,7 +97,19 @@ The wizard asks six questions:
    a re-pin changes one of them.
 5. **An additional module source** — a local folder or a Git URL, asked once;
    press Enter for none. Pass `--source` (repeatable) for more than one.
-6. **Write the ma-agents block into this project's instruction files?**
+6. **Add the ma-agents block to this project's instruction files?** The block
+   goes into `AGENTS.md`, and into `CLAUDE.md` or `.clinerules` where those
+   already exist. Answering `n` is safe but costly: the skills are installed
+   and your coding tool is never told to use them.
+
+A question whose prompt ends `(required)` may still be left blank — a config
+answer is not an install input, and an empty one is the right answer when you
+are trying ma-agents out. It is not forgotten, though. Any module installed
+without a required answer is named at the end of the run, recorded in
+`install.json` under `unconfigured`, and carried into the `ma-agents` block as
+a line telling the agent to check those keys and run `bmad setup <module>`
+before it uses the module. `--yes` is stricter, because nobody is there to be
+told: it refuses rather than installing a module bound to nothing.
 
 ### Non-interactive
 
