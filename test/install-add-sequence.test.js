@@ -111,12 +111,33 @@ test('the --skill list is the record folder PLUS every member', () => {
     ['bmod-ma-ops', 'ma-agent-sre', 'sre-day-2-ops']);
 });
 
-test('a record with no skills list is an error, not a module with no members', () => {
+// Story 39.18 overturned the first half of this case. It used to assert that a
+// record with no `skills` list was an error — a rule that made upstream's two
+// single-skill modules (`founder`, `creative`) unreadable, and killed any
+// install that selected one. Absent now means "the record's own folder is the
+// whole module". MALFORMED is still an error, which is the half that was
+// actually protecting anything: an unreadable list would install a module
+// short of its members, silently. See test/module-discovery.test.js.
+test('a record with no skills list is a single-skill module, not an error', () => {
+  const d = tmpDir('solorec');
+  const folder = path.join(d, 'bmad-solo-agent');
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, 'bmod.toml'), '[bmod]\ncode = "solo"\nversion = "1.0.0"\n');
+  const rec = modulesLib.readModuleRecord(path.join(folder, 'bmod.toml'));
+  assert.strictEqual(rec.singleSkill, true);
+  assert.deepStrictEqual(rec.members, []);
+  assert.deepStrictEqual(modulesLib.skillsFor({ ...rec, recordFolder: 'bmad-solo-agent' }),
+    ['bmad-solo-agent'], 'the one skill is the record folder itself');
+});
+
+test('a record with a MALFORMED skills list is still an error', () => {
   const d = tmpDir('badrec');
   const folder = path.join(d, 'bmod-broken');
   fs.mkdirSync(folder, { recursive: true });
-  fs.writeFileSync(path.join(folder, 'bmod.toml'), '[bmod]\ncode = "broken"\nversion = "1.0.0"\n');
-  assert.throws(() => modulesLib.readModuleRecord(path.join(folder, 'bmod.toml')), /has no skills list/);
+  fs.writeFileSync(path.join(folder, 'bmod.toml'),
+    '[bmod]\ncode = "broken"\nversion = "1.0.0"\nskills = [not-a-string]\n');
+  assert.throws(() => modulesLib.readModuleRecord(path.join(folder, 'bmod.toml')),
+    /cannot read skills entry/);
 });
 
 test('two records claiming the same code is reported, not silently last-wins', () => {

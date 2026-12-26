@@ -4979,11 +4979,18 @@ async function v7Wizard(preset, packageRoot, log) {
   const bundleDir = preset.bundleDir || path.join(packageRoot, 'bundle');
   const manifestFile = path.join(bundleDir, 'manifest.json');
   const manifest = fs.existsSync(manifestFile) ? JSON.parse(fs.readFileSync(manifestFile, 'utf8')) : null;
-  const { modules } = discoverModules(bundleDir);
+  // `problems` is NOT discarded. Since Story 39.18 the menu is built from what
+  // discovery found, so an unreadable record quietly removes its module from
+  // the question — and a DEFAULT module disappearing without a word would let
+  // an interactive install finish reporting success while a headless one with
+  // the same bundle fails loudly. Printing them keeps the two paths honest.
+  const { modules, problems: moduleProblems } = discoverModules(bundleDir);
+  for (const p of moduleProblems) log(`module record problem: ${p}`);
   const { answers } = await runWizard({
     preset,
     manifest,
     modules,
+    moduleProblems,
     log,
     ask: async (q) => {
       const r = await prompts({ ...q, name: 'value' }, { onCancel: () => process.exit(1) });
