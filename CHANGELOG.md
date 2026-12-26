@@ -247,7 +247,18 @@ package. It records what the 4.x line targets and what is known not to work yet.
   it in `install.json`, and leaves the agent a line in `AGENTS.md` telling it
   to ask you before it uses the module. The instruction-file question also
   explains itself now. beta.7 is otherwise sound; nothing else changed.
-- **`4.0.0-beta.9` is the first release published through the guarded path.**
+- **`4.0.0-beta.9` fixes an install that could not work on Linux at all.**
+  `bundle/runtime/linux-x64/bin/uv` shipped without its executable bit, so
+  every Linux install from beta.4 onwards died at `EACCES` before it ran
+  anything — and reported it as `Python 3.11, 3.12 or 3.13 is required and
+  was not found`, which sent people with a perfectly good Python off to
+  install one. The cause is that the release machine runs Windows, which has
+  no POSIX permission bits to record. The installer now sets the bit on the
+  runtime binaries it finds, so this is fixed for good regardless of where a
+  release is packed, and "uv could not be run" no longer masquerades as a
+  missing interpreter. If you hit this on an earlier beta, `chmod +x` on the
+  path in the error message is the manual workaround.
+- **`4.0.0-beta.9` is also the first release published through the guarded path.**
   No user-visible change from beta.8 — the installer behaves identically. What
   changed is how the tarball was produced: Story 39.13's publisher ships the
   committed build artefacts and refuses to run at all unless it has first
