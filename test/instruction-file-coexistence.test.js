@@ -7,19 +7,42 @@
  * Writers under test:
  *   - ma-agents     lib/inject/marker-block.js with MA_AGENTS_MARKERS (39.2 adopts it)
  *   - ma-standards  test/helpers/ma-standards-apply.js (37.2 adopts it)
- *   - upstream      simulateUpstreamSplice() below: models the agent's splice
- *                   (bmad-project-context SKILL.md:72 at e734d3a) — replaces only
- *                   the lines between its two markers, or appends the marked
- *                   block, and touches nothing outside them. Its markers and block
- *                   template are READ AT TEST TIME from the pinned
- *                   skills/bmad-project-context/references/template.md: by default
- *                   the committed verbatim copy
- *                   test/fixtures/instruction-file-coexistence/bmad-project-context-template.md
- *                   (git blob f83ed82b…, BMAD-METHOD e734d3ac3c0f4ea31cc2c2bbbe79e86e54f2cae6,
- *                   MIT), or <BMAD_V7_TREE>/skills/bmad-project-context/references/template.md
- *                   when BMAD_V7_TREE is set (36.7 points it at the GA tree). A missing
- *                   file fails the run; there is no fallback text. No upstream marker or
+ *   - foreign       simulateUpstreamSplice() below: a THIRD-PARTY marker-fenced
+ *                   block written by some other tool into the same file —
+ *                   replaces only the lines between its two markers, or appends
+ *                   the marked block, and touches nothing outside them. Its
+ *                   markers and body are read at run time from the frozen
+ *                   test/fixtures/instruction-file-coexistence/legacy-fenced-block-template.md
+ *                   (git blob f83ed82b…, BMAD-METHOD e734d3ac…, MIT). A missing
+ *                   file fails the run; there is no fallback text. No marker or
  *                   template text appears in this file (self-checked below).
+ *
+ * ═══ WHAT THIS SUITE STOPPED CLAIMING AT v7.3.0 (Story 41.1) ════════════════
+ *
+ * The `foreign` writer WAS upstream `bmad-project-context`, read live from the
+ * pin so that a change to its markers would break this suite. At v7.3.0 that
+ * tripwire fired, and the finding is that upstream no longer fences its block
+ * at all: SKILL.md now calls its old context markers LEGACY and offers to
+ * remove them, says to "edit AGENTS.md directly", and confines nothing between
+ * markers. Its edit is an LLM-authored diff the user approves, per-section.
+ * (The markers are not spelled out here — the self-check at the end of this
+ * file forbids upstream text in this source, and that check is worth keeping.)
+ *
+ * THAT CANNOT BE SIMULATED DETERMINISTICALLY, and pretending otherwise would
+ * be worse than not testing it. The old model only worked because the edit was
+ * mechanical. So the arm keeps every case and drops the false claim: it now
+ * models A foreign fenced block, which is what plenty of tools still write and
+ * what upstream itself wrote until v7.2.1 — a shape upstream still has to
+ * handle, since it offers to clean those markers up.
+ *
+ * What protects our block from the new upstream is NOT covered here, because
+ * it is not mechanical: every block we write opens with the tool-managed
+ * retain notice (lib/inject/marker-block.js `managedNotice`), whose wording —
+ * retain / do not relocate, rewrite or delete — is deliberately the vocabulary
+ * of upstream's own per-section ledger. `test/install-block-injection.js`
+ * asserts the notice is present; a human approving upstream's diff is the
+ * actual guarantee. The tripwire at the end of this file watches for upstream
+ * reintroducing markers, in which case the live model should come back.
  *   - reduction     simulateReduction(): the adopt proposal "CLAUDE.md reduced to
  *                   @AGENTS.md" (SKILL.md:97) as both recorded real runs applied it:
  *                   the whole file becomes the import line.
@@ -49,7 +72,12 @@ const mb = require('../lib/inject/marker-block');
 const maStandards = require('./helpers/ma-standards-apply');
 
 const FIXTURE_DIR = path.join(__dirname, 'fixtures', 'instruction-file-coexistence');
-const COMMITTED_TEMPLATE = path.join(FIXTURE_DIR, 'bmad-project-context-template.md');
+// The FOREIGN marker-fenced block this suite writes alongside ours. Frozen,
+// not read from the pin — see the Story 41.1 note in the header.
+const FOREIGN_TEMPLATE = path.join(FIXTURE_DIR, 'legacy-fenced-block-template.md');
+// The CURRENT pinned bmad-project-context template, kept for provenance and
+// for the tripwire at the end of this file. Not a writer model any more.
+const CURRENT_UPSTREAM_TEMPLATE = path.join(FIXTURE_DIR, 'bmad-project-context-template.md');
 const CASE_TABLE = path.join(FIXTURE_DIR, 'case-table.json');
 const PINNED_BLOB = 'f83ed82bf732d7933506921dbd1dd977d8974404';
 const UPSTREAM_REL = path.join('skills', 'bmad-project-context', 'references', 'template.md');
@@ -87,11 +115,17 @@ function u8(s) {
 // ---------------------------------------------------------------------------
 
 function upstreamTemplatePath() {
-  if (!process.env.BMAD_V7_TREE) return COMMITTED_TEMPLATE;
-  const flat = path.join(process.env.BMAD_V7_TREE, UPSTREAM_REL);
+  // Story 41.1: ALWAYS the frozen fixture. This used to read the live pinned
+  // tree so that a change to upstream's markers would break the suite — and
+  // at v7.3.0 it did exactly that, which is how the change below was found.
+  // Reading the pin is now wrong: the pinned skill has no markers to read,
+  // and what this suite writes is a foreign FENCED block, which upstream's
+  // current template is not. The tripwire has moved to the end of this file.
+  if (!process.env.MA_FOREIGN_BLOCK_TREE) return FOREIGN_TEMPLATE;
+  const flat = path.join(process.env.MA_FOREIGN_BLOCK_TREE, UPSTREAM_REL);
   // The GA layout groups skills by module: skills/<module>/bmad-project-context/ (Story 36.7 AC3).
   // A flat copy is one more candidate, so a leftover flat file beside a grouped one is ambiguous.
-  const skillsDir = path.join(process.env.BMAD_V7_TREE, 'skills');
+  const skillsDir = path.join(process.env.MA_FOREIGN_BLOCK_TREE, 'skills');
   const grouped = fs.existsSync(skillsDir)
     ? fs.readdirSync(skillsDir, { withFileTypes: true })
       .filter((e) => e.isDirectory())
@@ -513,15 +547,42 @@ const byId = (id) => {
   return c;
 };
 
-test('pinned template: read at run time, non-empty markers, verbatim copy cited at :17/:52', () => {
+test('foreign block template: read at run time, non-empty markers, verbatim copy cited at :17/:52', () => {
   assert.ok(fs.existsSync(UP.file));
   assert.ok(UP.markers.start.length > 0 && UP.markers.end.length > 0);
-  if (!process.env.BMAD_V7_TREE) {
+  if (!process.env.MA_FOREIGN_BLOCK_TREE) {
     assert.strictEqual(UP.blob, PINNED_BLOB, 'committed fixture is not the verbatim pinned template.md');
     assert.strictEqual(UP.startLine, 17);
     assert.strictEqual(UP.endLine, 52);
     assert.strictEqual(UP.fenceLine, 16);
   }
+});
+
+test('TRIPWIRE: the pinned bmad-project-context still writes an UNFENCED block', () => {
+  // The inverse of the check this suite used to make, and the reason the
+  // `foreign` arm above no longer claims to model upstream.
+  //
+  // If this fails, upstream has reintroduced marker fencing. That is good
+  // news: restore the live model — point upstreamTemplatePath() back at the
+  // pinned template — and this suite verifies real coexistence again instead
+  // of coexistence with a representative foreign block.
+  // The marker is taken from the frozen template, never typed here: the
+  // self-check below forbids upstream text in this file, and it is right to.
+  const current = fs.readFileSync(CURRENT_UPSTREAM_TEMPLATE, 'utf8');
+  assert.ok(!current.includes(UP.markers.start) && !current.includes(UP.markers.end),
+    'the pinned bmad-project-context template has marker fencing again — see the note above; '
+    + 'restore the live upstream model rather than deleting this assertion');
+});
+
+test('TRIPWIRE: the frozen foreign template is NOT the current pinned one', () => {
+  // They were the same file until v7.3.0. If a future re-pin copies the
+  // current template over the frozen one, the `foreign` arm silently stops
+  // writing a fenced block and two dozen cases quietly stop testing anything.
+  const frozen = fs.readFileSync(FOREIGN_TEMPLATE, 'utf8');
+  assert.ok(frozen.includes(UP.markers.start) && frozen.includes(UP.markers.end),
+    'the frozen foreign template lost its fence — it must keep one, that is its whole job');
+  assert.notStrictEqual(sha(fs.readFileSync(FOREIGN_TEMPLATE)), sha(fs.readFileSync(CURRENT_UPSTREAM_TEMPLATE)),
+    'the frozen foreign template was overwritten with the current pinned one');
 });
 
 test('no upstream marker or template text is typed into the test, helper, writer or case table', () => {

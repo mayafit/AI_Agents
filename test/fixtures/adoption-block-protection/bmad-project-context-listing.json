@@ -19,18 +19,46 @@
     "fixtures must agree, and the gate compares them."
   ],
   "repo": "bmad-code-org/BMAD-METHOD",
-  "commit": "5b9138e610fb5f9d16e302b4be3f5f031f440864",
+  "commit": "8ab4695d53138a554fb473030fd11cfb47c6dafc",
   "path": "skills/method/bmad-project-context",
-  "recorded": "2026-12-13",
+  "recorded": "2026-12-26",
   "entries": [
-    { "type": "file", "name": "SKILL.md", "sha": "24a5466666c8d86bb2f35e57f6732a25d19d7463" },
-    { "type": "file", "name": "bmod.toml", "sha": "7f308032c57bca640146486acb05af2acc4c7cf6" },
-    { "type": "file", "name": "customize.toml", "sha": "bc9fe78ae8a158cb5496764d76ccf43f6d945018" },
-    { "type": "dir", "name": "help", "sha": "389de832da05a57447be94ee674e9ad934a838ec" },
-    { "type": "dir", "name": "references", "sha": "d2899ead841fcfb9b1d89316aaa1aeea144d96de" }
+    {
+      "type": "file",
+      "name": "SKILL.md",
+      "sha": "a7cf04a5ef169b7b4df0cab8218f9f57b4077cfd"
+    },
+    {
+      "type": "file",
+      "name": "bmod.toml",
+      "sha": "7f308032c57bca640146486acb05af2acc4c7cf6"
+    },
+    {
+      "type": "file",
+      "name": "customize.toml",
+      "sha": "50268018b3fc6c73e05bb0022927df508fa77209"
+    },
+    {
+      "type": "dir",
+      "name": "help",
+      "sha": "1780c6e0e4eded62803095131088181fb12ef52c"
+    },
+    {
+      "type": "dir",
+      "name": "references",
+      "sha": "c2ffd53b907fcbc62afd6d6cfbc020f3cc931f71"
+    }
   ],
   "references": [
-    { "type": "file", "name": "best-practices.md", "sha": "fa8745ea1dc06154ef82273c7f83961c633041b9" },
-    { "type": "file", "name": "template.md", "sha": "f83ed82bf732d7933506921dbd1dd977d8974404" }
+    {
+      "type": "file",
+      "name": "best-practices.md",
+      "sha": "f6657b4d5e1de910b10afb20c1b3218b686e36af"
+    },
+    {
+      "type": "file",
+      "name": "template.md",
+      "sha": "d3452a53d1c467d3c415f7b6afe25b5d331006bb"
+    }
   ]
 }

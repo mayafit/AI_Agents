@@ -54,8 +54,30 @@ const yaml = require('js-yaml');
 const ROOT = path.resolve(__dirname, '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const BUNDLE = path.resolve(process.env.MA_BUNDLE_DIR || path.join(ROOT, 'bundle'));
-const WHEELHOUSE_MANIFEST = path.resolve(process.env.MA_WHEELHOUSE_MANIFEST
-  || path.join(BUNDLE, 'runtime', 'wheelhouse', 'wheelhouse-manifest.json'));
+// The flat path is where a SINGLE-PLATFORM wheelhouse lands. Story 39.14 made
+// the wheelhouse per-platform — bundle/runtime/<platform>/wheelhouse/ — and
+// this default was never updated, so on every bundle built since then these
+// three cases reported "prerequisite missing" and the gate silently verified
+// nothing. Found while re-pinning (Story 41.1). The flat path is still tried
+// first: a single-platform build is still a thing the build can produce.
+function findWheelhouseManifest() {
+  if (process.env.MA_WHEELHOUSE_MANIFEST) return path.resolve(process.env.MA_WHEELHOUSE_MANIFEST);
+  const flat = path.join(BUNDLE, 'runtime', 'wheelhouse', 'wheelhouse-manifest.json');
+  if (fs.existsSync(flat)) return flat;
+  const runtimeDir = path.join(BUNDLE, 'runtime');
+  let platforms = [];
+  try {
+    platforms = fs.readdirSync(runtimeDir, { withFileTypes: true })
+      .filter((e) => e.isDirectory()).map((e) => e.name).sort();
+  } catch { /* no runtime at all: fall through to the flat path and fail loudly */ }
+  for (const p of platforms) {
+    const candidate = path.join(runtimeDir, p, 'wheelhouse', 'wheelhouse-manifest.json');
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return flat;
+}
+
+const WHEELHOUSE_MANIFEST = findWheelhouseManifest();
 
 let passed = 0;
 let failed = 0;
