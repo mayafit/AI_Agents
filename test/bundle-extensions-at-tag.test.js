@@ -195,8 +195,10 @@ if (!hasGit()) {
     // and the wizard's menu), and the extensions tag moves only because the
     // shared line does. `v4.0.0-beta.8` is the same again: Story 39.19 lives
     // in the installer, and `ma-atlassian`'s two `(required)` prompts — the
-    // case that raised it — are unchanged in the records.
-    assert.strictEqual(ref.extensions, 'v4.0.0-beta.8');
+    // case that raised it — are unchanged in the records. `v4.0.0-beta.9` too:
+    // Story 39.13 is release engineering — the publish path, the LF pin and
+    // the build checks — and touches no module.
+    assert.strictEqual(ref.extensions, 'v4.0.0-beta.9');
     assert.deepStrictEqual(bundle.validateBmadRef(ref), []);
   });
 }
