@@ -198,7 +198,10 @@ if (!hasGit()) {
     // case that raised it — are unchanged in the records. `v4.0.0-beta.9` too:
     // Story 39.13 is release engineering — the publish path, the LF pin and
     // the build checks — and touches no module.
-    assert.strictEqual(ref.extensions, 'v4.0.0-beta.9');
+    // `v4.0.0-beta.10` likewise: Stories 39.20 and 39.21 are both installer
+    // defects — an executable bit and where the skills folder is — and
+    // neither touches a module.
+    assert.strictEqual(ref.extensions, 'v4.0.0-beta.10');
     assert.deepStrictEqual(bundle.validateBmadRef(ref), []);
   });
 }
