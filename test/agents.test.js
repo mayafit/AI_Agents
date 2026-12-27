@@ -242,6 +242,37 @@ test('getBmadPlatformCode falls back to the input for a nonexistent id', () => {
   assert.strictEqual(agentsModule.getBmadPlatformCode('nonexistent'), 'nonexistent');
 });
 
+// ---- Story 39.5 AC4: the v7 Skills CLI id is NOT the v6 platform code ----
+//
+// `v7 install --tools gemini` exited 1 with `[SKILLS_INVALID_AGENTS]` for the
+// whole 4.x beta line. One field was answering for two upstream tables that
+// had diverged: v6 `platform-codes.yaml` says `gemini`, the Skills CLI says
+// `gemini-cli`. They agree on `copilot` (`github-copilot` in both), which is
+// what hid it. These cases pin the split in both directions.
+
+test('39.5 AC4 gemini resolves to gemini-cli for the Skills CLI but stays gemini for v6', () => {
+  assert.strictEqual(agentsModule.getSkillsCliAgent('gemini'), 'gemini-cli',
+    'the v7 Skills CLI rejects `gemini`; it must be asked for `gemini-cli`');
+  assert.strictEqual(agentsModule.getBmadPlatformCode('gemini'), 'gemini',
+    'v6 platform-codes.yaml calls it `gemini`; routing-parity compares against that');
+});
+
+test('39.5 AC4 getSkillsCliAgent falls back to the v6 code, then to the id', () => {
+  // copilot is github-copilot in BOTH tables, carried by bmadPlatformCode alone.
+  assert.strictEqual(agentsModule.getSkillsCliAgent('copilot'), 'github-copilot');
+  // a tool named the same everywhere needs no override at all
+  assert.strictEqual(agentsModule.getSkillsCliAgent('cursor'), 'cursor');
+  assert.strictEqual(agentsModule.getSkillsCliAgent('nonexistent'), 'nonexistent');
+});
+
+test('39.5 AC4 every supported tool resolves to a non-empty Skills CLI id', () => {
+  for (const a of agentsModule.getAllAgents().filter((x) => x.category === 'ide')) {
+    const target = agentsModule.getSkillsCliAgent(a.id);
+    assert.ok(typeof target === 'string' && target.length > 0,
+      `${a.id} resolved to no Skills CLI id`);
+  }
+});
+
 // ---- Summary ----
 
 console.log(`\n${passed} passed, ${failed} failed`);
