@@ -30,9 +30,9 @@
  *          the Linux job runs the chain from package.json file by file and gates
  *          on `test/known-failures-linux.json`, whose every entry names an
  *          existing bug record and a chain file.
- *   AC8    CHANGELOG "Unreleased (4.x)" and README "Known limitations of the 4.x
- *          line" name the same items, and the note states the facts package.json
- *          holds (core commit, Node floor).
+ *   AC8    CHANGELOG "Unreleased (4.x)" and README "Known limitations" name
+ *          the same items, and the note states the facts package.json holds
+ *          (core commit, Node floor).
  *
  * Prerequisites (missing -> FAIL with a prerequisite message; never skipped):
  *   - the bundle: `ma-agents bundle build` (bundle/manifest.json), or MA_BUNDLE_DIR;
@@ -430,9 +430,12 @@ test('CHANGELOG has an "Unreleased (4.x)" section stating the commit, the suppor
 
 test('CHANGELOG and README Known limitations name the same items', () => {
   const cl = section(unreleased || '', /^### Known limitations\s*$/);
-  const rm = section(readme, /^### Known limitations of the 4\.x line\s*$/);
+  // Story 39.22 renamed this heading: the README no longer speaks of a "4.x
+  // line", because there is no other line to contrast it with. The parity
+  // assertion below is unchanged — only the heading it looks for.
+  const rm = section(readme, /^### Known limitations\s*$/);
   assert.ok(cl, 'CHANGELOG Unreleased (4.x) has no "### Known limitations"');
-  assert.ok(rm, 'README has no "### Known limitations of the 4.x line"');
+  assert.ok(rm, 'README has no "### Known limitations"');
   const a = listItems(cl);
   const b = listItems(rm);
   assert.ok(a.length > 0, 'the CHANGELOG list is empty');

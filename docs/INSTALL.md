@@ -1,18 +1,11 @@
-# Installing ma-agents 4.x (beta) and the extension modules
+# Installing ma-agents and the extension modules
 
-This page covers the 4.x line: installing `ma-agents` from the `beta` dist-tag,
+This page covers installing `ma-agents`,
 and installing the four `ma-*` extension modules that ship inside it.
 
-This page describes **`4.0.0-beta.11`**, which bundles BMAD-METHOD `v7.3.0`
-(commit `8ab4695d53138a554fb473030fd11cfb47c6dafc`, `package.json`
-`bmadRef.core`) and `ma-bmad-extensions` `v4.0.0-beta.11`.
-
-> **4.x is still in beta**, so it is published as `4.0.0-beta.11` on npm
-> dist-tag `beta` and a bare `npx ma-agents` still resolves to the final 3.x
-> release until the GA gate (Story 39.5) moves `4.0.0` to `latest`. That is a
-> release-tag detail, not a choice between two products: **4.x supersedes 3.x**,
-> which is frozen on `maint/3.x`. Nothing here changes an existing 3.x install
-> unless you ask it to.
+This release bundles BMAD-METHOD `v7.3.0` (commit
+`8ab4695d53138a554fb473030fd11cfb47c6dafc`, `package.json` `bmadRef.core`) and
+`ma-bmad-extensions` at the matching tag.
 
 ---
 
@@ -41,18 +34,13 @@ Python there are no skills at all. ma-agents ships uv and the wheels, which are
 the parts a disconnected machine cannot obtain — but **not the interpreter**.
 
 It cannot: a published npm package cannot carry symbolic links, and a vendored
-CPython contains over a thousand of them. Version `4.0.0-beta.2` tried, and
-arrived on customers' machines with 1,049 files missing.
+CPython contains over a thousand of them.
 
 But it must be one of **3.11, 3.12 or 3.13**, not merely "Python 3". `pyyaml`
 and `tiktoken` are compiled C extensions, so a wheel only loads into the minor
 it was built for, and on an air-gapped machine there is no falling back to a
 download. The wheelhouse therefore carries a full set of wheels for each of the
 three, which is why any of them works and why 3.10 and 3.14 do not.
-
-> Releases up to and including `4.0.0-beta.4` shipped `cp311` wheels only and
-> demanded that exact minor, so they refused every machine whose Python was
-> 3.12 or 3.13. If you hit that, upgrade ma-agents rather than downgrade Python.
 
 > **On RHEL 8 the system Python is 3.6 and on RHEL 9 it is 3.9.** On those, and
 > on any image that carries none of the three, your platform team needs to
@@ -69,19 +57,14 @@ uv said, and leaves the project untouched.
 ## 2. Install ma-agents
 
 ```bash
-npx ma-agents@beta install
+npx ma-agents install
 ```
 
-Or with no subcommand at all — `npx ma-agents@beta` does the same thing.
+Or with no subcommand at all — `npx ma-agents` does the same thing.
 
 **A 4.x package installs 4.x.** `install`, `update`, `status` and `uninstall`
 are the 4.x commands, and so is the bare invocation. `v7 install` still works
 as an alias, so anything already scripted against it keeps running.
-
-Until Story 39.12 (2026-12-16) the bare commands ran the **3.x** installer and
-the 4.x ones lived under `v7`. That asked people who had explicitly installed
-`4.0.0-beta.N` which backend held their requirements store — a 3.x question.
-If you want the 3.x installer, install a 3.x version: `npx ma-agents@3.18.1`.
 
 The wizard asks six questions:
 
@@ -123,7 +106,7 @@ results — the wizard and the flag parser are the only two producers of one
 answer object, and the install sequence reads nothing else.
 
 ```bash
-npx ma-agents@beta install --yes \
+npx ma-agents install --yes \
   --scope project \
   --tools claude-code \
   --modules core-tools,method,ma-ops,ma-standards
@@ -141,7 +124,7 @@ Other flags: `--answers <file.toml>` (answers from a file), `--source <path>`
 ## 3. The modules
 
 ```
-npx ma-agents@beta install --modules <codes>
+npx ma-agents install --modules <codes>
 ```
 
 | Code | What it is | In the default selection? |
@@ -168,7 +151,7 @@ bundle.
 
 The four `ma-*` modules come from
 [`mayafit/ma-bmad-extensions`](https://github.com/mayafit/ma-bmad-extensions)
-at tag `v4.0.0-beta.11`, bundled inside the package. **You do not install them
+at the tag this release pins, bundled inside the package. **You do not install them
 separately** — there is no second command and no network fetch. Selecting them
 in question 3, or naming them in `--modules`, is the whole of it.
 
@@ -180,7 +163,7 @@ in question 3, or naming them in `--modules`, is the whole of it.
 the default selection. Install it by naming it:
 
 ```bash
-npx ma-agents@beta install --modules core-tools,method,ma-ops,ma-standards,ma-atlassian
+npx ma-agents install --modules core-tools,method,ma-ops,ma-standards,ma-atlassian
 ```
 
 It asks five questions:
@@ -217,12 +200,12 @@ store changes stand either way.
 ## 5. Verify
 
 ```bash
-npx ma-agents@beta status
+npx ma-agents status
 ```
 
 Reports the install scope, the bundled `bmadRef`, and each installed module
-with its update state. On this beta you should see every module `current`
-against BMAD v7.2.1.
+with its update state. Every module should read `current` against BMAD
+v7.3.0.
 
 ---
 
@@ -231,9 +214,9 @@ against BMAD v7.2.1.
 The package is self-contained. On a machine with no network:
 
 1. Fetch the tarball somewhere that has network:
-   `npm pack ma-agents@beta`
+   `npm pack ma-agents`
 2. Move it across.
-3. `npm install -g ./ma-agents-4.0.0-beta.11.tgz`
+3. `npm install -g ./ma-agents-<version>.tgz`
 4. `ma-agents v7 install --yes --tools claude-code --modules …`
 
 The machine needs **Python 3.11, 3.12 or 3.13** already installed (see §1). The vendored uv
@@ -252,8 +235,8 @@ Offline, `status` reports every module as `could-not-check` with
 ## 7. Update and uninstall
 
 ```bash
-npx ma-agents@beta update       # re-apply from the bundle
-npx ma-agents@beta uninstall    # remove what this installer installed
+npx ma-agents update       # re-apply from the bundle
+npx ma-agents uninstall    # remove what this installer installed
 ```
 
 `uninstall` reads the install record and nothing else. With no record it
