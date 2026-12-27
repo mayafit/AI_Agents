@@ -1,10 +1,21 @@
 # Quick Start Guide
 
-Get started with AI Agent Skills in 2 minutes!
+Get started with AI Agent Skills in 2 minutes.
+
+> [!IMPORTANT]
+> **This page is the 3.x line** (BMAD-METHOD 6.x), which is what `npx
+> ma-agents` with no tag still installs.
+>
+> For **4.x and BMAD v7** — the air-gapped installer that bundles its own
+> runtime — start at **[docs/INSTALL.md](docs/INSTALL.md)**:
+>
+> ```bash
+> npx ma-agents@beta v7 install
+> ```
 
 ## Installation (Users)
 
-No installation needed! Just run:
+No installation needed. Just run:
 
 ```bash
 npx ma-agents

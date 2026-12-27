@@ -152,6 +152,18 @@ ${chalk.bold('Usage:')}
                                              into bundle/ with a SHA-256 manifest
   ${chalk.cyan(`npx ${NAME} help`)}                         Show this help
 
+${chalk.bold('BMAD v7 (the air-gapped installer):')}
+  ${chalk.cyan(`npx ${NAME} v7 install`)}                   Install BMAD v7 and the ma-agents modules
+                                             from the bundle inside this package.
+                                             Needs no network and no npx of its own.
+  ${chalk.cyan(`npx ${NAME} v7 update`)}                    Re-run the install over an existing one
+  ${chalk.cyan(`npx ${NAME} v7 status`)}                    Show what v7 install put in this project
+  ${chalk.cyan(`npx ${NAME} v7 uninstall`)}                 Remove what v7 install wrote
+
+  ${chalk.gray('v7 install options:')} [--yes] [--scope project|global] [--tools a,b]
+                     [--modules a,b] [--answers <toml>] [--source <path>]...
+                     [--bundle <dir>] [--no-inject]
+
 ${chalk.bold('Install options:')}
   ${chalk.cyan('--global')}          Install to global/user-level paths (default: project-level)
   ${chalk.cyan('--path <dir>')}      Custom installation directory

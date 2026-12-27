@@ -16,6 +16,10 @@ It was re-run on 2026-12-11 against BMAD-METHOD `v7.2.0`, commit `c978bf8542c3f1
 
 The pin moved again on 2026-12-13, to BMAD-METHOD `v7.2.1`, commit `5b9138e610fb5f9d16e302b4be3f5f031f440864` (Story 39.9, Decision P5-14), with the bundled extension tree moving to `ma-bmad-extensions` `v4.0.0-beta.2`. The wheelhouse was rebuilt from that snapshot as part of the bundle build — both platforms, uv 0.13.8, CPython 3.11.18 (`python-build-standalone` 20261110) — and the bundles verified: win-x64 6057 files, linux-x64 6949 files. **The activation timings and error messages below have not been re-measured at this pin**; Story 39.10 re-measures what the re-pin touches.
 
+The pin moved again on 2026-12-26, to BMAD-METHOD **`v7.3.0`**, commit `8ab4695d53138a554fb473030fd11cfb47c6dafc` (Story 41.1), with the bundled extension tree at `ma-bmad-extensions` `v4.0.0-beta.11`. The bundle was rebuilt from that snapshot: **1998 files** (2033 at `v7.2.1`), `manifest.json` sha256 `aaf67a7accf8b15cf2cd1f48db1613b6c493ae3f0ed843cdd4d25bd6ad6ff5b6`, both platforms. The runtime itself did not move — uv 0.13.8, the same per-minor wheelhouse for 3.11/3.12/3.13 — and a real air-gapped install at the new pin wrote `_bmad/config.toml` and 66 skills. **The activation timings below are still the `e734d3a` measurements and have not been re-measured since.**
+
+Two things moved upstream at `v7.3.0` that matter on-prem. `bmad-ingest` became `bmad-distill` and `bmad-qa-generate-e2e-tests` was dropped — ma-agents referenced neither. And `bmad-build` / `bmad-build-auto` are deprecated in favour of `bmad-agent-dev` (Amelia); they still ship, so nothing breaks, and the `ma-ops` and `ma-atlassian` modules now require `bmad-agent-dev` instead.
+
 One step changed, for a project set up by hand (`ma-agents v7 install` does it for you). At `v7.2.0`, `setup.py` asks two questions of its own: `core-tools.design_system` (default `""`) and `method.repo_topology` (default `"monorepo"`). It refuses to create the project while either is unanswered. List the questions, write the answers, then pass them:
 
 ```bash

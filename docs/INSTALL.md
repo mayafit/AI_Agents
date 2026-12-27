@@ -3,7 +3,11 @@
 This page covers the 4.x line: installing `ma-agents` from the `beta` dist-tag,
 and installing the four `ma-*` extension modules that ship inside it.
 
-> **4.x is a beta.** It is published as `4.0.0-beta.2` on npm dist-tag `beta`,
+This page describes **`4.0.0-beta.11`**, which bundles BMAD-METHOD `v7.3.0`
+(commit `8ab4695d53138a554fb473030fd11cfb47c6dafc`, `package.json`
+`bmadRef.core`) and `ma-bmad-extensions` `v4.0.0-beta.11`.
+
+> **4.x is a beta.** It is published as `4.0.0-beta.11` on npm dist-tag `beta`,
 > never on `latest`. `npx ma-agents` with no tag still resolves to the 3.x line,
 > which remains the supported on-prem release until the GA gate (Story 39.5)
 > says otherwise. Nothing here changes an existing 3.x install unless you ask
@@ -163,7 +167,7 @@ bundle.
 
 The four `ma-*` modules come from
 [`mayafit/ma-bmad-extensions`](https://github.com/mayafit/ma-bmad-extensions)
-at tag `v4.0.0-beta.2`, bundled inside the package. **You do not install them
+at tag `v4.0.0-beta.11`, bundled inside the package. **You do not install them
 separately** — there is no second command and no network fetch. Selecting them
 in question 3, or naming them in `--modules`, is the whole of it.
 
@@ -228,8 +232,8 @@ The package is self-contained. On a machine with no network:
 1. Fetch the tarball somewhere that has network:
    `npm pack ma-agents@beta`
 2. Move it across.
-3. `npm install -g ./ma-agents-4.0.0-beta.2.tgz`
-4. `ma-agents install --yes --tools claude-code --modules …`
+3. `npm install -g ./ma-agents-4.0.0-beta.11.tgz`
+4. `ma-agents v7 install --yes --tools claude-code --modules …`
 
 The machine needs **Python 3.11, 3.12 or 3.13** already installed (see §1). The vendored uv
 and the per-platform wheelhouse come from `bundle/runtime/`; the v7 skills run

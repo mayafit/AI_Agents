@@ -1,5 +1,16 @@
 # Architecture — ma-agents
 
+> [!WARNING]
+> **Out of date — read this as history, not as documentation.**
+> This file was generated on **2026-03-04 against ma-agents 2.19.2**. It
+> predates the 3.x knowledge-store and project-binding work and the whole 4.x
+> line (BMAD v7), so its architecture, paths, counts and tool list are wrong
+> for the current package. Nothing regenerates it automatically.
+>
+> For what is current: [README.md](../README.md),
+> [docs/INSTALL.md](./INSTALL.md) for 4.x, and
+> [CHANGELOG.md](../CHANGELOG.md).
+
 **Generated:** 2026-03-04 | **Version:** 2.19.2
 
 ## 1. Executive Summary

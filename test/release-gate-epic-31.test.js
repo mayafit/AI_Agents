@@ -1606,11 +1606,13 @@ const ADJUDICATED_MIRROR_PASSAGES = Object.freeze({
   // read at source and adjudicated by hand; none is an FR266 mirror. They fall
   // into exactly two classes, both stated here rather than excluded by rule.
   //
-  // CLASS 1 — one more README NEGATION, this one about credentials.
-  '198b6dbe': 'README.md:14 — "with none, the affected skill **halts and says so** rather than '
-    + 'quietly reading stale local files. No credentials are ever written to disk." A '
-    + 'NEGATION twice over: the halt is the ANTI-mirror behaviour, and the sentence the '
-    + '`written … to disk` probe matched is about CREDENTIALS, not page content.',
+  // CLASS 1 is empty since Story 39.22. It held one README negation about
+  // credentials ('198b6dbe', README.md:14) that lived inside a "What's New in
+  // v3.18.0" section. 39.22 rewrote the README around 4.x and deleted the
+  // seven stacked v3.x sections, taking that passage with it, so the digest
+  // matched nothing and AC7.5d — which exists exactly to catch an adjudication
+  // outliving its text — failed. Removed rather than re-pointed: the sentence
+  // is gone, not moved.
   //
   // CLASS 2 — seven copies of ONE upstream JSON schema example, in the vendored
   // bmad-org module cache. `lib/bmad-cache/` is NOT authored here: it is

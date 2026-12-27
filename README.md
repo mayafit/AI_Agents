@@ -1,107 +1,56 @@
 # ma-agents
 
-A universal NPX tool to install AI coding agent skills. Write skills once, install them across Claude Code, Gemini, Copilot, Cline, Cursor, Antigravity, and OpenCode.
+Install AI coding agent skills — and BMAD-METHOD itself — into a project once,
+for Claude Code, Gemini, Copilot, Cline, Cursor, Antigravity and OpenCode.
 
-## What's New in v3.18.0
+**Two lines ship side by side.** Pick by which BMAD you want:
 
-- **Two knowledge stores instead of one.** The install wizard now asks
-  separately where your **system requirements** (product brief, PRD) and your
-  **software requirements** (architecture, UX, epics) live. Each store answers
-  independently and each picks its own backend. Sprint management is still a
-  third, separate question, and story files still follow it — they belong to
-  neither store.
-- **A `confluence` backend for either store.** A store can live in a Confluence
-  space instead of on the file system. It requires a Confluence-capable MCP
-  server in your agent; with none, the affected skill **halts and says so**
-  rather than quietly reading stale local files. No credentials are ever
-  written to disk.
-- **`_bmad-output/project-layout.yaml` is now the authoritative binding**, written
-  on every install and committed with the project, so a whole team resolves the
-  same store locations. `_bmad/bmm/config.yaml` is **generated from it** and
-  carries a stamp of the binding it came from; a skill that finds the two
-  disagreeing stops instead of resolving paths to where the stores used to be.
-- **`ma-agents bind`** — a new command that binds an already-installed project to
-  its knowledge stores without installing anything. Idempotent, and it never
-  overwrites an existing `project-context.md`.
-- **A global install now does no project-scoped work**, and `ma-agents status`
-  reports the install scope. BMAD-METHOD remains per-project (bmad-method
-  v6.10.0 has no user-level install); the installer says so and tells you the
-  command that installs it into a project.
-- **Nothing changes for an existing project that configures no second store** —
-  same prompts, same resolved artifact paths, plus one new committed file.
+| | BMAD | install | npm tag | state |
+|---|---|---|---|---|
+| **4.x** | **v7** | `npx ma-agents@beta v7 install` | `beta` | beta; air-gapped, bundles its own runtime |
+| **3.x** | 6.x | `npx ma-agents install` | `latest` | the supported on-prem release, from `maint/3.x` |
 
-## What's New in v3.17.1
+`npx ma-agents` with no tag still gets 3.x. Release notes are in
+[CHANGELOG.md](./CHANGELOG.md) — this README no longer repeats them.
 
-- **ma-agents now show up in the Copilot agent picker** — the DevOps (Amit),
-  Cyber (Yael), SQA (Gadi), and SRE (Alex) personas now appear in the GitHub
-  Copilot agent-picker dropdown in VS Code alongside the core BMAD agents.
-  They installed correctly before but were missing the `customize.toml`
-  `[agent]` marker the installer uses to register a persona in the picker;
-  each now ships one.
+## Install
 
-## What's New in v3.17.0
+### 4.x — BMAD v7
 
-- **BMAD-METHOD v6.10.0** — bundled bmad-method updated to v6.10.0. The
-  offline bundle stays exactly `{tea, bmb, cis, gds, wds}`; the new upstream
-  `bmad-loop` module is deliberately excluded (never bundled, never installed
-  by default) by a closed-allowlist filter with a two-sided fail-loud guard.
-- **Custom marketplace source (opt-in)** — `--bmad-custom-source
-  <path|url>` (or the install-time Y/N prompt) lets you enumerate and install
-  a hand-picked subset of extensions from your own BMAD marketplace repo —
-  the sanctioned way to add `bmad-loop` or any other excluded module. The
-  source and your selection persist in `.ma-agents.json` and re-enumerate on
-  every `update`. See "Custom Marketplace Source" below.
-- **Demerzel (ML Scientist) deprecated** — `ma-agent-ml` and its 12 `ml-*`
-  skills are no longer installed by default for new projects. Existing
-  installs are completely untouched (non-destructive); a one-time notice
-  explains how to opt back in via a custom marketplace source.
+Needs **Node.js >= 22.20.0** and **Python 3.11, 3.12 or 3.13** — any one of those
+minors. uv and a wheelhouse are bundled; the interpreter is not, because an npm
+package cannot carry the symbolic links a CPython installation contains, and the
+bundled wheels are compiled per minor
+([docs/on-prem-runtime.md](docs/on-prem-runtime.md)).
 
-## What's New in v3.12.0
-
-- **Cline `.clinerules` directory fix** — `.clinerules` is now correctly created as a directory (matching Cline's native structure), not as a file. This prevents ENOTDIR errors during workflow generation and ensures `.clinerules/workflows/` is always generated correctly. Legacy installs that had `.clinerules` as a file are automatically migrated on the next install or update.
-
-## What's New in v3.11.0
-
-- **Cline workflow generation** — when Cline is selected during install, update, or migration, ma-agents now auto-generates `.clinerules/workflows/<skill-name>.md` for every BMAD skill installed to `.cline/skills/`. Type `/` in Cline chat to browse and invoke all BMAD skills natively.
-
-## What's New in v3.10.0
-
-- **Jira backend first-run fix** — the Jira backend is now correctly detected and activated on the very first run after install, resolving a bug where `tracking_system` was ignored until a second invocation.
-- **BMAD v6.6.0** — bundled bmad-method updated to v6.6.0.
-
-## What's New in v3.9.0
-
-- **Jira sprint backend** — the install wizard now offers Jira as a 4th sprint management option. Select Jira to provide your Jira URL and project key; credentials are stored in `_bmad/bmm/config.yaml`. All 13 sprint management skills automatically route operations to Jira or file-system based on `tracking_system` in `sprint-status.yaml`.
-- **Skill-level Jira routing** — every sprint skill reads `tracking_system` and routes to the Jira backend via whatever Jira-capable tool is available in your agent context (MCP server, plugin, or native integration). Failure prompts offer retry or permanent switch to file management.
-- **Routing alignment (3.8.1)** — copilot, roo-code, and kilocode persona skills now land in `.agents/skills/` to match `bmad-method 6.5.0`'s unified target directory.
-
-See [CHANGELOG.md](CHANGELOG.md) for full release notes.
-
----
-
-## Installation & Usage
-
-`ma-agents` is designed to be run via `npx` in the root of your project.
-
-### 1. Interactive Wizard (Recommended)
-The wizard is the easiest way to set up or update your environment.
 ```bash
-npx ma-agents
+# the whole install, out of the bundle inside the package — no network needed
+npx ma-agents@beta v7 install
+
+# non-interactive, choosing tools and modules
+npx ma-agents@beta v7 install --yes --tools claude-code,copilot \
+  --modules core-tools,method,ma-ops,ma-standards
+
+npx ma-agents@beta v7 status      # what the install put in this project
+npx ma-agents@beta v7 update      # re-run over an existing install
+npx ma-agents@beta v7 uninstall   # remove what it wrote
 ```
 
-### 2. Direct Command Line
+The bare commands — `npx ma-agents@beta` and `npx ma-agents@beta install` — are
+4.x commands too and open the same wizard. `v7 install` is the direct,
+scriptable form, and the one to use in CI.
+
+**→ [docs/INSTALL.md](docs/INSTALL.md)** — the full 4.x guide, online and
+air-gapped, including the four `ma-*` extension modules.
+
+### 3.x — the supported on-prem line
+
 ```bash
-# Install specific skills to specific agents
-npx ma-agents install code-review claude-code copilot
-
-# Global installation (user-level)
-npx ma-agents install code-review claude-code --global
-
-# CI/CD: skip all prompts, use defaults
-npx ma-agents install --yes
-
-# Scope the entire install to one agent (skills, BMAD update, instruction block)
-npx ma-agents install --yes --agent claude-code
+npx ma-agents                                         # interactive wizard
+npx ma-agents install code-review claude-code copilot # install skills directly
+npx ma-agents install code-review claude-code --global  # user-level
+npx ma-agents install --yes                           # CI/CD: no prompts
+npx ma-agents install --yes --agent claude-code       # scope to one tool
 ```
 
 ## How It Works
@@ -362,23 +311,17 @@ The file is version-controlled as part of `_bmad-output/` project knowledge. Com
 
 ## 4.x line (BMAD v7) — beta
 
-ma-agents 4.x targets BMAD v7 at BMAD-METHOD `v7.2.1`, commit
-`5b9138e610fb5f9d16e302b4be3f5f031f440864` (`package.json` `bmadRef.core`).
-Until Story 39.5 qualifies the 4.x line on it, the 3.x line described in this
-README is the supported on-prem release; 4.x packages are pre-releases
-(`4.0.0-beta.N`) on npm dist-tag `beta`, never on `latest`, so `npx ma-agents`
-with no tag still gets 3.x. 4.x needs **Node.js ≥ 22.20.0 and Python 3.11, 3.12 or 3.13** —
-any one of those minors. uv and the wheelhouse are bundled; the interpreter is
-not, because an npm package cannot carry the symbolic links a CPython
-installation contains, and the bundled wheels are compiled per minor
-([docs/on-prem-runtime.md](docs/on-prem-runtime.md)).
+ma-agents 4.x targets BMAD v7 at BMAD-METHOD **`v7.3.0`**, commit
+`8ab4695d53138a554fb473030fd11cfb47c6dafc` (`package.json` `bmadRef.core`).
+Until Story 39.5 qualifies the 4.x line, the 3.x line is the supported on-prem
+release; 4.x packages are pre-releases (`4.0.0-beta.N`) on npm dist-tag `beta`,
+never on `latest`.
 
-**→ [docs/INSTALL.md](docs/INSTALL.md)** — installing the 4.x beta and the four
-`ma-*` extension modules, online and air-gapped.
+The runtime requirements and the install commands are at the top of this
+README, under [Install](#install).
 
-```bash
-npx ma-agents@beta install
-```
+**→ [docs/INSTALL.md](docs/INSTALL.md)** — the full 4.x guide, online and
+air-gapped, including the four `ma-*` extension modules.
 
 ### Known limitations of the 4.x line
 
@@ -389,15 +332,24 @@ is not part of the npm package.
   carries a v7 module record, so `bmadRef.cis` is empty and the bundle records
   cis as omitted; tea is bundled at `v4.10.3` (Story 36.1 AC12, FALLBACK;
   re-picked at the GA tag by Story 36.7).
-- **v7 project-context adoption removes the ma-agents blocks.** When
-  `bmad-project-context` adopts a project, its default proposal deletes the
-  `ma-agents` and `ma-standards` blocks from `CLAUDE.md` as duplicates and
-  reduces `CLAUDE.md` to `@AGENTS.md` (Story 36.5 AC9). At BMAD `v7.2.0` it also
-  removed both marker pairs from `AGENTS.md` in both recorded runs: the
-  `ma-agents` lines were deleted as stale, and the `ma-standards` rules were
-  moved into the skill's own `<!-- bmad:context -->` block (Story 36.7). The
-  next ma-agents install or update writes the blocks back, and the next refresh
-  flags them again. 37.2 and 39.2 are done, so the fix needs a new story (Story 36.7 verdict).
+- **v7 project-context can remove the ma-agents blocks, and at `v7.3.0` it
+  asks first.** When `bmad-project-context` adopts a project, its proposal may
+  delete the `ma-agents` and `ma-standards` blocks as duplicates and reduce
+  `CLAUDE.md` to `@AGENTS.md` (Story 36.5 AC9); at `v7.2.0` it removed both
+  marker pairs from `AGENTS.md` in both recorded runs (Story 36.7).
+
+  **What changed at `v7.3.0`:** the skill no longer confines its edits between
+  its own markers at all. It calls `<!-- bmad:context -->` legacy, offers to
+  remove it, and instead proposes a diff over the whole of `AGENTS.md`,
+  section by section, against a `retain | rewrite | relocate | automate |
+  delete` ledger — **and it requires your approval before writing** (Story
+  41.1).
+
+  So this is no longer something that happens to you silently. Every block
+  ma-agents writes now opens with a tool-managed notice asking to be retained
+  in place, in that same vocabulary. **Read the diff before approving it.** If
+  a block does get dropped, the next `v7 install` or `v7 update` writes it
+  back.
 - **Offline token counting falls back.** `bmad-toolsmith` `count_tokens.py`
   reports `"method": "fallback"` offline, because `tiktoken` downloads its
   encoding at first use (Story 36.2).
@@ -470,7 +422,16 @@ For vLLM server configuration, quantization tradeoffs, per-phase sampling parame
 
 ## Supported Coding Tools
 
-Skills can be installed into any of these AI coding agents:
+Skills can be installed into any of these AI coding agents.
+
+**The paths below are the 3.x ones.** Under 4.x the v7 Skills CLI keeps its own
+table and collapses most tools onto one shared tree: `claude-code` still gets
+`.claude/skills`, and `copilot`, `cline`, `cursor`, `antigravity` and
+`opencode` all get `.agents/skills`. ma-agents discovers where the skills
+actually landed rather than assuming (Story 39.21), so both work — but if you
+are looking for the files after a `v7 install`, look in `.agents/skills` first
+and `.claude/skills` second. (`v7 status` reports the scope, modules and tools
+of an install — not the skill paths.)
 
 | Tool | Project Path | Template | Instruction File |
 |------|-------------|----------|------------------|
@@ -479,7 +440,7 @@ Skills can be installed into any of these AI coding agents:
 | GitHub Copilot | `.agents/skills/` | `generic` | `.github/copilot-instructions.md` |
 | Cursor | `.cursor/skills/` | `generic` | `.cursor/cursor.md` |
 | Cline | `.cline/skills/` | `cline` | `.cline/clinerules.md` |
-| Antigravity | `_bmad/skills/` | `generic` | `_bmad/bmm/agents/antigravity.md` |
+| Antigravity | `.agent/skills/` | `generic` | `.antigravity/antigravity.md` |
 | OpenCode | `.opencode/skills/` | `generic` | `opencode.json` |
 
 ## Specialized BMAD Agents

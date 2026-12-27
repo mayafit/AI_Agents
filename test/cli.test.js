@@ -158,6 +158,27 @@ async function runAll() {
     }
   });
 
+  // Story 39.22 — --help must name the v7 command set.
+  //
+  // It did not, for the whole of the 4.x beta line: `v7 install` is THE 4.x
+  // install path and the only one that works air-gapped, and a reader of
+  // --help could not discover it existed. Every v7 subcommand is asserted by
+  // name, because listing three of four is the failure that actually happened.
+  await test('39.22 "--help" names every v7 subcommand and the bundle it installs from', () => {
+    const r = runCli(['--help']);
+    assert.strictEqual(r.code, 0, `expected exit 0, got ${r.code}; stderr=${r.stderr}`);
+    for (const sub of ['v7 install', 'v7 update', 'v7 status', 'v7 uninstall']) {
+      assert.ok(r.stdout.includes(sub), `help should name "${sub}"; got: ${r.stdout}`);
+    }
+    // The point of v7 install is that it needs no network; say so where it is read.
+    assert.ok(/air-gapped|no network/i.test(r.stdout),
+      `help should say the v7 installer needs no network; got: ${r.stdout}`);
+    // The options line is what makes the command usable without the docs.
+    for (const opt of ['--tools', '--modules', '--scope']) {
+      assert.ok(r.stdout.includes(opt), `help should name the v7 option "${opt}"; got: ${r.stdout}`);
+    }
+  });
+
   // 7.4.10 — list → exit 0, prints the skills listing header
   await test('7.4.10 "list" exits 0 and renders the skills listing (header + a real skill row)', () => {
     const r = runCli(['list']);

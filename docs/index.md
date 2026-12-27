@@ -1,22 +1,32 @@
 # Project Documentation Index — ma-agents
 
+## Start here
+
+| if you want | read |
+|---|---|
+| to install 4.x (BMAD v7) | [INSTALL.md](./INSTALL.md) |
+| what the package is and both lines | [README.md](../README.md) |
+| what changed, and when | [CHANGELOG.md](../CHANGELOG.md) |
+| to run it air-gapped / on-prem | [on-prem-runtime.md](./on-prem-runtime.md) |
+| to write a skill | [SKILLS_STRUCTURE.md](../SKILLS_STRUCTURE.md) |
+
 ## Project Overview
 
-- **Type:** Monolith — CLI Tool with Plugin/Skill System
-- **Primary Language:** JavaScript (Node.js >=16)
-- **Architecture:** Modular installer pipeline with registry-based agent targeting
-- **Version:** 2.19.2
-
-### Quick Reference
-
-- **Framework:** Custom CLI (prompts + chalk)
+- **Type:** Monolith — CLI tool with a plugin/skill system, plus an air-gapped
+  BMAD v7 installer (`v7 install`) that ships its own runtime bundle
+- **Primary Language:** JavaScript (Node.js >= 22.20.0 for 4.x)
 - **Entry Points:** `bin/cli.js` (CLI), `index.js` (API)
-- **Dependencies:** prompts, chalk, fs-extra
-- **External:** bmad-method (npx, runtime)
-- **Skills:** 27 bundled across 5 domains
-- **Agents:** 11 supported (6 IDE + 5 BMAD)
+- **Two lines:** 4.x on npm `beta` (BMAD v7), 3.x on `latest` (BMAD 6.x)
 
-## Generated Documentation
+For current counts of skills and agents, ask the package rather than this page:
+`npx ma-agents list` and `npx ma-agents agents`.
+
+## Generated Documentation — STALE
+
+> [!WARNING]
+> The four files below were generated on **2026-03-04 against 2.19.2** and
+> have not been regenerated since. They predate the 3.x knowledge-store work
+> and the entire 4.x line. Each carries its own banner. Read them as history.
 
 - [Project Overview](./project-overview.md)
 - [Architecture](./architecture.md)
