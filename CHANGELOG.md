@@ -310,15 +310,24 @@ package. It records what the 4.x line targets and what is known not to work yet.
   carries a v7 module record, so `bmadRef.cis` is empty and the bundle records
   cis as omitted; tea is bundled at `v4.10.3` (Story 36.1 AC12, FALLBACK;
   re-picked at the GA tag by Story 36.7).
-- **v7 project-context adoption removes the ma-agents blocks.** When
-  `bmad-project-context` adopts a project, its default proposal deletes the
-  `ma-agents` and `ma-standards` blocks from `CLAUDE.md` as duplicates and
-  reduces `CLAUDE.md` to `@AGENTS.md` (Story 36.5 AC9). At BMAD `v7.2.0` it also
-  removed both marker pairs from `AGENTS.md` in both recorded runs: the
-  `ma-agents` lines were deleted as stale, and the `ma-standards` rules were
-  moved into the skill's own `<!-- bmad:context -->` block (Story 36.7). The
-  next ma-agents install or update writes the blocks back, and the next refresh
-  flags them again. 37.2 and 39.2 are done, so the fix needs a new story (Story 36.7 verdict).
+- **v7 project-context can remove the ma-agents blocks, and at `v7.3.0` it
+  asks first.** When `bmad-project-context` adopts a project, its proposal may
+  delete the `ma-agents` and `ma-standards` blocks as duplicates and reduce
+  `CLAUDE.md` to `@AGENTS.md` (Story 36.5 AC9); at `v7.2.0` it removed both
+  marker pairs from `AGENTS.md` in both recorded runs (Story 36.7).
+
+  **What changed at `v7.3.0`:** the skill no longer confines its edits between
+  its own markers at all. It calls `<!-- bmad:context -->` legacy, offers to
+  remove it, and instead proposes a diff over the whole of `AGENTS.md`,
+  section by section, against a `retain | rewrite | relocate | automate |
+  delete` ledger — **and it requires your approval before writing** (Story
+  41.1).
+
+  So this is no longer something that happens to you silently. Every block
+  ma-agents writes now opens with a tool-managed notice asking to be retained
+  in place, in that same vocabulary. **Read the diff before approving it.** If
+  a block does get dropped, the next `v7 install` or `v7 update` writes it
+  back.
 - **Offline token counting falls back.** `bmad-toolsmith` `count_tokens.py`
   reports `"method": "fallback"` offline, because `tiktoken` downloads its
   encoding at first use (Story 36.2).
