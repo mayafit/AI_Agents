@@ -1,6 +1,6 @@
 # Story 41.1 — align with BMAD v7.3.0 (post-GA)
 
-**Status:** part 3 (the re-pin) done 2026-12-26; parts 1, 2 and 4 remain backlog
+**Status:** parts 1 and 3 done (re-pin 2026-12-26, Amelia migration 2026-12-27); parts 2 and 4 remain backlog
 **Epic:** 41 — post-GA upstream alignment
 **Created:** 2026-12-26
 **Raised by:** Alon Mayaffit (PO), 2026-12-26, asking for an alignment check
@@ -144,3 +144,86 @@ real skills, so `bmod-ma-ops` and `bmod-ma-atlassian` keep their required
 skills and `ma-ops-dev-epic` still works. Migrating them to `bmad-agent-dev`,
 adding it to `ma-atlassian`'s bind targets, and choosing house defaults for
 the new review-effort surface are unchanged and unstarted.
+
+## Part 1: the Amelia migration, 2026-12-27
+
+Asked for by the PO the day after the re-pin, together with the bind target.
+All of it lands in `ma-bmad-extensions`: ma-agents itself never named
+`bmad-build`.
+
+### What moved
+
+| | from | to |
+|---|---|---|
+| `bmod-ma-ops` / `bmod-ma-atlassian` `required_skills` | `bmad-build` | `bmad-agent-dev` |
+| `ma-ops-dev-epic` `build_skill` default | `bmad-build-auto` | `bmad-agent-dev` |
+| `ma-atlassian-bind` slots | nine, on six skills | **ten, on seven** |
+
+`bmad-build` and `bmad-build-auto` are still *accepted* as `build_skill` and
+still *bound*: upstream deprecated them but still ships them, and a project
+pinned to its own older tree may need them. A run on either says once that it
+is using a deprecated skill. They leave when upstream retires the shims.
+
+### The one thing that is easy to get wrong
+
+Amelia declares `activation_steps_prepend` under **`[agent]`**, not
+`[workflow]` like the two build skills — she is an agent skill, as
+`bmad-agent-po` is. A slot at `workflow` would name a key that does not exist,
+and `bind` would report it applied.
+
+The mode also moved from the skill *name* into a *flag*: `bmad-build-auto` vs
+`bmad-build` becomes one skill with `--set workflow.interactive=false|true`.
+`references/story-pipeline.md` now carries that as an explicit INVOCATION
+section, including a note NOT to pass `workflow.orchestrator` — the pipeline is
+the orchestrator and Amelia is being asked to build one story.
+
+### The extensions pin moved too
+
+This is what `bmadRef.core` is for and it had been missed by the re-pin: the
+extensions repository carries its own `BMAD_CORE`, and its gates validate
+against that tree. `bmad-agent-dev` does not exist at v7.2.1, so requiring it
+there would have failed. Moved in lockstep (P5-15.5): `BMAD_CORE`,
+`test_pin.py` `PIN` / `REQUIRED_BMAD`, the four records' `bmad` version
+(7.2.1 -> 7.3.0), `bmad_tree.HOME` gained `bmad-agent-dev`, and the superseded
+v7.2.1 SHA joined `OLD_PINS` with a mutant of its own.
+
+### What the gates caught, each correctly
+
+Nothing here was found by reading; every one of these was a gate refusing.
+
+- `slot-set`: ten slots where it wanted nine, then seven skills where it wanted
+  six. The decision fence doing its job — adding a slot IS a decision change.
+- `sources`: `bmad-agent-dev` is not in `bmad_tree.HOME`, so the repository
+  could not say where the pinned tree keeps it.
+- `config-reads`: a sentence of mine named `_bmad/custom/config.toml` by path;
+  configuration is read through `resolve_config.py` only.
+- `test_bind`: `9 slot(s) bound`, six render targets, seven override files,
+  and a mutant anchored on the very line the migration replaced.
+- A mutant that was no longer red, because its anchor text was gone.
+
+### Found on the way: the copied case table was stale
+
+`tools/fixtures/coexistence-case-table.json` claims to be a verbatim copy of
+ma-agents' 36.5 table. Its 32 cases were identical; its **`ma-agents` bodies
+were not**. They predated Story 39.7 AC3, so this repository has been
+simulating a block *without* the tool-managed retain notice for as long as that
+notice has existed.
+
+That matters more than it sounds: the retain notice is the whole of what
+protects our block from an agent editing `AGENTS.md` freely, which is exactly
+what upstream started doing at v7.3.0. A coexistence test that leaves it out is
+testing the wrong block. Re-synced, with `t_table_in_sync` to fail if it drifts
+again, and a `tools/fixtures/README.md` naming ma-agents as the source.
+
+The same v7.3.0 unfencing that broke ma-agents' suite also FATALed
+`test_apply_block.py`, which derived upstream's markers from the pinned
+template the same way. Same resolution: a frozen
+`tools/fixtures/legacy-fenced-block-template.md` plus
+`check_upstream_unfenced()`.
+
+### Still open
+
+Part 2 (does `ma-ops-dev-epic` still earn its place, now that Amelia
+orchestrates epics in parallel worktrees with resume) is a PO call and is
+untouched. Part 4 (house defaults for `review` effort and `review_model`) is
+unstarted.
