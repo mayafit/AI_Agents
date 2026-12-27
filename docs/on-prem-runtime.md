@@ -1,6 +1,6 @@
 # On-Prem Runtime for the 4.x Line (uv + the machine's Python + Wheelhouse)
 
-This page applies to **ma-agents 4.x**, which installs BMAD v7 skills. It does not apply to the 3.x line.
+This page covers the offline runtime that BMAD v7 skills need: what ma-agents ships, what the machine must already have, and how to verify an installation.
 
 Every BMAD v7 skill activates by running a Python script through uv:
 

@@ -3,19 +3,19 @@
 Install AI coding agent skills — and BMAD-METHOD itself — into a project once,
 for Claude Code, Gemini, Copilot, Cline, Cursor, Antigravity and OpenCode.
 
-**Two lines ship side by side.** Pick by which BMAD you want:
+ma-agents installs **BMAD-METHOD v7** and the `ma-*` extension modules into a
+project. The installer is air-gapped: it carries its own runtime and needs no
+network.
 
-| | BMAD | install | npm tag | state |
-|---|---|---|---|---|
-| **4.x** | **v7** | `npx ma-agents@beta v7 install` | `beta` | beta; air-gapped, bundles its own runtime |
-| **3.x** | 6.x | `npx ma-agents install` | `latest` | the supported on-prem release, from `maint/3.x` |
+```bash
+npx ma-agents v7 install
+```
 
-`npx ma-agents` with no tag still gets 3.x. Release notes are in
-[CHANGELOG.md](./CHANGELOG.md) — this README no longer repeats them.
+Release notes are in [CHANGELOG.md](./CHANGELOG.md).
 
 ## Install
 
-### 4.x — BMAD v7
+### BMAD v7 — the 4.x installer
 
 Needs **Node.js >= 22.20.0** and **Python 3.11, 3.12 or 3.13** — any one of those
 minors. uv and a wheelhouse are bundled; the interpreter is not, because an npm
@@ -25,33 +25,23 @@ bundled wheels are compiled per minor
 
 ```bash
 # the whole install, out of the bundle inside the package — no network needed
-npx ma-agents@beta v7 install
+npx ma-agents v7 install
 
 # non-interactive, choosing tools and modules
-npx ma-agents@beta v7 install --yes --tools claude-code,copilot \
+npx ma-agents v7 install --yes --tools claude-code,copilot \
   --modules core-tools,method,ma-ops,ma-standards
 
-npx ma-agents@beta v7 status      # what the install put in this project
-npx ma-agents@beta v7 update      # re-run over an existing install
-npx ma-agents@beta v7 uninstall   # remove what it wrote
+npx ma-agents v7 status      # what the install put in this project
+npx ma-agents v7 update      # re-run over an existing install
+npx ma-agents v7 uninstall   # remove what it wrote
 ```
 
-The bare commands — `npx ma-agents@beta` and `npx ma-agents@beta install` — are
+The bare commands — `npx ma-agents` and `npx ma-agents install` — are
 4.x commands too and open the same wizard. `v7 install` is the direct,
 scriptable form, and the one to use in CI.
 
 **→ [docs/INSTALL.md](docs/INSTALL.md)** — the full 4.x guide, online and
 air-gapped, including the four `ma-*` extension modules.
-
-### 3.x — the supported on-prem line
-
-```bash
-npx ma-agents                                         # interactive wizard
-npx ma-agents install code-review claude-code copilot # install skills directly
-npx ma-agents install code-review claude-code --global  # user-level
-npx ma-agents install --yes                           # CI/CD: no prompts
-npx ma-agents install --yes --agent claude-code       # scope to one tool
-```
 
 ## How It Works
 
@@ -220,69 +210,6 @@ Both messages end by stating that nothing was read or written on your behalf.
   asserts the absence as a closed set rather than as a denylist. If you find no
   mirror here, that is the design — please do not helpfully add one. (P5-9.6)
 
-### Known limitations of v3.18.0
-
-These are stated here, in the shipped documentation, rather than only in the
-repository's changelog — which is **not** part of the npm package.
-
-- **Versions 3.7.0 through 3.17.1 could silently delete hand-authored skills.**
-  When a tool's skills directory moved between versions, the installer removed
-  the old directory recursively once the new one had content, destroying any
-  skill you had written there yourself and reporting it as a successful
-  cleanup. This affected `.github/copilot/skills`, `.github/skills`,
-  `.roo/skills` and `.kilocode/skills`. **It is fixed in this version** — the
-  sweep now removes only what ma-agents installed and preserves the directory
-  if anything else remains — but deletions already made are not recoverable
-  from ma-agents: no backup was written and nothing but the directory name was
-  recorded. Check your version control if you kept such skills.
-- **A file placed inside a skill directory ma-agents installed is still removed
-  with it.** The sweep's unit is the skill directory, not the file. If you have
-  edited a shipped skill in place, that edit is lost when the directory is
-  swept. Keep your own skills in their own directories, which are preserved.
-
-- **Every claim in this release about behaviour with a Confluence MCP *present*
-  is mock-verified, not live.** No authorised Confluence MCP was available to
-  the implementation or to any review, so the MCP-present branches were
-  exercised against a stubbed tool context. The MCP-*absent* branch — the
-  fail-loud path described above — is the default state and was exercised for
-  real.
-- **The publish trigger reaches the authoring skills through a file three
-  parties can write.** `_bmad/custom/<skill>.toml` is written by ma-agents, by a
-  human, and by the upstream `bmad-customize` skill. TOML forbids duplicate
-  keys, and the upstream resolver treats a parse error in that layer as a
-  *warning* — it returns an empty layer and **exits 0** — so a second writer
-  adding its own `on_complete` silently discards the publish hook and every
-  other override in the file. ma-agents refuses to write over a collision it can
-  detect and `ma-agents status` names it, but **that check is a partial scanner,
-  not a full TOML parser**: it can miss a malformation and stay silent. The
-  durable fix belongs upstream in `resolve_customization.py`, which is replaced
-  on every install, so it cannot be patched from here.
-- **A bare non-ASCII-whitespace line authored by a user is not detected.** A
-  line containing only U+00A0, U+2007 or U+3000 makes the file invalid to the
-  real parser while ma-agents' reader accepts it; the customization layer is
-  then dead at exit 0 with nothing reported. Such a file is already invalid
-  before ma-agents touches it — this is a detection gap, not corruption. A
-  byte-order mark in the same position *is* caught.
-- **This release was verified on Windows only.** Linux and CI were never run, so
-  every cross-platform claim is inference rather than a result.
-- **`_bmad-output/project-layout.yaml` carries a `generated:` date**, so two
-  runs of the same answers are byte-identical only within the same calendar day.
-  `ma-agents bind` declines to rewrite the file on a no-edit re-run precisely so
-  that this cannot present as a spurious change.
-- **`bmad-knowledge` (the Knowledge Atlas) does not honour a Confluence-backed
-  store.** It renders that store's section from whatever local files it finds,
-  without saying so. It is a separate consumer from the routing-gated skills
-  above and is tracked as a known defect.
-- **A Confluence-backed *system* requirements store has no ma-agents-owned
-  fail-loud gate.** The routing block ships in the skills that resolve
-  *software* requirements; a system requirements store's consumers are upstream
-  BMM workflows this package does not ship.
-- **The repository's own test suite is not green on Windows**, and one failure
-  is this release's: a conflict between the staleness-guard block embedded in
-  the sprint workflow skills and an older lossless-conversion invariant. It is
-  recorded and awaiting adjudication rather than patched. The suite was never
-  run on Linux.
-
 ---
 
 ## Project Context
@@ -309,13 +236,12 @@ The file is version-controlled as part of `_bmad-output/` project knowledge. Com
 
 ---
 
-## 4.x line (BMAD v7) — beta
+## The BMAD v7 pin
 
-ma-agents 4.x targets BMAD v7 at BMAD-METHOD **`v7.3.0`**, commit
+ma-agents installs BMAD-METHOD at **`v7.3.0`**, commit
 `8ab4695d53138a554fb473030fd11cfb47c6dafc` (`package.json` `bmadRef.core`).
-Until Story 39.5 qualifies the 4.x line, the 3.x line is the supported on-prem
-release; 4.x packages are pre-releases (`4.0.0-beta.N`) on npm dist-tag `beta`,
-never on `latest`.
+The bundled extension modules come from `ma-bmad-extensions` at the matching
+tag. Both are pinned: an install reproduces the same trees every time.
 
 The runtime requirements and the install commands are at the top of this
 README, under [Install](#install).
@@ -323,10 +249,10 @@ README, under [Install](#install).
 **→ [docs/INSTALL.md](docs/INSTALL.md)** — the full 4.x guide, online and
 air-gapped, including the four `ma-*` extension modules.
 
-### Known limitations of the 4.x line
+### Known limitations
 
-These mirror the "Unreleased (4.x)" entry of the repository's changelog, which
-is not part of the npm package.
+These mirror the changelog entry for this release, which is not part of the
+npm package.
 
 - **cis is not bundled.** No tag of `bmad-module-creative-intelligence-suite`
   carries a v7 module record, so `bmadRef.cis` is empty and the bundle records
@@ -391,7 +317,7 @@ is not part of the npm package.
 
 ## On-Prem / Air-Gapped Deployment
 
-**4.x line (BMAD v7):** every v7 skill activates with `uv run --no-cache`, so an air-gapped machine needs the offline runtime the 4.x bundle ships: uv and a wheelhouse of the skill scripts' dependencies, built for each supported Python minor (3.11, 3.12 and 3.13; the interpreter itself is the machine's own), plus Node.js ≥ 22.20. [docs/on-prem-runtime.md](docs/on-prem-runtime.md) lists the prerequisites, the runtime folder, the `uv.toml` keys and environment variables that point uv at it, the commands that check an installation, a troubleshooting table, and how to regenerate the wheelhouse. It applies to the 4.x line only; the rest of this section describes the 3.x line.
+**BMAD v7 runtime:** every v7 skill activates with `uv run --no-cache`, so an air-gapped machine needs the offline runtime the 4.x bundle ships: uv and a wheelhouse of the skill scripts' dependencies, built for each supported Python minor (3.11, 3.12 and 3.13; the interpreter itself is the machine's own), plus Node.js ≥ 22.20. [docs/on-prem-runtime.md](docs/on-prem-runtime.md) lists the prerequisites, the runtime folder, the `uv.toml` keys and environment variables that point uv at it, the commands that check an installation, a troubleshooting table, and how to regenerate the wheelhouse.
 
 When running AI coding agents against a locally-hosted LLM (e.g., Nemotron Super 49B on vLLM), `ma-agents install` asks a one-time profile question at setup:
 
@@ -424,14 +350,15 @@ For vLLM server configuration, quantization tradeoffs, per-phase sampling parame
 
 Skills can be installed into any of these AI coding agents.
 
-**The paths below are the 3.x ones.** Under 4.x the v7 Skills CLI keeps its own
-table and collapses most tools onto one shared tree: `claude-code` still gets
-`.claude/skills`, and `copilot`, `cline`, `cursor`, `antigravity` and
-`opencode` all get `.agents/skills`. ma-agents discovers where the skills
-actually landed rather than assuming (Story 39.21), so both work — but if you
-are looking for the files after a `v7 install`, look in `.agents/skills` first
-and `.claude/skills` second. (`v7 status` reports the scope, modules and tools
-of an install — not the skill paths.)
+**Two installers write skills, to different places.** `ma-agents install
+<skill>` writes to each tool's own directory, in the table below. `v7 install`
+hands the work to the v7 Skills CLI, which keeps its own table and collapses
+most tools onto one shared tree: `claude-code` gets `.claude/skills`, and
+`copilot`, `cline`, `cursor`, `antigravity` and `opencode` all get
+`.agents/skills`. ma-agents discovers where the skills actually landed rather
+than assuming it, so both work — but after a `v7 install`, look in
+`.agents/skills` first and `.claude/skills` second. (`v7 status` reports the
+scope, modules and tools of an install, not the skill paths.)
 
 | Tool | Project Path | Template | Instruction File |
 |------|-------------|----------|------------------|

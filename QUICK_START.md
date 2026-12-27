@@ -1,164 +1,93 @@
 # Quick Start Guide
 
-Get started with AI Agent Skills in 2 minutes.
+Get a project set up in about two minutes.
 
-> [!IMPORTANT]
-> **This page is the 3.x line** (BMAD-METHOD 6.x), which is what `npx
-> ma-agents` with no tag still installs.
->
-> For **4.x and BMAD v7** — the air-gapped installer that bundles its own
-> runtime — start at **[docs/INSTALL.md](docs/INSTALL.md)**:
->
-> ```bash
-> npx ma-agents@beta v7 install
-> ```
+## Install
 
-## Installation (Users)
-
-No installation needed. Just run:
+Nothing to install first — `npx` fetches the package. In the root of your
+project:
 
 ```bash
-npx ma-agents
+npx ma-agents v7 install
 ```
 
-## Using the CLI
+That installs BMAD-METHOD v7 and the `ma-*` extension modules out of the
+bundle inside the package. It needs no network: the runtime it needs ships
+with it. You need **Node.js 22.20.0 or newer** and **Python 3.11, 3.12 or
+3.13** already on the machine.
 
-1. **Run the tool:**
-   ```bash
-   npx ma-agents
-   ```
+The installer asks which coding tools to set up and which modules to install.
+To skip the questions:
 
-2. **Select "Install a skill"**
-
-3. **Choose a skill:**
-   - Code Review
-   - Test Generator
-   - Commit Message Generator
-
-4. **Select your AI agents:**
-   - Claude Code
-   - Gemini
-   - Copilot
-   - Cline
-   - Cursor
-
-5. **Choose installation path:**
-   - Press Enter for default path
-   - Or type a custom path
-
-6. **Done!** The skill is now available in your selected agents.
-
-> **Project-level install also generates `_bmad-output/project-context.md`** — a constitutional
-> document that tells AI agents which skills to load and how to run missions in this project.
-> It is never overwritten on reinstall, and its MANIFEST paths are kept up to date on every
-> subsequent install. See [Project Context](README.md#project-context) in the README for details
-> on what it contains and how to expand it over time.
-
-## Quick Examples
-
-### List all available skills
 ```bash
-npx ma-agents
-# Select: List available skills
+npx ma-agents v7 install --yes --tools claude-code --modules core-tools,method,ma-ops,ma-standards
 ```
 
-### List supported agents
+Then check what landed:
+
 ```bash
-npx ma-agents
-# Select: List supported agents
+npx ma-agents v7 status
 ```
 
-### Install a skill
+Full guide, including air-gapped machines: **[docs/INSTALL.md](docs/INSTALL.md)**.
+
+## Installing a single skill
+
+Separately from the v7 installer, you can drop one skill into one or more
+tools:
+
 ```bash
-npx ma-agents
-# Select: Install a skill
-# Choose: code-review
-# Select agents: claude-code, cline
-# Path: (press Enter for default)
+npx ma-agents                                         # interactive wizard
+npx ma-agents install code-review claude-code copilot # direct
+npx ma-agents list                                    # what's available
+npx ma-agents agents                                  # which tools are supported
 ```
 
-## Using Installed Skills
+> **A project-level install also generates `_bmad-output/project-context.md`** —
+> a constitutional document that tells AI agents which skills to load and how
+> to run missions in this project. It is never overwritten on reinstall, and
+> its MANIFEST paths are kept up to date on every subsequent install. See
+> [Project Context](README.md#project-context) in the README.
 
-After installation, use the skills in your AI agent:
+## Using installed skills
 
 **Claude Code:**
+
 ```bash
 claude-code
 > /code-review
 ```
 
-**Other Agents:**
-Check your agent's documentation for how to invoke custom skills or prompts.
+**Other tools:** check that tool's documentation for how it invokes custom
+skills or prompts.
 
-## Development Quick Start
+## Adding your own skill
 
-Want to add your own skills or agents?
+1. Scaffold it:
 
-### Add a Skill (5 minutes)
-
-1. Create directory:
    ```bash
-   mkdir skills/my-skill
+   npx ma-agents create-skill my-skill
    ```
 
-2. Create `skill.json`:
-   ```json
-   {
-     "name": "My Skill",
-     "description": "What it does",
-     "version": "1.0.0",
-     "author": "You",
-     "tags": ["tag1"]
-   }
-   ```
+2. Edit `skills/my-skill/SKILL.md` and `skill.json`.
 
-3. Create `generic.md`:
-   ```markdown
-   # My Skill
+3. Validate it:
 
-   Instructions for the AI agent...
-   ```
-
-4. Test it:
    ```bash
-   node bin/cli.js
+   npx ma-agents validate-skill my-skill
    ```
 
-### Add an Agent (3 minutes)
+See [SKILLS_STRUCTURE.md](SKILLS_STRUCTURE.md) for the authoring
+specification.
 
-1. Edit `lib/agents.js`
+## Adding a coding tool
 
-2. Add to `agents` array:
-   ```javascript
-   {
-     id: 'my-agent',
-     name: 'My Agent',
-     description: 'My AI Agent',
-     getSkillsPath: () => {
-       // Return path based on OS
-     },
-     fileExtension: '.md',
-     template: 'generic'
-   }
-   ```
+Add an entry to `lib/agents.js` giving the tool's `id`, `name`, `skillsDir`,
+`instructionFiles` and template, then run `node bin/cli.js agents` to confirm
+it is listed. See [Adding a New Agent](README.md#adding-a-new-agent) in the
+README.
 
-3. Test it:
-   ```bash
-   node bin/cli.js
-   ```
+## Need help?
 
-## Need Help?
-
-- Read the full [README.md](README.md)
-- Check [CONTRIBUTING.md](CONTRIBUTING.md)
-- See [examples/](examples/) for code examples
-- Open an issue on GitHub
-
-## What's Next?
-
-- Browse existing skills in `skills/`
-- Read detailed guides in [README.md](README.md)
-- Contribute your own skills!
-- Add support for your favorite AI agent
-
-Happy coding with AI agents! 🤖
+- The full [README.md](README.md)
+- [CONTRIBUTING.md](CONTRIBUTING.md)
