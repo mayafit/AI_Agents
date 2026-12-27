@@ -549,3 +549,131 @@ Evidence:
 What would turn this into **GO-39.5**: 40.6 and 40.3 merged with `bmadRef.extensions` moved; the L3 and `7.2.1` decisions recorded; a story delivering the adoption mitigation; and the 36.7 checks touching those (contract test, adopt runs) re-run.
 
 **Unverified:** see "Not run (2026-12-11)" above.
+
+---
+
+# Re-run and re-verdict — 2026-12-27
+
+The 2026-12-11 verdict above is **not edited**. It was correct on its evidence.
+This section re-runs the checks its closing line named and records what they
+say now. Everything below was run today against a fresh clone of
+`bmad-code-org/BMAD-METHOD` checked out at `bmadRef.core`, with `uv 0.14.0`.
+
+## The precondition that changed: this is a GA tag now
+
+AC1 asks for an upstream **GA tag**, confirmed by release notes or by
+`docs/start/install-bmad.md` at the tag no longer saying "preview alpha".
+
+| check | result |
+|---|---|
+| `bmadRef.core` | `8ab4695d53138a554fb473030fd11cfb47c6dafc` |
+| `git/ref/tags/v7.3.0` → annotated tag → commit | `8ab4695d…` — **the pin is the tag** |
+| tagged | 2026-12-23T04:07:20Z |
+| GitHub release `v7.3.0` | `prerelease=false`, and the **latest** release |
+| "preview alpha" in `docs/start/install-bmad.md` at `e734d3a` | **2 hits** |
+| "preview alpha" in the same file at the pin | **0 hits** |
+
+The 2026-12-11 run was against `v7.2.0`, *a commit on `main`*. AC1's first
+precondition was unmeetable then and is met now.
+
+## The five blocking items
+
+**1. Extensions on GA — RESOLVED.** `ma-bmad-extensions` `main` (`8da22fe`)
+declares `{ skill = "bmad", version = "7.3.0", source =
+"github:bmad-code-org/BMAD-METHOD/skills/core-tools" }`, with `bmad-agent-po`
+and `bmad-agent-dev` from `…/skills/method` — the grouped layout the STOP said
+the records had to move to. `bmadRef.extensions` has moved off `e734d3a`-era
+records. **Carried:** it reads `v4.0.0-beta.11`, a pre-release tag; the 4.0.0
+cut must move it to a `v4.0.0` tag (NFR86 enforces equality with
+`package.json` `version`).
+
+**2. Bind re-target — RESOLVED.** `tools/test_bind.py --tree <GA>`: **19
+passed, 0 failed**.
+
+**3. The `required_skills` version (L3) — RESOLVED BY CONSTRUCTION.** The STOP
+asked which number the records should carry and said no story owned the
+decision. `test_pin.py` no longer takes a number: it reads the `[bmod] version`
+of `bmod-core-tools` **out of the tree CI already fetches** and requires the
+records to equal it. At the pin upstream declares `7.3.0`; our records declare
+`7.3.0`. `tools/test_pin.py --tree <GA>`: **8 of 8 checks passed** (without a
+tree it is 7 of 8 with 1 NOT RUN — the tree is what makes the check real).
+This is a better answer than a recorded decision: the question cannot be got
+wrong silently.
+
+**4. Adoption takes our blocks apart — RESOLVED, on changed grounds.** The STOP
+was that "the **default** adopt proposal **deletes** the installer's own
+block". At the pinned GA tag that premise no longer holds.
+`skills/method/bmad-project-context/SKILL.md` says, in its own words:
+
+> Conversational always: show the exact proposed diff and require explicit user
+> approval before modifying `AGENTS.md` or any other file. Never commit.
+
+> Do not write any file until step 5 receives explicit user approval.
+
+> Hold ground-4 deletions for explicit line-item approval — approving the diff
+> does not silently approve them — and revert any declined deletion,
+> relocation, or automation to `retain`.
+
+A deletion of our block is therefore no longer a default that happens to the
+user; it needs their explicit line-item approval, and declining reverts it to
+`retain`. Alongside that, every block ma-agents writes now opens with a
+tool-managed notice asking to be retained in place, phrased in that same
+`retain | rewrite | relocate | automate | delete` vocabulary (Story 41.1).
+
+Mechanical evidence, all run today:
+
+| gate | result |
+|---|---|
+| `tools/test_apply_block.py --tree <GA>` (includes the retain-notice sync check) | **48 passed, 0 failed** |
+| `test/adoption-block-protection.test.js` | **51 passed, 0 failed** |
+| `test/instruction-file-coexistence.test.js` | **48 passed, 0 failed** |
+| `test/customize-contract-v7.test.js` against the GA tree | **70 passed, 0 failed** |
+
+The owner the STOP asked for exists and is closed: Story 39.7 delivered the
+mitigation and the mechanical fence, Story 39.8 recorded the PO's acceptance,
+and the `39-7-adoption-block-protection` row is `done`. 39.5 AC1 already treats
+that as satisfying its third precondition.
+
+**5. The update check points users at `v7.2.1` — RESOLVED.** `v7.3.0` is
+upstream's **latest** release (`prerelease=false`); there is nothing newer for
+`--status` to advertise. The pin is the head of the release line.
+
+## Verdict (AC7)
+
+**GO-39.5.**
+
+All five blocking items of the 2026-12-11 STOP are answered, and the
+precondition that could not be met then — an upstream GA tag — is met now. The
+AC4 STOP rule is not met: 36.1 AC2 and AC11 are **same**; AC5 and AC7 are
+**changed** and still answer their questions.
+
+This is a clean GO, not a conditional one. The 2026-12-11 run's first draft was
+a "conditional GO-39.5" and code review rightly rejected that as outside AC7.
+Nothing below is a condition on this GO; each is an item 39.5 inherits and must
+state in its own record.
+
+**Carried into 39.5, unverified here:**
+
+1. **36.7 T3 is still not complete.** 36.1 AC8's agent activations and AC9(b)
+   were never re-run, and the task line has said since 2026-12-11 that this
+   "needs a PO waiver or a follow-up". That is unchanged. It is a pre-existing
+   open item on this story, not a product of today's run, and it is **not**
+   waived here.
+2. **No behavioural adopt run was performed at `v7.3.0`.** Item 4 above rests
+   on the skill's stated contract at the pin plus the mechanical gates — not on
+   a demonstrated run. Story 39.7's AC6 stays **INCONCLUSIVE** exactly as Story
+   39.8 accepted it; this section does not re-assert it as a PASS and the six
+   runs were not repeated.
+3. **`bmadRef.extensions` is a pre-release tag** and must move to `v4.0.0`
+   before the publish.
+
+**Stories that must absorb a GA delta before 39.5 starts:** none outstanding.
+40.3, 40.4, 40.6 and 40.7 are all `done`. The deltas the 2026-12-11 list routed
+to "needs a new story" have since been delivered: the adoption mitigation by
+39.7/39.8, and the v7.3.0 alignment (including `bmad-build` → `bmad-agent-dev`
+and `bmad-ingest` → `bmad-distill`) by Story 41.1.
+
+**Commands.** A clone at `8ab4695d…`, then from `ma-bmad-extensions`:
+`uv run --no-cache tools/{test_bind,test_pin,test_apply_block}.py --tree <clone>`;
+from `AI_Agents` with `BMAD_V7_TREE=<clone>`:
+`node test/{customize-contract-v7,adoption-block-protection,instruction-file-coexistence}.test.js`.
