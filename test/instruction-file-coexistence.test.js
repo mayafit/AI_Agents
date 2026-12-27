@@ -408,7 +408,7 @@ function buildCases() {
     markers: {
       'ma-agents': mb.MA_AGENTS_MARKERS,
       'ma-standards': mb.MA_STANDARDS_MARKERS,
-      upstream: 'read at run time from the frozen fixture legacy-fenced-block-template.md (lines 17 and 52); upstream\'s own template at e734d3a, frozen by Story 41.1 when v7.3.0 unfenced it'
+      upstream: 'read at run time from the frozen fixture legacy-fenced-block-template.md (lines 17 and 52); upstream\'s own template through v7.2.1, frozen by Story 41.1 when v7.3.0 unfenced it'
     },
     bodies: {
       // The bodies AS WRITTEN, Story 39.7 AC3's tool-managed first line included.

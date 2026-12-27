@@ -10,7 +10,7 @@
       "start": "<!-- ma-standards:start -->",
       "end": "<!-- ma-standards:end -->"
     },
-    "upstream": "read at run time from the frozen fixture legacy-fenced-block-template.md (lines 17 and 52); upstream's own template at e734d3a, frozen by Story 41.1 when v7.3.0 unfenced it"
+    "upstream": "read at run time from the frozen fixture legacy-fenced-block-template.md (lines 17 and 52); upstream's own template through v7.2.1, frozen by Story 41.1 when v7.3.0 unfenced it"
   },
   "bodies": {
     "ma-agents": [
