@@ -7,11 +7,12 @@ This page describes **`4.0.0-beta.11`**, which bundles BMAD-METHOD `v7.3.0`
 (commit `8ab4695d53138a554fb473030fd11cfb47c6dafc`, `package.json`
 `bmadRef.core`) and `ma-bmad-extensions` `v4.0.0-beta.11`.
 
-> **4.x is a beta.** It is published as `4.0.0-beta.11` on npm dist-tag `beta`,
-> never on `latest`. `npx ma-agents` with no tag still resolves to the 3.x line,
-> which remains the supported on-prem release until the GA gate (Story 39.5)
-> says otherwise. Nothing here changes an existing 3.x install unless you ask
-> it to.
+> **4.x is still in beta**, so it is published as `4.0.0-beta.11` on npm
+> dist-tag `beta` and a bare `npx ma-agents` still resolves to the final 3.x
+> release until the GA gate (Story 39.5) moves `4.0.0` to `latest`. That is a
+> release-tag detail, not a choice between two products: **4.x supersedes 3.x**,
+> which is frozen on `maint/3.x`. Nothing here changes an existing 3.x install
+> unless you ask it to.
 
 ---
 

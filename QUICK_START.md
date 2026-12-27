@@ -3,11 +3,11 @@
 Get started with AI Agent Skills in 2 minutes.
 
 > [!IMPORTANT]
-> **This page is the 3.x line** (BMAD-METHOD 6.x), which is what `npx
-> ma-agents` with no tag still installs.
+> **This page covers 3.x, which is frozen.** It is still what a bare `npx
+> ma-agents` installs, because the `latest` tag has not flipped yet, but 4.x
+> (BMAD v7) supersedes it and is where all new work goes.
 >
-> For **4.x and BMAD v7** — the air-gapped installer that bundles its own
-> runtime — start at **[docs/INSTALL.md](docs/INSTALL.md)**:
+> **New project? Start at [docs/INSTALL.md](docs/INSTALL.md) instead:**
 >
 > ```bash
 > npx ma-agents@beta v7 install

@@ -3,19 +3,25 @@
 Install AI coding agent skills — and BMAD-METHOD itself — into a project once,
 for Claude Code, Gemini, Copilot, Cline, Cursor, Antigravity and OpenCode.
 
-**Two lines ship side by side.** Pick by which BMAD you want:
+**ma-agents is 4.x, and 4.x is BMAD v7.** That is the product this README
+describes and the only line still being developed. It installs air-gapped,
+bundling its own runtime:
 
-| | BMAD | install | npm tag | state |
-|---|---|---|---|---|
-| **4.x** | **v7** | `npx ma-agents@beta v7 install` | `beta` | beta; air-gapped, bundles its own runtime |
-| **3.x** | 6.x | `npx ma-agents install` | `latest` | the supported on-prem release, from `maint/3.x` |
+```bash
+npx ma-agents@beta v7 install
+```
 
-`npx ma-agents` with no tag still gets 3.x. Release notes are in
-[CHANGELOG.md](./CHANGELOG.md) — this README no longer repeats them.
+The `@beta` is temporary. 4.x is in beta, so npm's `latest` tag still points
+at the final 3.x release and a bare `npx ma-agents` resolves there until the
+GA gate (Story 39.5) flips it. **3.x is frozen** on `maint/3.x` — no new
+features, and the 4.x line supersedes it. Do not start new work on it.
+
+Release notes are in [CHANGELOG.md](./CHANGELOG.md) — this README no longer
+repeats them.
 
 ## Install
 
-### 4.x — BMAD v7
+### BMAD v7 — the 4.x installer
 
 Needs **Node.js >= 22.20.0** and **Python 3.11, 3.12 or 3.13** — any one of those
 minors. uv and a wheelhouse are bundled; the interpreter is not, because an npm
@@ -43,7 +49,10 @@ scriptable form, and the one to use in CI.
 **→ [docs/INSTALL.md](docs/INSTALL.md)** — the full 4.x guide, online and
 air-gapped, including the four `ma-*` extension modules.
 
-### 3.x — the supported on-prem line
+### 3.x — frozen, for projects not yet migrated
+
+Kept here for projects still on it. `maint/3.x` takes fixes only; everything
+new lands in 4.x.
 
 ```bash
 npx ma-agents                                         # interactive wizard
@@ -313,9 +322,9 @@ The file is version-controlled as part of `_bmad-output/` project knowledge. Com
 
 ma-agents 4.x targets BMAD v7 at BMAD-METHOD **`v7.3.0`**, commit
 `8ab4695d53138a554fb473030fd11cfb47c6dafc` (`package.json` `bmadRef.core`).
-Until Story 39.5 qualifies the 4.x line, the 3.x line is the supported on-prem
-release; 4.x packages are pre-releases (`4.0.0-beta.N`) on npm dist-tag `beta`,
-never on `latest`.
+4.x packages are pre-releases (`4.0.0-beta.N`) on npm dist-tag `beta` until
+the GA gate (Story 39.5) publishes `4.0.0` to `latest`. That gate is about
+qualifying the release, not about choosing between two lines: 4.x is the line.
 
 The runtime requirements and the install commands are at the top of this
 README, under [Install](#install).
