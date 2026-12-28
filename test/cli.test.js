@@ -210,6 +210,41 @@ async function runAll() {
     assert.ok(/\bclaude-code\b/.test(r.stdout), `expected a known agent (claude-code) in listing; got: ${r.stdout}`);
   });
 
+  // ─── Story 41.3 AC5: nothing is advertised that cannot be reached ───
+  //
+  // Both of these were advertised in `--help` while being unreachable or
+  // misleading on the v7 path, for the whole 4.x line. That is exactly how
+  // half of the instruction-block content went missing without anyone
+  // noticing, so the fix is pinned rather than just made.
+  await test('41.3 AC5 --help does not advertise the withdrawn profile commands', () => {
+    const r = runCli(['--help']);
+    assert.strictEqual(r.code, 0, `expected exit 0, got ${r.code}`);
+    const out = r.stdout + r.stderr;
+    assert.ok(!/--profile-artifacts/.test(out),
+      '`uninstall --profile-artifacts` is still advertised; bare `uninstall` routes to the v7 handler, which rejects the flag');
+    assert.ok(!/\breconfigure\b/.test(out),
+      '`reconfigure` is still advertised; it is a 3.x command with no job in 4.x');
+  });
+
+  await test('41.3 AC5 reconfigure refuses clearly instead of sending the user in a loop', () => {
+    const r = runCli(['reconfigure']);
+    assert.strictEqual(r.code, 1, `expected exit 1, got ${r.code}`);
+    const out = r.stdout + r.stderr;
+    assert.ok(/3\.x command/.test(out), `expected it to say it is a 3.x command; got: ${out}`);
+    // The 3.x handler's own refusal said "run `ma-agents install` first". On
+    // 4.x that IS `v7 install`, which never writes .ma-agents.json, so the
+    // hint loops for ever. It must not come back.
+    assert.ok(!/\.ma-agents\.json not found/.test(out),
+      'the misleading 3.x refusal is back: it tells the user to run an install that never satisfies it');
+  });
+
+  await test('41.3 AC5 uninstall --profile-artifacts is rejected, not silently ignored', () => {
+    const r = runCli(['uninstall', '--profile-artifacts']);
+    const out = r.stdout + r.stderr;
+    assert.ok(/unknown flag --profile-artifacts/.test(out),
+      `expected an explicit rejection so the flag cannot look honoured; got: ${out}`);
+  });
+
   // ─── Report ───
   console.log(`\n  ${passed} passed, ${failed} failed\n`);
   if (failed > 0) {
