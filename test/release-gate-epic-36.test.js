@@ -408,13 +408,28 @@ function listItems(text) {
 
 const changelog = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8');
 const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
-const unreleased = section(changelog, /^## Unreleased \(4\.x\)\s*$/);
+// Story 39.5 released the line. The section this gate reads was
+// `## Unreleased (4.x)` for the whole beta period and is now the release
+// heading `## [4.0.0] - <date>`; the gate follows the 4.x section wherever it
+// lives rather than pinning the word "Unreleased", which GA retires. Every
+// assertion below is unchanged except the support line, which inverts at GA
+// by design and is asserted in its released form.
+const unreleased =
+  section(changelog, /^## \[4\.0\.0\][^\n]*$/) ||
+  section(changelog, /^## Unreleased \(4\.x\)\s*$/);
 
-test('CHANGELOG has an "Unreleased (4.x)" section stating the commit, the support line, the floor and the runtime', () => {
-  assert.ok(unreleased, 'no "## Unreleased (4.x)" section');
+test('CHANGELOG has a 4.x section stating the commit, the support line, the floor and the runtime', () => {
+  assert.ok(unreleased, 'no "## [4.0.0]" or "## Unreleased (4.x)" section');
   assert.ok(unreleased.includes(pkg.bmadRef.core), 'names bmadRef.core from package.json');
   assert.ok(unreleased.includes(`Node.js ${pkg.engines.node.replace(/^>=\s*/, '≥ ')}`), `states the floor engines.node (${pkg.engines.node})`);
-  assert.match(unreleased, /3\.x line is the supported on-prem release/);
+  // Before GA: "the 3.x line is the supported on-prem release". After it, 4.x
+  // is the supported release on `latest` and 3.x is frozen — Story 39.5 AC7
+  // requires the documentation to say exactly that.
+  // Collapsed, because these sentences wrap and a line break must not decide
+  // whether the gate passes.
+  const flat = unreleased.replace(/\s+/g, ' ');
+  assert.match(flat, /4\.x is the supported release, on npm dist-tag `latest`/);
+  assert.match(flat, /3\.x line is frozen/);
   // `beta`, not `next`. The `next` scheme came from F29's original product-line
   // table; the 2026-11-08 adversarial review flagged that it contradicted Epic
   // 39, and the plan settled on `4.0.0-beta.N` on dist-tag `beta` from Story
@@ -434,7 +449,7 @@ test('CHANGELOG and README Known limitations name the same items', () => {
   // line", because there is no other line to contrast it with. The parity
   // assertion below is unchanged — only the heading it looks for.
   const rm = section(readme, /^### Known limitations\s*$/);
-  assert.ok(cl, 'CHANGELOG Unreleased (4.x) has no "### Known limitations"');
+  assert.ok(cl, 'the CHANGELOG 4.x section has no "### Known limitations"');
   assert.ok(rm, 'README has no "### Known limitations"');
   const a = listItems(cl);
   const b = listItems(rm);
