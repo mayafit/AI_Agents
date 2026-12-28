@@ -237,3 +237,40 @@ test('the ma-agents writer never matches a 3.x upper-case marker', () => {
     'the 3.x block is the 3.x uninstall step\'s to remove, not this writer\'s');
   assert.ok(after.includes(MA_AGENTS_MARKERS.start));
 });
+
+// ── Story 39.5 AC5: a target that exists as a DIRECTORY ──────────────────────
+//
+// `.clinerules` is Cline's rules-FOLDER convention, and ma-agents 3.18.1
+// creates `.clinerules/workflows/` itself. `existsSync` is true for it, so the
+// writer went straight to `readFileSync` and threw EISDIR — which aborted
+// `v7 install` with exit 1 AFTER the skills had been written, leaving a real
+// 3.18.1 project half-upgraded. Found by AC5 on the first real project it
+// tried, not by any fixture.
+
+test('39.5 AC5 a target that is a directory is skipped and reported, not fatal', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ma-inject-dir-'));
+  // the shape a real 3.x project has
+  fs.mkdirSync(path.join(dir, '.clinerules', 'workflows'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'AGENTS.md'), '# Agents\n', 'utf8');
+
+  let res;
+  assert.doesNotThrow(() => {
+    res = inject.injectBlock({
+      projectRoot: dir,
+      extra: ['.clinerules'],
+      ...BLOCK,
+    });
+  }, 'a directory target must not throw EISDIR');
+
+  const note = res.skipped.find((s) => s.file === '.clinerules');
+  assert.ok(note, `.clinerules should be reported as skipped; got ${JSON.stringify(res.skipped)}`);
+  assert.match(note.reason, /director/i, 'the reason should say why it was skipped');
+
+  // and it is left exactly as it was: still a directory, still holding its own
+  assert.ok(fs.statSync(path.join(dir, '.clinerules')).isDirectory());
+  assert.ok(fs.existsSync(path.join(dir, '.clinerules', 'workflows')));
+
+  // the real target still got the block — one bad target must not stop the rest
+  assert.ok(fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8').includes(MA_AGENTS_MARKERS.start),
+    'AGENTS.md must still be written when another target is unusable');
+});
