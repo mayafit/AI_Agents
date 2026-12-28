@@ -5,10 +5,48 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased (4.x)
+## [4.0.0] - 2026-12-28
 
-ma-agents 4.x is not released, and nothing in this section is in a published
-package. It records what the 4.x line targets and what is known not to work yet.
+The first formal release of the 4.x line, on npm dist-tag `latest`. ma-agents
+installs BMAD-METHOD v7 through an air-gapped installer that carries its own
+runtime. The rest of this section records how the line was built and what is
+known not to work; the notes immediately below are what an upgrade needs.
+
+### Upgrading from 3.x
+
+`npx ma-agents v7 install` in an existing 3.x project. It backs up what it
+removes, migrates the sprint store and reports every file it touched. Read
+these four first:
+
+- **Node.js ≥ 22.20.0 and Python 3.11, 3.12 or 3.13 are prerequisites.** The
+  Node floor is the one the bundled Skills CLI declares (`engines.node`). The
+  **Python interpreter is the machine's** — the bundle carries uv and the
+  wheelhouse but not CPython, and the installer refuses before writing
+  anything if it cannot find a supported one.
+- **Two skills are renamed.** `bmad-dev-epic` → **`ma-ops-dev-epic`** and
+  `bmad-knowledge` → **`ma-knowledge-atlas`**. Invocations by the old names
+  stop working; update any script, document or habit that calls them.
+- **The sprint skills are retired (FR296).** 4.x ships no sprint-file skills
+  at all. Most of their work moves to **`bmad-agent-po`** (Sofia) and the
+  ticket tree: `my-next-issue` becomes "what's next", `create-bug-story`
+  becomes "file a bug", `generate-backlog` and `prioritize-backlog` become
+  entries Sofia writes and orders, and the status skills become Sofia's board
+  and `tickets.py status`. Some have **no** equivalent and are simply gone:
+  `add-sprint`, `modify-sprint`, `add-to-sprint`, `remove-from-sprint`,
+  `close-sprint` (work is ordered by `tickets.toml` build order and `after`)
+  and `cleanup-done` (done tickets stay in the tree). Your
+  `sprint-status.yaml` is archived unchanged under the initiative's
+  `archive-v6/` and its backlog and sprints are migrated into the tree.
+- **A target that is a directory is reported, not fatal.** `.clinerules` is a
+  folder in a 3.x project, and until this release an upgrade of a project with
+  Cline installed aborted on it after the skills had been written. It is now
+  skipped and listed in the report.
+
+Two acceptance checks for this release were **not run**: the air-gapped
+end-to-end install on linux-x64 and on win-x64 under `--network none`
+(Story 39.5 AC2 and AC3), deferred at the PO's direction because the Docker
+engine would not start. CI's `offline-runtime` job does prove v7 skills
+activate with no network. See the gate record for what that leaves unverified.
 
 - **Target.** BMAD v7 at BMAD-METHOD `v7.3.0`, commit
   `8ab4695d53138a554fb473030fd11cfb47c6dafc` (`package.json` `bmadRef.core`),
@@ -23,23 +61,23 @@ package. It records what the 4.x line targets and what is known not to work yet.
   Earlier pins: `v7.2.1` (Story 39.9, Decision P5-14), the GA tag `v7.2.0`
   (`c978bf85`, Story 36.7, Decision P5-13), and the preview-alpha
   `e734d3ac3c0f4ea31cc2c2bbbe79e86e54f2cae6` that Epic 36 first qualified.
-- **Support line.** Until Story 39.5 qualifies 4.x on an upstream GA tag, the
-  3.x line is the supported on-prem release (FR281), maintained from branch
-  `maint/3.x` (cut at `v3.18.1`). 4.x packages, from Story 39.4 on, are
-  pre-releases (`4.0.0-beta.N`) on npm dist-tag `beta` — which is what
-  `scripts/publish-npm.js` and `test/package-publish-tag.test.js` enforce, and
-  what FR281 permits. This bullet said `4.0.0-next.N` on `next` until
+- **Support line.** 4.x is the supported release, on npm dist-tag `latest`
+  (FR281), qualified on an upstream GA tag by the Story 39.5 gate. The 3.x
+  line is frozen at `v3.18.1` on branch `maint/3.x`. Until this release 4.x
+  shipped as pre-releases (`4.0.0-beta.N`) on dist-tag `beta`, which is what
+  `scripts/publish-npm.js` and `test/package-publish-tag.test.js` enforced
+  while FR281's pre-release rule applied; eleven betas were published, from
+  2026-11-15 to 2026-12-18. That bullet said `4.0.0-next.N` on `next` until
   2026-12-13; no package was ever published under that scheme, and the
   mechanism never implemented it.
-- **Version.** `package.json` carries `4.0.0-beta.3` from 2026-12-15 (Story
-  39.11); the extension repository `ma-bmad-extensions` carries the same version
-  on every module record (NFR86), and `bmadRef.extensions` is the tag
-  `v4.0.0-beta.3` cut on it. Nothing in those modules changed at beta.3 — the
-  line is shared, and `4.0.0-beta.2` was deprecated on npm as uninstallable.
-  `4.0.0-beta.2` dated from 2026-12-13 (Story 39.9). `4.0.0-beta.1` dated from 2026-11-15, when the
-  repository went public and the Epic 36 gate passed (tag `v4-gate-e734d3a`).
-  Nothing is published to npm at either version: the bump moves the artefact the
-  Story 39.5 gate will run on, and is not a release decision.
+- **Version.** `package.json` carries `4.0.0`; the extension repository
+  `ma-bmad-extensions` carries the same version on every module record
+  (NFR86), and `bmadRef.extensions` is the tag `v4.0.0` cut on it. The GA
+  extension tag is cut at `8da22fe`, one commit past `v4.0.0-beta.11`: that
+  commit carries the Amelia migration and moves the extensions-side pin to
+  `7.3.0`, so tagging at beta.11 would have shipped extensions declaring
+  `7.2.1` against a core pinned at `v7.3.0`. `4.0.0-beta.2` is deprecated on
+  npm as uninstallable.
 - **The update check now agrees with the pin.** At `v7.2.1`, online
   `setup.py --status` reports `core-tools` and `method` as `current` with
   `"current": true` and `"next": null`, on both linux-x64 and win-x64 —
