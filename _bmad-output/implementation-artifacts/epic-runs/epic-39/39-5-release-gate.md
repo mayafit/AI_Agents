@@ -78,12 +78,15 @@ predecessor.
 
 ## Publication
 
-Recorded at publication: the published version, the dist-tag, and the registry
-state.
+**Published 2026-12-28T15:31:53Z.** AC7 is met: `4.0.0` is on dist-tag
+`latest`, and `npx ma-agents` now resolves to 4.x.
 
 | Item | Value |
 |---|---|
 | Version | `4.0.0` |
-| Dist-tag | `latest` |
+| Dist-tag | `latest` (registry `dist-tags.latest` = `4.0.0`, read back from `https://registry.npmjs.org/ma-agents`) |
+| Tarball | shasum `e5cec35c4345b53ca275ce846e2c6477cfbcc97d`, 3787 files, 124,512,966 bytes unpacked — the shasum `npm publish` reported |
+| `beta` tag | left at `4.0.0-beta.11`. The series is closed, not withdrawn; the eleven betas stay installable |
+| Propagation | npm accepted the upload and answered `+ ma-agents@4.0.0` with "being processed". The version did not appear on the registry for roughly **28 minutes**. It was a slow queue, not a failure — worth recording, because mid-wait the gap looked exactly like a failed publish and the tempting move was to publish again |
 | Closes | the `4.0.0-beta.N` series (eleven betas, 2026-11-15 to 2026-12-18) |
 | 3.x | frozen at `v3.18.1` on `maint/3.x`; its status as the on-prem release ends here, and the documentation says so |
