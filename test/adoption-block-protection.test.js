@@ -847,12 +847,27 @@ test('the shipped script lets `--tag latest` past the FENCE once the row is `don
 // ══════════════════════════════════════════════════════════════════════ AC8
 console.log('\nAC8: no scope creep into the block texts');
 
-test('apart from AC3’s line, the installer’s block text is unchanged from the pre-story commit', () => {
+// Story 41.3 RE-BASELINED this guard; it is not weakened. 39.7 wrote it to
+// stop ITSELF creeping into the block text, on the rule that the story
+// changing what a block SAYS must be the story that owns that decision. 41.3
+// is that story: it restores the behavioural rules the move to v7 dropped. So
+// the header lines stay pinned literally, exactly as before, and the restored
+// rules are pinned by SHAPE - their section headings and a length ceiling -
+// rather than word for word. Wording inside a rule is prose and may be
+// improved; adding a fifth section, or letting the block grow without anyone
+// noticing, still fails here. The ceiling is the point: every line is paid for
+// on every turn of every agent in the project.
+test('apart from AC3’s line and 41.3’s rules, the installer’s block header is unchanged', () => {
   const body = inject.blockBody(BLOCK_ARGS);
   const lines = body.split('\n');
   assert.strictEqual(lines[0], mb.managedNotice('ma-agents'));
   assert.strictEqual(lines[1], '');
-  assert.deepStrictEqual(lines.slice(2), [
+  const ruleCount = inject.BEHAVIOUR_RULES.length;
+  assert.deepStrictEqual(lines.slice(-ruleCount), [...inject.BEHAVIOUR_RULES],
+    'the block must end with the 41.3 behaviour rules, verbatim');
+  assert.strictEqual(lines[lines.length - ruleCount - 1], '',
+    'a blank line must separate the header from the rules');
+  assert.deepStrictEqual(lines.slice(2, -(ruleCount + 1)), [
     '## ma-agents',
     '',
     'Installed by ma-agents 4.0.0. Modules: core-tools, method, ma-standards, ma-ops.',
@@ -866,6 +881,22 @@ test('apart from AC3’s line, the installer’s block text is unchanged from th
     '- Skill activations read `UV_CONFIG_FILE=.ma-agents/uv.toml` and '
       + '`UV_PYTHON=\'>=3.11,<3.14\'`.',
   ]);
+});
+
+test('41.3 the behaviour rules are exactly four sections, and the block stays short', () => {
+  const headings = inject.BEHAVIOUR_RULES.filter((l) => l.startsWith('### '));
+  assert.deepStrictEqual(headings, [
+    '### Respond in TEXT vs. create FILES',
+    '### Stay inside the project',
+    '### Use only the tools your host exposes',
+    '### BMAD phase discipline',
+  ], 'a new section is a product decision — change this list deliberately');
+  // 3.x shipped 115 lines across two templates. The ceiling is generous
+  // against that and tight against drift: it is the one property nobody
+  // notices slipping, because each addition looks small on its own.
+  const body = inject.blockBody(BLOCK_ARGS);
+  const n = body.split('\n').length;
+  assert.ok(n <= 40, `the block is ${n} lines; it is read on every agent turn`);
 });
 
 test('.roomodes is still refused by both writers — it stays structural, matched by slug', () => {

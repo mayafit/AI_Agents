@@ -128,7 +128,6 @@ ${chalk.bold('Usage:')}
   ${chalk.cyan(`npx ${NAME} install`)}                      Interactive install wizard
   ${chalk.cyan(`npx ${NAME} install`)} <skill> <agents...>  Install directly
   ${chalk.cyan(`npx ${NAME} uninstall`)} <skill> <agents..> Uninstall a skill
-  ${chalk.cyan(`npx ${NAME} uninstall --profile-artifacts`)}  Remove ma-agents-owned profile content from all injection files
   ${chalk.cyan(`npx ${NAME} status`)}                       Show install scope, bound projects and installed skills
   ${chalk.cyan(`npx ${NAME} bind`)}                         Bind this project (knowledge stores + sprint management)
                                              — installs nothing
@@ -145,7 +144,6 @@ ${chalk.bold('Usage:')}
   ${chalk.cyan(`npx ${NAME} set-mandatory`)} <name> [--off]  Mark a skill as always-load (or remove)
   ${chalk.cyan(`npx ${NAME} customize-agent`)} <agent>       Customize a BMAD agent persona and actions
   ${chalk.cyan(`npx ${NAME} create-agent`)} <name>           Create a new specialized BMAD agent
-  ${chalk.cyan(`npx ${NAME} reconfigure`)}                 Re-run the profile prompt and re-stamp artifacts
   ${chalk.cyan(`npx ${NAME} config layout`)}                Reconfigure repository layout
   ${chalk.cyan(`npx ${NAME} config layout --show`)}         Show current layout (read-only)
   ${chalk.cyan(`npx ${NAME} bundle build`)} [--out <dir>]    Maintainer: snapshot package.json bmadRef
@@ -189,14 +187,6 @@ ${chalk.bold('Install options:')}
                        custom source?" prompt. Ambient git credentials only —
                        no token handling.
   ${chalk.cyan('--log')}              Log all console output to install_<datetime>.log
-
-${chalk.bold('Reconfigure options:')}
-  ${chalk.cyan('--force-roomodes-overwrite')}  Accept slug-stomp on user-edited ma-agents slugs
-  ${chalk.gray('(reconfigure rejects --yes by design — it is interactive only)')}
-
-${chalk.bold('Uninstall --profile-artifacts options:')}
-  ${chalk.cyan('--yes')}  Skip confirmation prompt (supported for CI decommissioning)
-  ${chalk.gray('(asymmetry note: uninstall --profile-artifacts accepts --yes; reconfigure does not)')}
 
 ${chalk.bold('Notes:')}
   Divergent \`.cline/clinerules.md\` vs. \`.clinerules\` marker blocks require
@@ -6333,8 +6323,23 @@ async function main() {
         process.exit(1);
       }
       break;
+    // Story 41.3 (FR180 withdrawn). `reconfigure` existed to re-run the
+    // standard/on-prem profile prompt and re-stamp what the profile decided.
+    // 4.x has no profile: the behavioural rules the profile used to gate are
+    // written unconditionally by `v7 install`, so there is nothing to re-run.
+    //
+    // It refuses here rather than dispatching, because the 3.x handler's own
+    // refusal MISLEADS on a 4.x project: it says ".ma-agents.json not found —
+    // run `ma-agents install` first", and on 4.x `install` IS `v7 install`,
+    // which never writes that file. Following the hint loops for ever. The
+    // handler is left in place, unreachable, like the other 3.x handlers.
     case 'reconfigure':
-      await handleReconfigure(args.slice(1));
+      console.error(chalk.red('`reconfigure` is a 3.x command and does nothing in 4.x.'));
+      console.error(chalk.gray('  It re-ran the standard/on-prem profile prompt. 4.x has no profile:'));
+      console.error(chalk.gray('  the rules it used to gate are now written on every install.'));
+      console.error(chalk.gray(`  To rewrite the instruction block, run \`npx ${NAME} v7 update\`.`));
+      console.error(chalk.gray('  To reconfigure a 3.x project, use ma-agents 3.18.1.'));
+      process.exitCode = 1;
       break;
     // Story 36.3 (FR298, FR299) — maintainer command: snapshot `package.json`
     // `bmadRef` into `bundle/` with a SHA-256 manifest. Implementation: lib/bundle.js.

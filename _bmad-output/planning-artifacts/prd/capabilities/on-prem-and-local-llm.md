@@ -13,6 +13,54 @@
 
 ## Functional Requirements
 
+> **Amended 2026-12-28 by Story 41.3 (shipped in 4.0.1). Read this before any
+> requirement below.**
+>
+> The move to BMAD v7 dropped this capability's installer behaviour without a
+> decision: 4.x wrote neither the universal instruction block (FR174's
+> text-vs-files and phase discipline, which applied *regardless of profile*)
+> nor the on-prem one, and had no profile concept at all. It was found by the
+> PO reading an installed `AGENTS.md` after 4.0.0 shipped, not by any gate —
+> every Phase 5 gate checked what the v7 installer *writes*, none checked that
+> what the 3.x installer *used to write* still had an owner.
+>
+> **The decision taken: one unconditional stanza, no profile.** Four rules are
+> written by every 4.x install — respond in TEXT vs. create FILES, stay inside
+> the project, use only the tools your host exposes, BMAD phase discipline.
+> None of them is model-specific once the tool rule is phrased correctly, and
+> a rule that reaches only projects which remembered to choose a profile
+> protects almost nobody.
+>
+> **The tool rule is rephrased, not conditionally applied.** "Never call
+> `str_replace_editor`" is *wrong for Claude Code*, where those tool families
+> are real, and writing a different text per file cannot fix it because
+> `AGENTS.md` is read by Claude Code too. "Only the tools your host exposes"
+> is true for every agent and model.
+>
+> **`/no_think` and the phase-aware persona prefixes are withdrawn.** The PO
+> reports the on-prem models now in use no longer need the directive. That
+> report was not independently verified and the decision rests on it; the
+> supporting argument is that `/no_think` is a serving-layer token and the
+> only rule here whose absence is merely cosmetic — a longer reasoning trace,
+> where the retained rules prevent wrong writes and fabricated tool calls.
+>
+> Per-requirement disposition, each withdrawal carrying its reason:
+>
+> | FR | Status |
+> |---|---|
+> | FR172, FR173 | **Withdrawn** — nothing is profile-conditional any more, so there is no profile to prompt for, persist or default |
+> | FR174 | **Live, restored in substance** by the unconditional stanza; its `.roomodes` and Roo Code clauses are withdrawn with FR175 |
+> | FR175 | **Withdrawn** — Roo Code and Kilocode were removed from the agent registry by Story 39.16, a recorded PO decision |
+> | FR176 | **Live, already satisfied** — `lib/inject/marker-block.js` is exactly this additive marker contract |
+> | FR177 | **Live, partly restored** — the home-directory and tool prohibitions are now unconditional; its `/no_think` clause is **withdrawn** |
+> | FR178 | **Withdrawn** — see the `/no_think` reasoning above |
+> | FR179 | **Live, unchanged** — `docs/deployment/vllm-nemotron.md` is documentation and remains correct |
+> | FR180 | **Withdrawn** as a profile re-stamper. `reconfigure` now refuses on a 4.x project and says it is 3.x only, because its 3.x refusal told the user to run an install that can never satisfy it |
+> | FR181 | **Withdrawn** as a profile command. `uninstall --profile-artifacts` was advertised in `--help` while bare `uninstall` routed to the v7 handler, which rejects the flag; the help entry is gone. `v7 uninstall` removes the 4.x block |
+>
+> NFR44–NFR49 are unchanged. NFR49 is honoured by `marker-block.js`, which
+> deletes an instruction file only when nothing but whitespace remains.
+
 ### Local-LLM / On-Prem Agent Tuning
 
 #### Install Profile
