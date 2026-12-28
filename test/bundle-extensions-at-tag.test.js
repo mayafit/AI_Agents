@@ -203,7 +203,14 @@ if (!hasGit()) {
     // neither touches a module.
     // `v4.0.0-beta.11` too: Story 41.1's re-pin is upstream's tree and our
     // test model, not a module change.
-    assert.strictEqual(ref.extensions, 'v4.0.0-beta.11');
+    // `v4.0.0` is the formal release (Story 39.5), and unlike every move
+    // above it is NOT a bare follow of the shared line. The tag is cut one
+    // commit past `v4.0.0-beta.11`, at `8da22fe`, because beta.11's module
+    // records declare bmad `7.2.1` while `bmadRef.core` is pinned to the
+    // `v7.3.0` tag; `8da22fe` moves the records to `7.3.0` and carries the
+    // Amelia migration. Tagging at beta.11 would have shipped the two halves
+    // out of step. The records also move to `4.0.0` there (NFR86).
+    assert.strictEqual(ref.extensions, 'v4.0.0');
     assert.deepStrictEqual(bundle.validateBmadRef(ref), []);
   });
 }
