@@ -210,7 +210,12 @@ if (!hasGit()) {
     // `v7.3.0` tag; `8da22fe` moves the records to `7.3.0` and carries the
     // Amelia migration. Tagging at beta.11 would have shipped the two halves
     // out of step. The records also move to `4.0.0` there (NFR86).
-    assert.strictEqual(ref.extensions, 'v4.0.0');
+    // `v4.0.1` is a bare follow of the shared line again, the first since the
+    // release: Stories 41.3 and 41.4 are both in the installer — what the
+    // instruction block says, and removing the 3.x block on upgrade — and the
+    // diff in the extensions repository is four version lines and nothing
+    // else. Same shape as beta.2 -> beta.3.
+    assert.strictEqual(ref.extensions, 'v4.0.1');
     assert.deepStrictEqual(bundle.validateBmadRef(ref), []);
   });
 }
